@@ -133,6 +133,9 @@ type View struct {
 	// SelElem is the selected part of the selected chart (ElemNone or
 	// ElemChartArea for the chart as a whole).
 	SelElem ChartElem
+	// SelPicture is the selected picture, if any (a chart and a picture
+	// aren't selected together).
+	SelPicture *model.Picture
 
 	// Layout from the last Draw, used by HitTest and the scroll helpers.
 	scale            float64
@@ -146,6 +149,7 @@ type View struct {
 	widthFactor      map[model.Font]float64  // see excelWidthFactor; per zoom
 	chartCache       map[*model.Chart][]prim // charts laid out in this Draw
 	chartFmt         *numfmt.Formatter       // formats charts' numbers
+	pics             gui.PictureCache        // pictures scaled for drawing (picturepaint.go)
 }
 
 // pane is one of up to four regions (frozen/scrolling rows × columns).
@@ -254,8 +258,9 @@ func (v *View) Draw(gtx layout.Context) layout.Dimensions {
 		v.drawSelection(gtx, &p)
 		st.Pop()
 	}
-	// Charts float over the cells and the selection.
+	// Pictures, then charts, float over the cells and the selection.
 	for _, p := range panes {
+		v.drawPictures(gtx, &p)
 		v.drawCharts(gtx, &p)
 	}
 	v.drawHeaders(gtx)

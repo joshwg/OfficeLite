@@ -146,16 +146,21 @@ func (a *App) accentButton(btn *widget.Clickable, label string) layout.Widget {
 }
 
 // dialogKeys handles Enter and Esc for a dialog whose tag has the focus.
-// It returns +1 for Enter, -1 for Esc, 0 otherwise.
+// It returns +1 for Enter, -1 for Esc, 0 otherwise. A text field's tag
+// gets no FocusFilter here: that would hand this loop the field's typing
+// (its EditEvents), which it drops, so nothing typed reached the field.
 func dialogKeys(gtx layout.Context, tag any) int {
+	filters := []event.Filter{
+		key.Filter{Focus: tag, Name: key.NameEscape},
+		key.Filter{Focus: tag, Name: key.NameReturn},
+		key.Filter{Focus: tag, Name: key.NameEnter},
+	}
+	if _, isEditor := tag.(*widget.Editor); !isEditor {
+		filters = append(filters, key.FocusFilter{Target: tag})
+	}
 	res := 0
 	for {
-		ev, ok := gtx.Event(
-			key.FocusFilter{Target: tag},
-			key.Filter{Focus: tag, Name: key.NameEscape},
-			key.Filter{Focus: tag, Name: key.NameReturn},
-			key.Filter{Focus: tag, Name: key.NameEnter},
-		)
+		ev, ok := gtx.Event(filters...)
 		if !ok {
 			break
 		}

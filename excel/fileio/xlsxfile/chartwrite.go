@@ -10,13 +10,17 @@ import (
 	"strconv"
 	"strings"
 
+	"officelite/common/picture"
 	"officelite/excel/model"
 )
 
-// Writing charts: each worksheet with charts gets a drawing
-// (xl/drawings/drawingN.xml, one anchor per chart) and each chart its
-// part (xl/charts/chartN.xml), with the relationships, content types and
-// the worksheet's <drawing>. A chart sheet is written by excelize as an
+// Writing charts and pictures: each worksheet with charts or pictures
+// gets a drawing (xl/drawings/drawingN.xml, one anchor per picture, then
+// one per chart, so charts are over pictures as ExcelLite draws them),
+// each chart its part (xl/charts/chartN.xml) and each image a media part
+// (xl/media/imageN.png, one per image however many sheets show it; see
+// picture.go), with the relationships, content types and the
+// worksheet's <drawing>. A chart sheet is written by excelize as an
 // empty worksheet placeholder (so the sheet order, defined names' sheet
 // numbers and the active tab come out right) which patch turns into a
 // chartsheet part.
@@ -37,28 +41,29 @@ const (
 	chartGraphicNS = "http://schemas.openxmlformats.org/drawingml/2006/chart"
 )
 
-// pendingCharts is a worksheet's charts, or a chart sheet's chart, to
-// write.
+// pendingCharts is a worksheet's charts and pictures, or a chart sheet's
+// chart, to write.
 type pendingCharts struct {
-	sheet   int
-	part    string // the worksheet part (for a chart sheet, its placeholder)
-	charts  []*model.Chart
-	isSheet bool // a chart sheet
+	sheet    int
+	part     string // the worksheet part (for a chart sheet, its placeholder)
+	charts   []*model.Chart
+	pictures []*model.Picture
+	isSheet  bool // a chart sheet
 }
 
-// collectCharts notes the charts of sheet i.
+// collectCharts notes the charts and pictures of sheet i.
 func (x *writer) collectCharts(i int, sh *model.Sheet, part string) {
 	switch {
 	case sh.IsChartSheet():
 		x.charts = append(x.charts, pendingCharts{sheet: i, part: part, charts: []*model.Chart{sh.ChartSheet}, isSheet: true})
-	case len(sh.Charts) > 0:
-		x.charts = append(x.charts, pendingCharts{sheet: i, part: part, charts: sh.Charts})
+	case len(sh.Charts) > 0 || len(sh.Pictures) > 0:
+		x.charts = append(x.charts, pendingCharts{sheet: i, part: part, charts: sh.Charts, pictures: sh.Pictures})
 		x.sheetPatch(part).drawing = `<drawing xmlns:r="` + nsRel + `" r:id="rIdDrawing1"/>`
 	}
 }
 
-// chartParts makes the drawings, charts and chart sheets and adds the
-// edits of the parts that list them.
+// chartParts makes the drawings, charts, chart sheets and image parts
+// and adds the edits of the parts that list them.
 func (x *writer) chartParts(names map[string]bool, edits map[string][]func([]byte) ([]byte, error)) []part {
 	if len(x.charts) == 0 && (x.wb.Theme == nil || len(x.wb.Theme.XML) == 0) {
 		return nil
@@ -95,11 +100,34 @@ func (x *writer) chartParts(names map[string]bool, edits map[string][]func([]byt
 		fmt.Fprintf(&overrides, `<Override PartName="/%s" ContentType="%s"/>`, name, ct)
 	}
 	var wbRels []func([]byte) ([]byte, error)
+	media := map[*picture.Picture]string{} // image → its media part
+	imageTypes := map[string]string{}      // media extension → content type
 	for _, pc := range x.charts {
 		home := x.wb.Sheets[pc.sheet].Name
 		drawing := unique("xl/drawings/drawing1.xml")
 		var anchors, drawingRels strings.Builder
-		for k, c := range pc.charts {
+		nrel := 0
+		for _, p := range pc.pictures {
+			if p.Image == nil || len(p.Image.Data) == 0 {
+				continue
+			}
+			name, ok := media[p.Image]
+			if !ok {
+				ext := mediaExt(p.Image)
+				name = unique("xl/media/image" + strconv.Itoa(len(media)+1) + "." + ext)
+				media[p.Image] = name
+				parts = append(parts, part{name, p.Image.Data})
+				imageTypes[strings.ToLower(ext)] = p.Image.ContentType()
+			}
+			nrel++
+			rid := "rId" + strconv.Itoa(nrel)
+			fmt.Fprintf(&drawingRels, `<Relationship Id="%s" Type="%s" Target="%s"/>`, rid, relImage, relTarget(drawing, name))
+			// The size (points) when the anchor has one; Excel places a
+			// picture by its anchor either way.
+			w, h := float64(p.Anchor.ExtX)/picture.EMUPerPt, float64(p.Anchor.ExtY)/picture.EMUPerPt
+			anchors.WriteString(anchorXML(p.Anchor, picXML(p, nrel+1, rid, w, h)))
+		}
+		for _, c := range pc.charts {
 			chartName := unique("xl/charts/chart1.xml")
 			data, rels, extra := x.chartPart(c, home, chartName, unique)
 			parts = append(parts, part{chartName, data})
@@ -113,18 +141,19 @@ func (x *writer) chartParts(names map[string]bool, edits map[string][]func([]byt
 					override(e.part.name, e.ct)
 				}
 			}
-			rid := "rId" + strconv.Itoa(k+1)
+			nrel++
+			rid := "rId" + strconv.Itoa(nrel)
 			fmt.Fprintf(&drawingRels, `<Relationship Id="%s" Type="%s" Target="%s"/>`, rid, relChart, relTarget(drawing, chartName))
 			a := c.Anchor
 			if pc.isSheet {
 				// Excel's chart sheet: the chart at the page's size.
 				a = model.Anchor{Kind: model.AnchorAbsolute, ExtX: 8666049, ExtY: 6293304}
 			}
-			anchors.WriteString(anchorXML(a, k+2, c.Name, rid))
+			anchors.WriteString(anchorXML(a, chartFrameXML(nrel+1, c.Name, rid)))
 		}
 		parts = append(parts,
 			part{drawing, []byte(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` + "\n" +
-				`<xdr:wsDr xmlns:xdr="` + nsDrawingSS + `" xmlns:a="` + nsDrawingMain + `">` + anchors.String() + `</xdr:wsDr>`)},
+				`<xdr:wsDr xmlns:xdr="` + nsDrawingSS + `" xmlns:a="` + nsDrawingMain + `" xmlns:r="` + nsRel + `">` + anchors.String() + `</xdr:wsDr>`)},
 			part{relsName(drawing), []byte(relsXML(drawingRels.String()))})
 		override(drawing, ctDrawing)
 		drawingRel := fmt.Sprintf(`<Relationship Id="rIdDrawing1" Type="%s" Target="%s"/>`, relDrawing, relTarget(pc.part, drawing))
@@ -156,6 +185,9 @@ func (x *writer) chartParts(names map[string]bool, edits map[string][]func([]byt
 		})
 	}
 	add("[Content_Types].xml", func(b []byte) ([]byte, error) { return insertBefore(b, "</Types>", overrides.String()) })
+	if len(imageTypes) > 0 {
+		add("[Content_Types].xml", func(b []byte) ([]byte, error) { return addImageDefaults(b, imageTypes) })
+	}
 	for _, fn := range wbRels {
 		add("xl/_rels/workbook.xml.rels", fn)
 	}
@@ -220,31 +252,39 @@ func chartsheetXML(sh *model.Sheet, active bool) string {
 		`<drawing r:id="rId1"/></chartsheet>`
 }
 
-// anchorXML writes a drawing anchor holding a chart's graphic frame.
-func anchorXML(a model.Anchor, id int, name, rid string) string {
+// chartFrameXML is a chart's graphic frame in a drawing anchor, with
+// cNvPr id id and the drawing's relationship rid to the chart part.
+func chartFrameXML(id int, name, rid string) string {
 	if name == "" {
 		name = "Chart " + strconv.Itoa(id-1)
 	}
+	return fmt.Sprintf(`<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="%d" name="%s"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>`+
+		`<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="%s">`+
+		`<c:chart xmlns:c="%s" xmlns:r="%s" r:id="%s"/></a:graphicData></a:graphic></xdr:graphicFrame>`,
+		id, xmlEscape(name), chartGraphicNS, chartGraphicNS, nsRel, rid)
+}
+
+// anchorXML writes a drawing anchor placed by a holding the object
+// content (a chart's graphic frame or a picture), then the
+// xdr:clientData every anchor ends with.
+func anchorXML(a model.Anchor, content string) string {
 	marker := func(tag string, p model.CellOffset) string {
 		return fmt.Sprintf(`<xdr:%s><xdr:col>%d</xdr:col><xdr:colOff>%d</xdr:colOff><xdr:row>%d</xdr:row><xdr:rowOff>%d</xdr:rowOff></xdr:%s>`,
 			tag, p.Col, p.DX, p.Row, p.DY, tag)
 	}
-	frame := fmt.Sprintf(`<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="%d" name="%s"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>`+
-		`<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="%s">`+
-		`<c:chart xmlns:c="%s" xmlns:r="%s" r:id="%s"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/>`,
-		id, xmlEscape(name), chartGraphicNS, chartGraphicNS, nsRel, rid)
+	content += `<xdr:clientData/>`
 	ext := fmt.Sprintf(`<xdr:ext cx="%d" cy="%d"/>`, max(a.ExtX, 0), max(a.ExtY, 0))
 	switch a.Kind {
 	case model.AnchorOneCell:
-		return `<xdr:oneCellAnchor>` + marker("from", a.From) + ext + frame + `</xdr:oneCellAnchor>`
+		return `<xdr:oneCellAnchor>` + marker("from", a.From) + ext + content + `</xdr:oneCellAnchor>`
 	case model.AnchorAbsolute:
-		return fmt.Sprintf(`<xdr:absoluteAnchor><xdr:pos x="%d" y="%d"/>`, a.PosX, a.PosY) + ext + frame + `</xdr:absoluteAnchor>`
+		return fmt.Sprintf(`<xdr:absoluteAnchor><xdr:pos x="%d" y="%d"/>`, a.PosX, a.PosY) + ext + content + `</xdr:absoluteAnchor>`
 	}
 	edit := ""
 	if a.EditAs == "oneCell" || a.EditAs == "absolute" {
 		edit = ` editAs="` + a.EditAs + `"`
 	}
-	return `<xdr:twoCellAnchor` + edit + `>` + marker("from", a.From) + marker("to", a.To) + frame + `</xdr:twoCellAnchor>`
+	return `<xdr:twoCellAnchor` + edit + `>` + marker("from", a.From) + marker("to", a.To) + content + `</xdr:twoCellAnchor>`
 }
 
 // extraPart is a part a chart uses, with its content type.

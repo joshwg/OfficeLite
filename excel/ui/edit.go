@@ -422,8 +422,8 @@ func (a *App) changed(res calc.Result) {
 	a.errMsg = ""
 	a.notice = ""
 	// As in Excel, any change ends cut or copy mode (paste keeps a copy);
-	// a copied chart goes the same way.
-	a.clip, a.ch.clip = nil, nil
+	// a copied chart or picture goes the same way.
+	a.clip, a.ch.clip, a.ch.picClip = nil, nil, nil
 	if w := circularWarning(res); w != nil {
 		a.notice = w[0]
 	}

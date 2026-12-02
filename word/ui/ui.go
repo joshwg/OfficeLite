@@ -138,6 +138,8 @@ type window struct {
 	back    gui.Backstage
 	bs      backstageState
 	tb      toolbar
+	tab     int       // the ribbon showing: tabHome or tabLayout (pagelayout.go)
+	lay     layoutTab // the Layout ribbon
 	v       docView
 	dlg     styleDialog
 	ins     insertState // Insert menu dialogs, pictures and links (insert.go)
@@ -159,6 +161,7 @@ type window struct {
 	cm         commentsPane // comments.go
 	newStyle   newStyleDialog
 	pic        pictureDialog // Size and Position, Format Picture (picturedlg.go)
+	margins    marginsDialog // Custom Margins (pagelayout.go)
 	showMarks  bool          // Show/Hide ¶ (per window, not saved)
 	showCodes  bool          // field codes shown in place of results (Alt+F9; per window, not saved)
 }

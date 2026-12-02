@@ -1033,8 +1033,9 @@ type xAnchor struct {
 		CY int64 `xml:"cy,attr"`
 	} `xml:"ext"`
 	Frame *xGraphicFrame `xml:"graphicFrame"`
-	// Anything else drawn: pictures, shapes, groups, connectors.
-	Pic   *struct{} `xml:"pic"`
+	// A picture (picture.go) and anything else drawn: shapes, groups,
+	// connectors.
+	Pic   *xPic     `xml:"pic"`
 	Sp    *struct{} `xml:"sp"`
 	Group *struct{} `xml:"grpSp"`
 	Cxn   *struct{} `xml:"cxnSp"`
@@ -1046,15 +1047,23 @@ type xAnchor struct {
 	} `xml:"AlternateContent"`
 }
 
-// readDrawing reads the charts of a drawing part; others counts the
-// objects that aren't charts (pictures, shapes), newer charts those of
-// Excel 2016's chart types.
-func (r *reader) readDrawing(name string) (charts []*model.Chart, others, newer int) {
+// drawingContents is what readDrawing found on a drawing part: its
+// charts and pictures, the count of other objects (shapes, groups,
+// pictures that couldn't be read), which are dropped, and of charts of
+// Excel 2016's newer types.
+type drawingContents struct {
+	charts        []*model.Chart
+	pictures      []*model.Picture
+	others, newer int
+}
+
+// readDrawing reads the charts and pictures of a drawing part.
+func (r *reader) readDrawing(name string) (d drawingContents) {
 	var dr struct {
 		Items []xAnchor `xml:",any"`
 	}
 	if err := r.unmarshal(name, &dr); err != nil {
-		return nil, 0, 0
+		return d
 	}
 	rels, _ := r.rels(name)
 	byID := map[string]xRel{}
@@ -1065,19 +1074,28 @@ func (r *reader) readDrawing(name string) (charts []*model.Chart, others, newer 
 		switch it.XMLName.Local {
 		case "twoCellAnchor", "oneCellAnchor", "absoluteAnchor":
 		case "AlternateContent":
-			newer++
+			d.newer++
 			continue
 		default:
 			continue
 		}
 		if len(it.Alt) > 0 {
-			newer++
+			d.newer++
+			continue
+		}
+		if it.Pic != nil {
+			if p := r.readPicture(it.Pic, byID); p != nil {
+				p.Anchor = anchorOf(&it)
+				d.pictures = append(d.pictures, p)
+			} else {
+				d.others++
+			}
 			continue
 		}
 		f := it.Frame
 		if f == nil || f.Graphic.Data.Chart == nil {
-			if f != nil || it.Pic != nil || it.Sp != nil || it.Group != nil || it.Cxn != nil {
-				others++
+			if f != nil || it.Sp != nil || it.Group != nil || it.Cxn != nil {
+				d.others++
 			}
 			continue
 		}
@@ -1089,19 +1107,19 @@ func (r *reader) readDrawing(name string) (charts []*model.Chart, others, newer 
 		}
 		rel, ok := byID[rid]
 		if !ok || !strings.HasSuffix(rel.Type, "/chart") {
-			others++
+			d.others++
 			continue
 		}
 		c := r.readChart(rel.Target)
 		if c == nil {
-			others++
+			d.others++
 			continue
 		}
 		c.Name = f.NvPr.CNvPr.Name
 		c.Anchor = anchorOf(&it)
-		charts = append(charts, c)
+		d.charts = append(d.charts, c)
 	}
-	return charts, others, newer
+	return d
 }
 
 func anchorOf(it *xAnchor) model.Anchor {
@@ -1255,7 +1273,7 @@ func (r *reader) contentType(name string) string {
 	return r.types[strings.ToLower(path.Ext(name))]
 }
 
-// readSheetCharts reads the charts on a worksheet's drawing.
+// readSheetCharts reads the charts and pictures on a worksheet's drawing.
 func (r *reader) readSheetCharts(sheetPart string, sh *model.Sheet) {
 	rels, err := r.rels(sheetPart)
 	if err != nil {
@@ -1266,13 +1284,14 @@ func (r *reader) readSheetCharts(sheetPart string, sh *model.Sheet) {
 		if rel.Type != relDrawing && !strings.HasSuffix(rel.Type, "/drawing") {
 			continue
 		}
-		cs, o, n := r.readDrawing(rel.Target)
-		sh.Charts = append(sh.Charts, cs...)
-		others += o
-		newer += n
+		d := r.readDrawing(rel.Target)
+		sh.Charts = append(sh.Charts, d.charts...)
+		sh.Pictures = append(sh.Pictures, d.pictures...)
+		others += d.others
+		newer += d.newer
 	}
 	if others > 0 {
-		r.wb.Warnings = append(r.wb.Warnings, sh.Name+": pictures and shapes aren't shown and are dropped when saved")
+		r.wb.Warnings = append(r.wb.Warnings, sh.Name+": shapes and text boxes aren't shown and are dropped when saved")
 	}
 	if newer > 0 {
 		r.wb.Warnings = append(r.wb.Warnings, sh.Name+": charts of Excel 2016's newer types (waterfall, histogram, ...) aren't shown and are dropped when saved")
@@ -1289,8 +1308,7 @@ func (r *reader) readChartSheet(part string, sh *model.Sheet) bool {
 		if !strings.HasSuffix(rel.Type, "/drawing") {
 			continue
 		}
-		cs, _, _ := r.readDrawing(rel.Target)
-		if len(cs) > 0 {
+		if cs := r.readDrawing(rel.Target).charts; len(cs) > 0 {
 			sh.ChartSheet = cs[0]
 			return true
 		}

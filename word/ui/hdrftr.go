@@ -205,14 +205,22 @@ func (d *window) hfInsertField(instr string) {
 // again; while a header is edited it is left first, and the header the
 // same page then shows is edited again.
 func (d *window) hfStructure(label string, f func()) {
+	d.changeSections(func() { d.ed.ChangeSections(label, f) })
+}
+
+// changeSections runs change, which changes the sections' properties
+// through the body editor (d.ed once header editing is left), then lays
+// the document out again and goes back to the header or footer being
+// edited.
+func (d *window) changeSections(change func()) {
 	editing, page, footer := d.hf.on, d.hf.page, d.hf.footer
 	d.exitHF()
-	d.ed.ChangeSections(label, f)
+	change()
 	d.eng.InvalidateHF()
 	d.laidOut = -1
 	d.relayout()
-	if editing {
-		d.enterHF(page, footer)
+	if editing && len(d.eng.Pages) > 0 {
+		d.enterHF(min(page, len(d.eng.Pages)-1), footer) // new margins can take pages away
 	}
 	d.edited()
 }

@@ -54,6 +54,7 @@ func (c ChooseOpen) Start() {
 				return
 			}
 		}
+		watchPicked()
 		rc, err := c.Choose(c.Exts...)
 		switch {
 		case declined(err, c.Declined):
@@ -74,9 +75,22 @@ func (c ChooseOpen) Start() {
 			})
 			return
 		}
+		if name := picked(); name != "" {
+			rc = namedFile{rc, name}
+		}
 		c.Calls.Post(func() { c.Read(rc) })
 	}()
 }
+
+// namedFile is a file the Open dialog gave without a path but with its
+// name (the browser's picker), for ChosenData to tell its kind by.
+type namedFile struct {
+	io.ReadCloser
+	name string
+}
+
+// Name is the file's name, without a folder.
+func (f namedFile) Name() string { return f.name }
 
 // ChosenData is where a file the Open dialog gave without a path (the
 // browser's picker) goes, for ChosenData.Start.
@@ -92,12 +106,17 @@ type ChosenData struct {
 }
 
 // Start reads rc and closes it on a goroutine, then, on the UI goroutine,
-// tells the file's kind from its contents (Own when they don't say): the
+// tells the file's kind from its contents, then its name when rc has one
+// (a .csv is plain text), then Own: the
 // other app's kind, or any file while the window isn't pristine, opens in
 // a new browser tab of the right app (OpenDataInTab); otherwise Load gets
 // it. Where there are no tabs, the other app's kind fails and the rest go
 // to Load, which refuses them when the window isn't pristine.
 func (c ChosenData) Start(rc io.ReadCloser) {
+	name := ""
+	if f, ok := rc.(interface{ Name() string }); ok {
+		name = filepath.Base(f.Name())
+	}
 	go func() {
 		data, err := io.ReadAll(rc)
 		if closeErr := rc.Close(); err == nil {
@@ -108,7 +127,7 @@ func (c ChosenData) Start(rc io.ReadCloser) {
 				c.Fail(err)
 				return
 			}
-			kind := doctype.Detect("", data)
+			kind := doctype.Detect(name, data)
 			if kind != doctype.Document && kind != doctype.Spreadsheet {
 				kind = c.Own
 			}

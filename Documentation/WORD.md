@@ -133,6 +133,19 @@ Field dialog.
 When the caret is in a table, the lower commands insert or delete rows and
 columns, delete the table, or select it; they are disabled outside a table.
 
+### Layout tab
+
+The **Layout** tab's ribbon has a **Margins** gallery (Page Setup group),
+also listed under the Layout menu: Word's preset margins (Normal 1" all
+sides, Narrow 0.5", Moderate 0.75" left/right, Wide 2" left/right, Office
+2003 Default 1.25" left/right) and **Custom Margins…**, a dialog for the top,
+bottom, left and right margins (inches, or typed with cm, mm or pt). They
+apply to the sections the selection touches (the edited page's section
+while in a header or footer); with several sections the dialog can also
+apply them to the whole document. Margins that leave less than 0.5" of text
+across or down the page are refused. The change is one undo step and is
+saved in `.docx` and `.doc`. There is no Mirrored margins or gutter.
+
 ### View menu
 
 ![WordLite View menu](./images/word-view-menu.png)

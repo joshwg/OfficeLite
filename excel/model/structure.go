@@ -173,6 +173,7 @@ func (s *Sheet) shift(rows bool, at, n int) {
 	s.shiftOutline(rows, at, n)
 	s.shiftPivots(rows, at, n)
 	s.shiftCharts(rows, at, n)
+	s.shiftPictures(rows, at, n)
 
 	freeze := &s.FreezeCols
 	if rows {
@@ -258,6 +259,7 @@ func (s *Sheet) Clone() *Sheet {
 	c.Pivots = ClonePivots(s.Pivots)
 	c.Charts = CloneCharts(s.Charts)
 	c.ChartSheet = s.ChartSheet.Clone()
+	c.Pictures = ClonePictures(s.Pictures)
 	return &c
 }
 

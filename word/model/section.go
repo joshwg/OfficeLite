@@ -271,3 +271,63 @@ func (d *Document) HeaderLinked(i int, kind HFKind, footer bool) bool {
 	secs := d.Sections()
 	return i > 0 && i < len(secs) && *secs[i].HF.Slot(kind, footer) == nil
 }
+
+// Margins are a page's four margins, in points.
+type Margins struct{ Top, Bottom, Left, Right float64 }
+
+// Margins returns the page's margins.
+func (p PageSetup) Margins() Margins {
+	return Margins{Top: p.MarginTop, Bottom: p.MarginBottom, Left: p.MarginLeft, Right: p.MarginRight}
+}
+
+// SetMargins sets the page's margins.
+func (p *PageSetup) SetMargins(m Margins) {
+	p.MarginTop, p.MarginBottom, p.MarginLeft, p.MarginRight = m.Top, m.Bottom, m.Left, m.Right
+}
+
+// MarginPreset is one of the margin settings Word's Layout > Margins
+// gallery offers.
+type MarginPreset struct {
+	Name string
+	Margins
+}
+
+// MarginPresets are Word's preset margins (Mirrored, which needs mirror
+// margins, is left out): Normal is Word's default, 1" all round.
+var MarginPresets = []MarginPreset{
+	{"Normal", Margins{72, 72, 72, 72}},
+	{"Narrow", Margins{36, 36, 36, 36}},
+	{"Moderate", Margins{72, 72, 54, 54}},
+	{"Wide", Margins{72, 72, 144, 144}},
+	{"Office 2003 Default", Margins{72, 72, 90, 90}},
+}
+
+// SelectedSections returns the indexes (into Document.Sections) of the
+// first and last sections the selection touches.
+func (e *Editor) SelectedSections() (first, last int) {
+	from, to := e.span()
+	for i, b := range e.Doc.Body {
+		if i >= to {
+			break
+		}
+		if p, ok := b.(*Paragraph); ok && p.Sect != nil {
+			if i < from {
+				first++
+			}
+			last++
+		}
+	}
+	return first, last
+}
+
+// SetMargins sets the margins of sections first to last (indexes into
+// Document.Sections) as one undoable step; indexes past the document's
+// sections are ignored.
+func (e *Editor) SetMargins(first, last int, m Margins) {
+	e.ChangeSections("Margins", func() {
+		secs := e.Doc.Sections()
+		for i := max(first, 0); i <= last && i < len(secs); i++ {
+			secs[i].Page.SetMargins(m)
+		}
+	})
+}

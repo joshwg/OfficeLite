@@ -80,8 +80,11 @@ func (x *sheetExport) drawChartPDF(c *model.Chart, ox, oy, w, h float64) {
 }
 
 // chartCells is the range of cells a chart covers, for the print area.
-func (x *sheetExport) chartCells(c *model.Chart) model.Range {
-	x0, y0, x1, y1 := ChartBox(c, x.geo)
+func (x *sheetExport) chartCells(c *model.Chart) model.Range { return x.anchorCells(c.Anchor) }
+
+// anchorCells is the range of cells a drawing anchor covers.
+func (x *sheetExport) anchorCells(a model.Anchor) model.Range {
+	x0, y0, x1, y1 := AnchorBox(a, x.geo)
 	return model.Range{R1: x.geo.Rows.Index(y0), C1: x.geo.Cols.Index(x0), R2: x.geo.Rows.Index(max(y1-1, y0)), C2: x.geo.Cols.Index(max(x1-1, x0))}
 }
 

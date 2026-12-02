@@ -100,8 +100,8 @@ func (a *App) copy(gtx layout.Context, cut bool) {
 	if a.ed.active {
 		return // the editor handles its own clipboard keys
 	}
-	if a.copyChart(gtx, cut) {
-		return // a selected chart (chart.go)
+	if a.copyChart(gtx, cut) || a.copyPicture(gtx, cut) {
+		return // a selected chart or picture (chart.go, picture.go)
 	}
 	if !a.singleRange() {
 		return
@@ -110,7 +110,7 @@ func (a *App) copy(gtx layout.Context, cut bool) {
 	if cut && a.pivotProtected(st.view.Sel.Range) {
 		return
 	}
-	a.clip, a.ch.clip = a.book.Copy(a.active, st.view.Sel.Range, cut), nil
+	a.clip, a.ch.clip, a.ch.picClip = a.book.Copy(a.active, st.view.Sel.Range, cut), nil, nil
 	a.clipText = edit.CopyText(st.view.Sheet, st.view.Sel.Range)
 	a.notice = ""
 	gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(a.clipText))})
@@ -125,8 +125,8 @@ func (a *App) requestPaste(gtx layout.Context) {
 // the text is what this window copied, otherwise the text parsed as
 // typed input.
 func (a *App) paste(text string) {
-	if !a.ed.active && a.pasteChart(text) {
-		return // a copied chart (chart.go)
+	if !a.ed.active && (a.pasteChart(text) || a.pastePicture(text)) {
+		return // a copied chart or picture (chart.go, picture.go)
 	}
 	if a.ed.active || !a.singleRange() {
 		return
@@ -163,8 +163,8 @@ func (a *App) paste(text string) {
 // clearSelection empties the selected cells (every range of a multiple
 // selection), keeping formats (Delete).
 func (a *App) clearSelection() {
-	if a.deleteSelectedChart() || a.onChartSheet() {
-		return // chart.go
+	if a.deleteSelectedChart() || a.deleteSelectedPicture() || a.onChartSheet() {
+		return // chart.go, picture.go
 	}
 	if a.pivotDelete() {
 		return // pivot.go

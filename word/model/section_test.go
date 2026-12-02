@@ -253,3 +253,45 @@ func TestHeaderLinkOutOfRange(t *testing.T) {
 		}
 	}
 }
+
+// TestSetMargins checks that SelectedSections finds the sections the
+// selection touches and that SetMargins changes only those, as one step
+// Undo takes back and Redo repeats.
+func TestSetMargins(t *testing.T) {
+	d, e := newDoc("one", "two", "three")
+	d.Body[0].(*Paragraph).Sect = d.Section.Clone() // "one" | "two" | "three"
+	d.Body[1].(*Paragraph).Sect = d.Section.Clone()
+	if n := len(d.Sections()); n != 3 {
+		t.Fatalf("%d sections", n)
+	}
+	e.SetCaret(Pos{1, 1}, false)
+	if f, l := e.SelectedSections(); f != 1 || l != 1 {
+		t.Errorf("caret in the middle section: %d..%d", f, l)
+	}
+	e.SetCaret(Pos{0, 1}, false)
+	e.SetCaret(Pos{2, 2}, true)
+	if f, l := e.SelectedSections(); f != 0 || l != 2 {
+		t.Errorf("selection over all three: %d..%d", f, l)
+	}
+	e.SetCaret(Pos{2, 0}, false)
+	before := d.Page.Margins()
+	narrow := MarginPresets[1].Margins
+	e.SetMargins(0, 1, narrow)
+	secs := d.Sections()
+	if secs[0].Page.Margins() != narrow || secs[1].Page.Margins() != narrow || secs[2].Page.Margins() != before {
+		t.Errorf("after SetMargins: %+v %+v %+v", secs[0].Page, secs[1].Page, secs[2].Page)
+	}
+	if got := e.UndoLabels(); len(got) == 0 || got[0] != "Margins" {
+		t.Errorf("undo labels = %q", got)
+	}
+	e.Undo()
+	for i, s := range d.Sections() {
+		if s.Page.Margins() != before {
+			t.Errorf("undo: section %d margins %+v", i, s.Page.Margins())
+		}
+	}
+	e.Redo()
+	if d.Sections()[1].Page.Margins() != narrow {
+		t.Errorf("redo: %+v", d.Sections()[1].Page.Margins())
+	}
+}

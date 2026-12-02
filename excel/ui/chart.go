@@ -61,12 +61,19 @@ type chartUI struct {
 	// The last press on a chart, for double-clicks.
 	lastPress time.Duration
 	lastElem  render.ChartElem
+	// picClip is a copied picture (picture.go), picClipText what was put
+	// on the clipboard with it and picClipW, picClipH its size.
+	picClip            *model.Picture
+	picClipText        string
+	picClipW, picClipH float64
 }
 
-// chartDrag is a chart being moved (handle -1) or sized by a handle
-// (0..7 clockwise from the top-left corner, as render.ChartHandles).
+// chartDrag is a chart or picture being moved (handle -1) or sized by a
+// handle (0..7 clockwise from the top-left corner, as
+// render.ChartHandles).
 type chartDrag struct {
 	chart  *model.Chart
+	pic    *model.Picture // set for a picture (picture.go), chart nil
 	idx    int
 	handle int
 	start  f32.Point
@@ -135,6 +142,9 @@ func (a *App) selectChart(idx int, elem render.ChartElem) {
 		v.SelChart = nil
 	}
 	v.SelElem = elem
+	if v.SelChart != nil {
+		v.SelPicture = nil
+	}
 }
 
 // chartChanged updates the window after a chart changed, selecting it.
@@ -208,11 +218,15 @@ func (a *App) chartPress(v *render.View, e pointer.Event) bool {
 			return true
 		}
 	}
+	if a.pictureHandlePress(v, pos) {
+		return true // sizing the selected picture (picture.go)
+	}
 	c := v.ChartAt(pos.X, pos.Y)
 	if c == nil {
 		v.SelChart, v.SelElem = nil, render.ChartElem{}
-		return a.onChartSheet()
+		return a.picturePress(v, pos) || a.onChartSheet() // pictures are under charts
 	}
+	v.SelPicture = nil
 	elem := v.ChartElementAt(c, pos.X, pos.Y)
 	double := v.SelChart == c && a.ch.lastPress != 0 && e.Time-a.ch.lastPress < excel.UIDoubleClick && elem == a.ch.lastElem
 	a.ch.lastPress, a.ch.lastElem = e.Time, elem
@@ -252,8 +266,10 @@ func (a *App) startChartDrag(v *render.View, c *model.Chart, idx, handle int, po
 	a.ch.drag = &chartDrag{chart: c, idx: idx, handle: handle, start: pos, box: box, cur: box}
 }
 
-// chartDragTo follows the pointer: the chart's new box, snapped to the
-// cells with Alt, its proportions kept with Shift on a corner.
+// chartDragTo follows the pointer: the chart's (or picture's) new box,
+// snapped to the cells with Alt, its proportions kept on a corner with
+// Shift, and always for a picture, as Excel keeps a picture's aspect
+// ratio.
 func (a *App) chartDragTo(v *render.View, pos f32.Point, mods key.Modifiers) {
 	d := a.ch.drag
 	s := v.Scale()
@@ -313,7 +329,7 @@ func (a *App) chartDragTo(v *render.View, pos f32.Point, mods key.Modifiers) {
 		}
 	}
 	const minSize = 10
-	if mods.Contain(key.ModShift) && d.handle%2 == 0 {
+	if (mods.Contain(key.ModShift) || d.pic != nil) && d.handle%2 == 0 {
 		// A corner keeps the proportions: the larger change wins.
 		w0, h0 := b[2]-b[0], b[3]-b[1]
 		k := max(math.Abs(c[2]-c[0])/w0, math.Abs(c[3]-c[1])/h0)
@@ -349,6 +365,10 @@ func (a *App) chartRelease() {
 	if d == nil || !d.moved || d.cur == d.box {
 		return
 	}
+	if d.pic != nil {
+		a.placePicture(d.idx, d.cur) // picture.go
+		return
+	}
 	a.placeChart(d.idx, d.cur)
 }
 
@@ -381,7 +401,12 @@ func (a *App) drawChartDrag(gtx layout.Context, v *render.View) {
 	if d == nil || !d.moved {
 		return
 	}
-	box := v.SheetToScreen(d.chart, d.cur[0], d.cur[1], d.cur[2], d.cur[3])
+	var box image.Rectangle
+	if d.pic != nil {
+		box = v.AnchorToScreen(d.pic.Anchor, d.cur[0], d.cur[1], d.cur[2], d.cur[3])
+	} else {
+		box = v.SheetToScreen(d.chart, d.cur[0], d.cur[1], d.cur[2], d.cur[3])
+	}
 	t := max(gtx.Dp(1), 1)
 	on, off := gtx.Dp(4), gtx.Dp(3)
 	c := colors.RGB(0x404040)
@@ -521,7 +546,7 @@ func (a *App) copyChart(gtx layout.Context, cut bool) bool {
 	if a.ch.clipText == "" {
 		a.ch.clipText = "Chart"
 	}
-	a.clip = nil
+	a.clip, a.ch.picClip = nil, nil
 	gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(a.ch.clipText))})
 	if cut && idx >= 0 {
 		v.SelElem = render.ChartElem{}
@@ -740,14 +765,15 @@ func (a *App) layoutTitleEdit(gtx layout.Context, v *render.View) {
 	cs.Pop()
 }
 
-// chartCursors shows the arrow over charts, which aren't cells, the
-// move cursor over the selected one and the sizing cursors over its
-// handles.
+// chartCursors shows the arrow over charts and pictures, which aren't
+// cells, the move cursor over the selected one and the sizing cursors
+// over its handles.
 func (a *App) chartCursors(gtx layout.Context, v *render.View) {
 	if a.onChartSheet() {
 		pointer.CursorDefault.Add(gtx.Ops)
 		return
 	}
+	a.pictureCursors(gtx, v) // under the charts' (picture.go)
 	for _, c := range v.Sheet.Charts {
 		if rc, ok := v.ChartRect(c); ok {
 			st := clip.Rect(rc).Push(gtx.Ops)

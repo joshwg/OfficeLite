@@ -226,6 +226,19 @@ const (
 // the whole file.
 const PDFIDHashBytes = 4096
 
+// ---- gui: pictures drawn on screen (WordLite and ExcelLite) ----
+
+const (
+	// PictureMinBucket is the smallest width, pixels, of the scaled copy
+	// a picture is drawn from (the next power of two at or above its drawn
+	// width, within PictureMinBucket..PictureMaxBucket).
+	PictureMinBucket = 16
+	// PictureMaxBucket is the largest width, pixels, of a picture's
+	// scaled copy: 8,192, so a huge picture at a high zoom doesn't fill
+	// the GPU's memory.
+	PictureMaxBucket = 8192
+)
+
 // ---- recent: the recent-files list ----
 
 // RecentFiles is how many files the recent-files list keeps.

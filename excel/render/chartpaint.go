@@ -39,8 +39,11 @@ func (v *View) chartBox(c *model.Chart) (x0, y0, x1, y1 float64) {
 
 // ChartBox is a chart's rectangle on a sheet laid out by g, in unzoomed
 // pixels.
-func ChartBox(c *model.Chart, g *Geometry) (x0, y0, x1, y1 float64) {
-	a := &c.Anchor
+func ChartBox(c *model.Chart, g *Geometry) (x0, y0, x1, y1 float64) { return AnchorBox(c.Anchor, g) }
+
+// AnchorBox is the rectangle a drawing anchor (a chart's or a picture's)
+// places on a sheet laid out by g, in unzoomed pixels.
+func AnchorBox(a model.Anchor, g *Geometry) (x0, y0, x1, y1 float64) {
 	at := func(p model.CellOffset) (float64, float64) {
 		col, row := g.Cols.Clamp(p.Col), g.Rows.Clamp(p.Row)
 		x := g.Cols.Start(col) + min(float64(p.DX)/model.EMUPerPx, g.Cols.Size(col))
@@ -128,7 +131,13 @@ func (v *View) drawCharts(gtx layout.Context, p *pane) {
 
 // chartScreenRect is a chart's rectangle in pane p (screen pixels).
 func (v *View) chartScreenRect(p *pane, c *model.Chart) image.Rectangle {
-	x0, y0, x1, y1 := v.chartBox(c)
+	return v.anchorScreenRect(p, c.Anchor)
+}
+
+// anchorScreenRect is the rectangle anchor a places in pane p (screen
+// pixels).
+func (v *View) anchorScreenRect(p *pane, a model.Anchor) image.Rectangle {
+	x0, y0, x1, y1 := AnchorBox(a, v.Geo)
 	return image.Rect(p.ox+v.px(x0-p.sx), p.oy+v.px(y0-p.sy), p.ox+v.px(x1-p.sx), p.oy+v.px(y1-p.sy))
 }
 
@@ -388,24 +397,48 @@ func (v *View) chartScreen(c *model.Chart, pt image.Point) (image.Rectangle, ima
 	if c == v.Sheet.ChartSheet {
 		return v.chartSheetRect(), image.Rectangle{Max: v.size}
 	}
+	return v.anchorScreen(c.Anchor, pt)
+}
+
+// anchorScreen is the whole rectangle anchor a places on screen in the
+// pane where it shows (the one holding point pt when it is in several;
+// the scrolling pane when it is in none), and that pane's clip.
+func (v *View) anchorScreen(a model.Anchor, pt image.Point) (image.Rectangle, image.Rectangle) {
 	ps := v.panes()
 	if len(ps) == 0 {
 		return image.Rectangle{}, image.Rectangle{}
 	}
 	best := ps[len(ps)-1]
 	for _, p := range ps {
-		if pt.In(p.clip) && pt.In(v.chartScreenRect(&p, c)) {
+		if pt.In(p.clip) && pt.In(v.anchorScreenRect(&p, a)) {
 			best = p
 		}
 	}
-	return v.chartScreenRect(&best, c), best.clip
+	return v.anchorScreenRect(&best, a), best.clip
 }
 
 // SheetToScreen is a box in unzoomed sheet pixels on screen, placed by
 // the pane showing chart c (for a chart's outline while it is dragged).
 func (v *View) SheetToScreen(c *model.Chart, x0, y0, x1, y1 float64) image.Rectangle {
-	rc, _ := v.chartScreen(c, image.Pt(-1, -1))
-	cx0, cy0, _, _ := v.chartBox(c)
+	if c == v.Sheet.ChartSheet {
+		rc, _ := v.chartScreen(c, image.Pt(-1, -1))
+		return v.boxToScreen(rc, c.Anchor, x0, y0, x1, y1)
+	}
+	return v.AnchorToScreen(c.Anchor, x0, y0, x1, y1)
+}
+
+// AnchorToScreen is a box in unzoomed sheet pixels on screen, placed by
+// the pane showing the object anchor a places (for the outline of a
+// chart or picture while it is dragged).
+func (v *View) AnchorToScreen(a model.Anchor, x0, y0, x1, y1 float64) image.Rectangle {
+	rc, _ := v.anchorScreen(a, image.Pt(-1, -1))
+	return v.boxToScreen(rc, a, x0, y0, x1, y1)
+}
+
+// boxToScreen places box x0, y0, x1, y1 (unzoomed sheet pixels) on screen
+// by rc, where the object anchor a places shows.
+func (v *View) boxToScreen(rc image.Rectangle, a model.Anchor, x0, y0, x1, y1 float64) image.Rectangle {
+	cx0, cy0, _, _ := AnchorBox(a, v.Geo)
 	ox, oy := float64(rc.Min.X)-cx0*v.scale, float64(rc.Min.Y)-cy0*v.scale
 	return image.Rect(int(math.Round(ox+x0*v.scale)), int(math.Round(oy+y0*v.scale)),
 		int(math.Round(ox+x1*v.scale)), int(math.Round(oy+y1*v.scale)))

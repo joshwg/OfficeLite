@@ -138,14 +138,6 @@ const (
 	// text is shaped with: 2²⁴, far wider than any line, so the shaper
 	// never wraps it (line breaking is the layout engine's job).
 	LayoutUnwrappedWidth = 1 << 24
-	// LayoutMinPicBucket is the smallest width, pixels, of the scaled copy
-	// a picture is drawn from (the next power of two at or above its drawn
-	// width, within LayoutMinPicBucket..LayoutMaxPicBucket).
-	LayoutMinPicBucket = 16
-	// LayoutMaxPicBucket is the largest width, pixels, of a picture's
-	// scaled copy: 8,192, so a huge picture at a high zoom doesn't fill
-	// the GPU's memory.
-	LayoutMaxPicBucket = 8192
 )
 
 // Editor window timings (word/ui).
@@ -174,4 +166,7 @@ const (
 	// UIMaxStartPage is the largest number the Format Page Numbers
 	// dialog's "Start at" accepts: 32,767, Word's limit.
 	UIMaxStartPage = 32767
+	// UIMinTextArea is the narrowest (and shortest) text area, in points,
+	// the margins Layout > Margins sets may leave on a page: 0.5 inch.
+	UIMinTextArea = 36
 )

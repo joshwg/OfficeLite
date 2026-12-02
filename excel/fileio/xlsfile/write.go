@@ -196,6 +196,9 @@ func (x *writer) build() {
 		if len(sh.Charts) > 0 {
 			x.issue("%s: charts can't be saved in .xls files here and will be dropped", sh.Name)
 		}
+		if len(sh.Pictures) > 0 {
+			x.issue("%s: pictures can't be saved in .xls files here and will be dropped", sh.Name)
+		}
 		if sh.IsChartSheet() {
 			x.issue("%s: chart sheets can't be saved in .xls files here; it will be saved as an empty sheet", sh.Name)
 		}

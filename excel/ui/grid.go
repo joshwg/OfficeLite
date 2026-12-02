@@ -141,6 +141,10 @@ func (a *App) gridPointer(gtx layout.Context, st *sheetState) {
 					a.chartContextMenu(v, c, e.Position) // chartribbon.go
 					continue
 				}
+				if pic, i := v.PictureAt(e.Position.X, e.Position.Y); pic != nil {
+					a.pictureContextMenu(v, i, e.Position) // picture.go
+					continue
+				}
 				a.gridContextMenu(st, e.Position) // ctxmenu.go
 				continue
 			}
@@ -497,14 +501,17 @@ func (a *App) gridKeys(gtx layout.Context, st *sheetState) {
 		ctrl := e.Modifiers.Contain(key.ModShortcut)
 		v := &st.view
 		pageKey := ctrl && (e.Name == key.NamePageUp || e.Name == key.NamePageDown)
-		if !pageKey && (e.Name != "C" && e.Name != "X" && e.Name != "V" || !ctrl) && a.chartKey(e) {
-			continue // arrows, Delete, F2 for a selected chart (chart.go)
+		if !pageKey && (e.Name != "C" && e.Name != "X" && e.Name != "V" || !ctrl) && (a.chartKey(e) || a.pictureKey(e)) {
+			continue // arrows, Delete, F2 for a selected chart or picture (chart.go, picture.go)
 		}
 		if a.onChartSheet() && e.Name != "Z" && e.Name != "Y" && e.Name != "C" && !pageKey {
 			continue // a chart sheet has no cells (chart.go)
 		}
 		if v.SelChart != nil && e.Name != "Z" && e.Name != "Y" && e.Name != "C" && e.Name != "X" && e.Name != "V" && !pageKey {
 			v.SelChart, v.SelElem = nil, render.ChartElem{} // a key for the cells drops the chart selection
+		}
+		if v.SelPicture != nil && e.Name != "Z" && e.Name != "Y" && e.Name != "C" && e.Name != "X" && e.Name != "V" && !pageKey {
+			v.SelPicture = nil // and the picture's
 		}
 		switch e.Name {
 		case "C", "X":

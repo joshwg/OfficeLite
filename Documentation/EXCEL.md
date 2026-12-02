@@ -48,9 +48,9 @@ the current selection and editing state.
 
 The **Insert** menu inserts or deletes cells (with a choice of shift
 direction), sheet rows, columns or sheets; opens Function and Symbol
-pickers; creates or removes hyperlinks and notes; and creates PivotTables
-and charts. Chart commands include the chart-type picker, common chart
-types, combo charts and chart sheets.
+pickers; creates or removes hyperlinks and notes; creates PivotTables
+and charts; and inserts pictures. Chart commands include the chart-type
+picker, common chart types, combo charts and chart sheets.
 
 ## User interface and workbook features
 
@@ -63,7 +63,8 @@ Sort…, Find…, Replace…, Go To…), **Insert** (Insert Cells… / Delete Ce
 with shift right/down/left/up or entire row/column, Insert Sheet
 Rows/Columns, Insert Sheet, Function…, Symbol…, Hyperlink…, Remove
 Hyperlinks, New/Edit Note, Delete Notes, PivotTable…, Chart…, Column /
-Bar / Line / Pie / Doughnut / Area / Scatter / Combo Chart, Chart Sheet),
+Bar / Line / Pie / Doughnut / Area / Scatter / Combo Chart, Chart Sheet,
+Picture…),
 **Formulas** (Calculate Now), **Data** and **View** (zoom, gridlines). Home
 and Data are tabs, as in Excel: clicking one shows its ribbon (the active
 tab is underlined); while the active cell is in a PivotTable the contextual
@@ -477,6 +478,35 @@ titles, legends, labels, axis titles, gridlines, palettes, styles, a
 switched row/column, combos, a chart moved to a chart sheet);
 Samples/excel-pivots/Pivot-Tables-and-Charts.xlsx has a PivotChart made by Excel.
 
+### Pictures
+
+- **Insert ▸ Picture…** puts a PNG, JPEG, GIF, BMP, TIFF or WebP file at
+  the active cell at its own size (96 dpi), scaled down to fit the window
+  when it is larger, and selects it. As in Excel, it moves with the cells
+  but doesn't size with them.
+- A click selects a picture (a frame with sizing handles); dragging moves
+  it (Alt snaps it to the cells), dragging a handle sizes it, and a corner
+  keeps its proportions. The arrow keys nudge it (Ctrl for a finer step),
+  Delete deletes it and Esc drops the selection; each change is one undo
+  step.
+- Ctrl+C / Ctrl+X / Ctrl+V copy, cut and paste a picture within ExcelLite.
+  The right-click menu has Cut, Copy, Paste, Reset Picture Size (its own
+  size, uncropped), Bring to Front, Send to Back and Delete.
+- Pictures are drawn under the charts, move with inserted and deleted
+  rows and columns, and print in PDF export where they are on the sheet.
+- `.xlsx` files keep a picture's image, crop, border, alternative text,
+  decorative mark and anchor, and ExcelLite saves them back the same way.
+  An image used on several sheets is saved once. A picture whose image
+  ExcelLite can't decode (EMF, WMF) shows as a gray placeholder and is
+  still saved.
+- Samples/excel-charts/Pictures.xlsx (`go run ./excel/cmd/chartsample
+  -pictures`) has a plain, a cropped and a bordered picture, plus one on a
+  second sheet that shares an image.
+
+WordLite and ExcelLite share their picture code (`common/picture` for the
+image, crop and the DrawingML both formats write, `common/gui` for drawing
+on screen, `common/pdf` for printing).
+
 ### Editing
 
 - Typing replaces the active cell's content (Enter mode: the arrow keys
@@ -639,12 +669,19 @@ dropped.
 
 ## Limitations compared with Excel
 
-- Not shown and lost on save: images, shapes and text boxes (a warning),
+- Not shown and lost on save: shapes and text boxes (a warning), linked
+  pictures (whose image isn't in the file),
   tables (ListObjects), conditional formatting and row/column default
   styles. Threaded comments aren't imported; classic cell notes are supported
   as plain text. Rich text runs within a cell are flattened, and rotated text
   is kept but drawn flat. Data validation rules are supported; see Data
   Validation above.
+- Pictures: there is no Format Picture pane, so a picture's crop, border
+  and alternative text are kept from the file but can't be changed here
+  (Reset Picture Size takes the crop off). `.xls` files don't keep
+  pictures either way: those in an `.xls` aren't read, and saving as
+  `.xls` drops them with a warning. Pictures can't be pasted from other
+  programs.
 - Calculation: 3-D references (`Sheet1:Sheet3!A1`) and union references,
   the trim-reference operators (`A1:.A10`, `A1.:A10`, `A1.:.A10`; TRIMRANGE
   does the same), and PCRE-only regex features (Go's

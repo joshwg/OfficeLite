@@ -21,7 +21,7 @@ import (
 )
 
 // The Insert menu: Insert/Delete Cells, sheet rows, columns and sheets,
-// Function, Symbol, Hyperlink, notes, PivotTable and charts.
+// Function, Symbol, Hyperlink, notes, PivotTable, charts and pictures.
 
 // Insert menu items.
 const (
@@ -89,11 +89,15 @@ func (a *App) insertMenuDef() gui.Menu {
 		insDeleteNote:  {Label: "Delete Notes and Comments", Disabled: editing || !hasNote, Tip: "Delete the notes and comments in the selection."},
 		16:             {Separator: true},
 		insPivot:       {Label: "PivotTable…", Disabled: editing, Tip: "Summarize the data around the selection in a PivotTable: arrange and summarize complicated data and drill down on details."},
-	}, a.chartInsertItems()...)} // chartribbon.go
+	}, append(a.chartInsertItems(), a.pictureInsertItems()...)...)} // chartribbon.go, picture.go
 }
 
 func (a *App) insertChosen(item int) {
 	if a.chartInsertChosen(item) {
+		return
+	}
+	if item == insPicture {
+		a.choosePicture() // picture.go
 		return
 	}
 	switch item {

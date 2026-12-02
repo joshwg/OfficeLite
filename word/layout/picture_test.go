@@ -42,12 +42,12 @@ func TestPictureLayout(t *testing.T) {
 	var ops op.Ops
 	sel := model.Selection{Anchor: pos, Caret: model.Pos{Para: 0, Off: 3}}
 	e.DrawPage(&ops, e.Pages[0], DrawOptions{Scale: 1, Sel: sel})
-	if c, ok := e.pics[pic]; !ok || c.bucket != 400 {
-		t.Errorf("cache: %+v", c)
+	if w, ok := e.pics.Scaled(pic); !ok || w != 400 {
+		t.Errorf("cache: %d %v", w, ok)
 	}
 	e.DrawPage(&ops, e.Pages[0], DrawOptions{Scale: 0.25})
-	if c := e.pics[pic]; c.bucket != 128 {
-		t.Errorf("scaled bucket %d", c.bucket)
+	if w, _ := e.pics.Scaled(pic); w != 128 {
+		t.Errorf("scaled bucket %d", w)
 	}
 }
 

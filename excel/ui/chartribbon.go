@@ -521,6 +521,7 @@ func (a *App) chartContextMenu(v *render.View, c *model.Chart, pos f32.Point) {
 		return
 	}
 	v.SelChart, v.SelElem = c, v.ChartElementAt(c, pos.X, pos.Y)
+	v.SelPicture = nil
 	openCtx(&a.cm.grid, &a.cm.gridActs, pos.Round(), a.chartMenu())
 }
 

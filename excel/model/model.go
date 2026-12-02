@@ -230,6 +230,10 @@ type Sheet struct {
 	// chart of a chart sheet, which has no cells. See chart.go.
 	Charts     []*Chart
 	ChartSheet *Chart
+
+	// Pictures are the pictures on the sheet's drawing, drawn under its
+	// charts; see picture.go.
+	Pictures []*Picture
 }
 
 // NewSheet returns an empty sheet named name with Excel's default sizes

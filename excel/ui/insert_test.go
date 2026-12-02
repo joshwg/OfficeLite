@@ -213,3 +213,50 @@ func TestCommentThread(t *testing.T) {
 		t.Error("thread not deleted")
 	}
 }
+
+// typeInto types s into the focused dialog field ed, one frame a character,
+// as the window does: the edit, then the caret after it.
+func (h *harness) typeInto(ed *widget.Editor, s string) {
+	for _, c := range s {
+		start, end := ed.Selection()
+		h.r.Queue(key.EditEvent{Range: key.Range{Start: start, End: end}, Text: string(c)})
+		n := min(start, end) + 1
+		h.r.Queue(key.SelectionEvent{Start: n, End: n})
+		h.frame()
+	}
+}
+
+// TestDialogFieldsTakeTyping checks typed text reaches an Insert dialog's
+// fields: the hyperlink dialog, new and editing a link, and Go To.
+func TestDialogFieldsTakeTyping(t *testing.T) {
+	h := newHarness(t)
+	a := h.a
+	h.typeText("site")
+	h.press(key.NameReturn, 0)
+	a.selectRange(0, model.Range{})
+	h.frame()
+	h.press("K", key.ModShortcut)
+	h.typeInto(&a.ins.link.address, "www.x.com")
+	h.press(key.NameReturn, 0)
+	if l, ok := a.wb.Sheets[0].LinkAt(0, 0); !ok || l.Target != "http://www.x.com" {
+		t.Fatalf("new link = %+v %v (err %q)", l, ok, a.ins.err)
+	}
+	h.press("K", key.ModShortcut)
+	if a.ins.kind != dlgHyperlink || !a.ins.link.existing {
+		t.Fatalf("Ctrl+K on a link: dialog %v, existing %v", a.ins.kind, a.ins.link.existing)
+	}
+	ed := &a.ins.link.address
+	ed.SetCaret(ed.Len(), ed.Len())
+	h.typeInto(ed, "/a")
+	if got := ed.Text(); got != "http://www.x.com/a" {
+		t.Errorf("editing the address: %q", got)
+	}
+	h.press(key.NameEscape, 0)
+
+	a.showGoTo()
+	h.frame()
+	h.typeInto(&a.ins.gt.ref, "B5")
+	if got := a.ins.gt.ref.Text(); got != "B5" {
+		t.Errorf("Go To typed %q", got)
+	}
+}

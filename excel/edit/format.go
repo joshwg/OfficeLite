@@ -38,6 +38,7 @@ type sheetProps struct {
 	pivots    []*model.PivotTable // PivotTable reports (pivot.go)
 	charts    []*model.Chart      // the sheet's charts (chart.go)
 	chart     *model.Chart        // a chart sheet's chart
+	pictures  []*model.Picture    // the sheet's pictures (picture.go)
 }
 
 // propsOf snapshots the sheet's properties, cloned so later edits don't
@@ -45,7 +46,7 @@ type sheetProps struct {
 func propsOf(sh *model.Sheet) sheetProps {
 	return sheetProps{merges: slices.Clone(sh.Merges), hidden: sh.Hidden, baseWidth: sh.BaseColWidth, defWidth: sh.DefaultColWidth,
 		valids: model.CloneValidations(sh.Validations), pivots: model.ClonePivots(sh.Pivots), charts: model.CloneCharts(sh.Charts),
-		chart: sh.ChartSheet.Clone()}
+		chart: sh.ChartSheet.Clone(), pictures: model.ClonePictures(sh.Pictures)}
 }
 
 // set puts the sheet's properties (and any row heights or column widths
@@ -62,6 +63,7 @@ func (c *sheetChange) set(wb *model.Workbook, after bool) {
 	sh.Pivots = model.ClonePivots(p.pivots)
 	sh.Charts = model.CloneCharts(p.charts)
 	sh.ChartSheet = p.chart.Clone()
+	sh.Pictures = model.ClonePictures(p.pictures)
 	if c.rows != nil {
 		c.rows.set(wb, after)
 	}

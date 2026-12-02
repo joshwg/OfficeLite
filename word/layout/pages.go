@@ -9,6 +9,7 @@ import (
 	"gioui.org/text"
 
 	"officelite/common/colors"
+	"officelite/common/gui"
 	"officelite/word/model"
 )
 
@@ -111,7 +112,7 @@ type Engine struct {
 	glyphs []text.Glyph
 	adv    []float32
 	styles map[TextStyle]*TextStyle
-	pics   map[*model.Picture]picCache // see picture.go
+	pics   gui.PictureCache // pictures scaled for drawing (picture.go)
 	cache  map[*model.Paragraph]*Para
 	used   map[*model.Paragraph]bool
 	dirty  map[*model.Paragraph]bool

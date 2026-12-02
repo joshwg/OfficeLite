@@ -4,15 +4,12 @@ import (
 	"image"
 	"math"
 
-	"gioui.org/f32"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
-	xdraw "golang.org/x/image/draw"
 
 	"officelite/common/colors"
 	"officelite/common/gui"
-	"officelite/word"
 	"officelite/word/model"
 )
 
@@ -28,12 +25,6 @@ var (
 	handleColor = colors.RGB(0xFFFFFF)
 )
 
-// picCache is a picture scaled to a size near the one it is drawn at.
-type picCache struct {
-	bucket int // width the image was scaled to (pixels)
-	op     paint.ImageOp
-}
-
 // PictureBox returns the page rectangle (points) of a picture item on a
 // placed line.
 func PictureBox(pl *Placed, it *Item) Rect {
@@ -47,40 +38,6 @@ func isPicture(it *Item) bool {
 	return it.Kind == ItemObject && it.Obj != nil && it.Obj.Picture != nil && it.Obj.Width > 0 && it.Obj.Height > 0
 }
 
-// pictureOp returns the picture as an image op for drawing w pixels wide:
-// large images are scaled down first (to the next power of two above w),
-// so they look smooth and don't fill the GPU's memory.
-func (e *Engine) pictureOp(p *model.Picture, w int) (paint.ImageOp, bool) {
-	img, err := p.Image()
-	if err != nil || img.Bounds().Empty() {
-		return paint.ImageOp{}, false
-	}
-	iw := img.Bounds().Dx()
-	bucket := word.LayoutMinPicBucket
-	for bucket < w && bucket < word.LayoutMaxPicBucket {
-		bucket *= 2
-	}
-	bucket = min(bucket, iw)
-	if e.pics == nil {
-		e.pics = map[*model.Picture]picCache{}
-	}
-	if c, ok := e.pics[p]; ok && c.bucket == bucket {
-		return c.op, true
-	}
-	src := img
-	if bucket < iw {
-		ih := img.Bounds().Dy()
-		h := max(1, int(math.Round(float64(ih)*float64(bucket)/float64(iw))))
-		dst := image.NewRGBA(image.Rect(0, 0, bucket, h))
-		xdraw.BiLinear.Scale(dst, dst.Bounds(), img, img.Bounds(), xdraw.Src, nil)
-		src = dst
-	}
-	io := paint.NewImageOp(src)
-	io.Filter = paint.FilterLinear
-	e.pics[p] = picCache{bucket: bucket, op: io}
-	return io, true
-}
-
 // drawPicture draws a picture item with its bottom-left corner at (x,
 // base) points, cropped as its Look says and with its border; it reports
 // false if the image can't be decoded (the placeholder is drawn instead).
@@ -91,21 +48,10 @@ func (e *Engine) drawPicture(ops *op.Ops, it *Item, x, base, s float64) bool {
 	if r.Dx() <= 0 || r.Dy() <= 0 {
 		return true
 	}
-	// The whole image, of which the box shows the part left after cropping.
-	fx, fy, fw, fh := o.Look.Uncropped(x, base-o.Height, o.Width, o.Height)
-	io, ok := e.pictureOp(o.Picture, max(px(fw), 1))
-	if !ok {
+	// The image, cropped, is common/gui's (shared with ExcelLite).
+	if !e.pics.Draw(ops, o.Picture, o.Look, x*s, (base-o.Height)*s, (x+o.Width)*s, base*s) {
 		return false
 	}
-	sz := io.Size()
-	cl := clip.Rect(r).Push(ops)
-	t := op.Affine(f32.AffineId().
-		Scale(f32.Point{}, f32.Pt(float32(fw*s)/float32(sz.X), float32(fh*s)/float32(sz.Y))).
-		Offset(f32.Pt(float32(fx*s), float32(fy*s)))).Push(ops)
-	io.Add(ops)
-	paint.PaintOp{}.Add(ops)
-	t.Pop()
-	cl.Pop()
 	if c, ok := floatColor(o.Line); ok {
 		lw := max(o.LineWidth, 0.25)
 		var p clip.Path

@@ -11,6 +11,8 @@ import (
 	_ "image/png" // AddImageData decodes PNGs
 	"slices"
 	"strconv"
+
+	"officelite/common/picture"
 )
 
 // imageObj is an image XObject: raw samples (Flate) or a JPEG (DCT).
@@ -120,6 +122,21 @@ func (p *Page) DrawImage(im *Image, x, y, w, h float64) {
 		return
 	}
 	p.useImage(im.obj, x, y, w, h)
+}
+
+// DrawPicture draws image im into the top-down box x, y, w × h, cropped
+// as look says: the whole image is drawn larger, clipped to the box (as
+// WordLite and ExcelLite show a cropped picture).
+func (p *Page) DrawPicture(im *Image, look picture.Look, x, y, w, h float64) {
+	if !look.Cropped() {
+		p.DrawImage(im, x, y, w, h)
+		return
+	}
+	fx, fy, fw, fh := look.Uncropped(x, y, w, h)
+	p.Save()
+	p.ClipRect(x, y, w, h)
+	p.DrawImage(im, fx, fy, fw, fh)
+	p.Restore()
 }
 
 // jpegComponents reads the component count from a JPEG's SOF marker.

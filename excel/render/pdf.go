@@ -10,6 +10,7 @@ import (
 
 	"officelite/common/colors"
 	"officelite/common/pdf"
+	"officelite/common/picture"
 	"officelite/excel/model"
 	"officelite/excel/numfmt"
 )
@@ -82,6 +83,9 @@ type sheetExport struct {
 	p    *pdf.Page
 	band model.Range       // the cells on the current page
 	nf   *numfmt.Formatter // charts' number formats (chartpdf.go)
+	// pics are the pictures' images added to the document, each once
+	// (picturepdf.go).
+	pics map[*picture.Picture]*pdf.Image
 }
 
 // font returns the PDF font for f, embedding it on first use.
@@ -140,9 +144,14 @@ func (x *sheetExport) usedRange() (model.Range, bool) {
 			add(m.R2, m.C2)
 		}
 	}
-	// Charts print where they are, as in Excel.
+	// Charts and pictures print where they are, as in Excel.
 	for _, c := range sh.Charts {
 		cells := x.chartCells(c)
+		add(cells.R1, cells.C1)
+		add(cells.R2, cells.C2)
+	}
+	for _, pic := range sh.Pictures {
+		cells := x.anchorCells(pic.Anchor)
 		add(cells.R1, cells.C1)
 		add(cells.R2, cells.C2)
 	}
@@ -348,7 +357,8 @@ func (x *sheetExport) page(band model.Range, s float64) {
 			}
 		}
 	}
-	// 6. Charts, over the cells.
+	// 6. Pictures and charts, over the cells.
+	x.pagePictures()
 	x.pageCharts()
 	p.Restore()
 }

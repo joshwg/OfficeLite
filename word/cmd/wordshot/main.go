@@ -7,7 +7,9 @@
 // a table and character formatting. With -window the whole WordLite window
 // is drawn (-w, -h; -backstage names a File page, -menu N opens a menu,
 // -dialog style|close|context|colresize|dragtext|... shows a dialog or
-// a mouse interaction; -dialog undo|redo opens the Undo or Redo list). -marks shows formatting marks (Show/Hide ¶).
+// a mouse interaction; -dialog undo|redo opens the Undo or Redo list;
+// -dialog layout|margins shows the Layout ribbon or the Custom Margins
+// dialog). -marks shows formatting marks (Show/Hide ¶).
 package main
 
 import (

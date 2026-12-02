@@ -24,8 +24,9 @@ import (
 // selected text being dragged;
 // "undo" and "redo" make a few changes and open the Undo (or Redo) list;
 // "autosave" and "autosave-saved" turn the title bar's AutoSave switch on
-// (and show it just saved). marks turns on Show/Hide ¶ whatever else is
-// shown.
+// (and show it just saved); "layout" shows the Layout ribbon and
+// "margins" the Custom Margins dialog over it. marks turns on Show/Hide ¶
+// whatever else is shown.
 func Preview(gtx layout.Context, fonts *gui.FontLibrary, list *recent.List, doc *model.Document, path, page string, menu int, dialog string, marks bool) {
 	d := newWindow(nil, Config{Fonts: fonts, Recent: list})
 	d.setDoc(doc, fonts.Shaper(DocFonts(doc)...), DocFonts(doc))
@@ -55,6 +56,11 @@ func Preview(gtx layout.Context, fonts *gui.FontLibrary, list *recent.List, doc 
 		d.previewHome(dialog)
 	case "undo", "redo":
 		d.previewUndo(dialog == "redo")
+	case "layout", "margins":
+		d.tab = tabLayout
+		if dialog == "margins" {
+			d.openMargins()
+		}
 	case "autosave", "autosave-saved":
 		d.startAutoSave()
 		d.setAutoSave(true)

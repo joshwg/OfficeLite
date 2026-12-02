@@ -443,7 +443,7 @@ func (a *App) globalKeys(gtx layout.Context) {
 			case a.state().view.SelElem.Kind > render.ElemChartArea && a.state().view.SelChart != nil:
 				a.state().view.SelElem = render.ChartElem{Kind: render.ElemChartArea} // a chart's part, then the chart
 			default:
-				a.clip, a.ch.clip = nil, nil
+				a.clip, a.ch.clip, a.ch.picClip = nil, nil, nil
 				a.state().view.SelChart, a.state().view.SelElem = nil, render.ChartElem{}
 			}
 			a.grid.focusPending = true

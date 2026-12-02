@@ -22,6 +22,7 @@ const (
 	menuFile = iota
 	menuHome
 	menuInsert
+	menuLayout
 	menuView
 )
 
@@ -53,7 +54,7 @@ func (d *window) menus() []gui.Menu {
 	sel := !d.ed.Sel.Empty()
 	return []gui.Menu{
 		menuFile: {Label: "File", Primary: true},
-		menuHome: {Label: "Home", Tab: true, Selected: true, Items: append([]gui.MenuItem{
+		menuHome: {Label: "Home", Tab: true, Selected: d.tab == tabHome, Items: append([]gui.MenuItem{
 			{Label: gui.HistoryLabel("Undo", d.ed.UndoLabels()), Shortcut: "Ctrl+Z", Disabled: !d.ed.CanUndo(), Tip: "Undo your last action."},
 			{Label: gui.HistoryLabel("Redo", d.ed.RedoLabels()), Shortcut: "Ctrl+Y", Disabled: !d.ed.CanRedo(), Tip: "Redo your last action."},
 			{Separator: true},
@@ -74,6 +75,7 @@ func (d *window) menus() []gui.Menu {
 			{Label: "Modify Style…", Tip: "Change the formatting of the current style."},
 		}, d.homeExtraItems()...)},
 		menuInsert: {Label: "Insert", Items: d.insertMenu()},
+		menuLayout: d.layoutMenu(),
 		menuView: {Label: "View", Items: []gui.MenuItem{
 			{Label: "Zoom In", Shortcut: "Ctrl++", Tip: "Make the page bigger on screen."},
 			{Label: "Zoom Out", Shortcut: "Ctrl+-", Tip: "Make the page smaller on screen."},
@@ -84,9 +86,19 @@ func (d *window) menus() []gui.Menu {
 	}
 }
 
-// menuChosen runs the menu item ev names.
+// menuChosen runs the menu item ev names, or switches to the ribbon tab
+// whose header was clicked.
 func (d *window) menuChosen(ev gui.MenuEvent) {
-	if d.opening() && (ev.Menu == menuHome || ev.Menu == menuInsert) {
+	if ev.Item == gui.MenuTab {
+		switch ev.Menu {
+		case menuHome:
+			d.tab = tabHome
+		case menuLayout:
+			d.tab = tabLayout
+		}
+		return
+	}
+	if d.opening() && (ev.Menu == menuHome || ev.Menu == menuInsert || ev.Menu == menuLayout) {
 		return // editing commands wait for the document (ui.go)
 	}
 	switch ev.Menu {
@@ -126,6 +138,8 @@ func (d *window) menuChosen(ev gui.MenuEvent) {
 		}
 	case menuInsert:
 		d.insertChosen(ev.Item)
+	case menuLayout:
+		d.layoutChosen(ev.Item) // pagelayout.go
 	case menuView:
 		switch ev.Item {
 		case 0:

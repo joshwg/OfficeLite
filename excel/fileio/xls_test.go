@@ -215,8 +215,8 @@ func TestXLSRoundTrip(t *testing.T) {
 }
 
 // TestXLSSamples checks that the sample workbooks survive a save as .xls,
-// apart from what the format is known not to hold (pivots, charts, dynamic
-// arrays, the Function-Tests demos).
+// apart from what the format is known not to hold (pivots, charts,
+// pictures, dynamic arrays, the Function-Tests demos).
 func TestXLSSamples(t *testing.T) {
 	paths := []string{"xlsfile/testdata/sample.xls"}
 	if m, _ := filepath.Glob("../../Samples/excel*/*.xls*"); len(m) > 0 {
@@ -241,7 +241,8 @@ func TestXLSSamples(t *testing.T) {
 			}
 			fits := slices.DeleteFunc(Fits(want, XLS), func(s string) bool {
 				return strings.Contains(s, "PivotTables are saved as plain cells") || // expected
-					strings.Contains(s, "charts can't be saved") || strings.Contains(s, "chart sheets can't be saved")
+					strings.Contains(s, "charts can't be saved") || strings.Contains(s, "chart sheets can't be saved") ||
+					strings.Contains(s, "pictures can't be saved")
 			})
 			if len(fits) != 0 {
 				t.Errorf("Fits = %q", fits)

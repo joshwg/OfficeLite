@@ -257,17 +257,8 @@ func (x *pdfExport) object(it *Item, pl *Placed, base float64) {
 	x.text(&st, it.Text, xpos, base-st.Shift, nil)
 }
 
-// picture draws image im into box r, cropped as look says: the whole
-// image is drawn larger, clipped to the box.
+// picture draws image im into box r, cropped as look says
+// (common/pdf's DrawPicture, shared with ExcelLite).
 func (x *pdfExport) picture(im *pdf.Image, look model.PictureLook, r Rect) {
-	p := x.p
-	if !look.Cropped() {
-		p.DrawImage(im, r.X0, r.Y0, r.X1-r.X0, r.Y1-r.Y0)
-		return
-	}
-	fx, fy, fw, fh := look.Uncropped(r.X0, r.Y0, r.X1-r.X0, r.Y1-r.Y0)
-	p.Save()
-	p.ClipRect(r.X0, r.Y0, r.X1-r.X0, r.Y1-r.Y0)
-	p.DrawImage(im, fx, fy, fw, fh)
-	p.Restore()
+	x.p.DrawPicture(im, look, r.X0, r.Y0, r.X1-r.X0, r.Y1-r.Y0)
 }

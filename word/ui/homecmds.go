@@ -271,6 +271,8 @@ func (d *window) handleEscape() bool {
 		d.newStyle.open = false
 	case d.hf.nums.open: // before header editing, which it is over
 		d.hf.nums.open = false
+	case d.margins.open:
+		d.margins.open = false
 	case d.painter.armed:
 		d.painterOff()
 	case d.find.open:
@@ -285,7 +287,7 @@ func (d *window) handleEscape() bool {
 
 // extraModal reports whether one of these features' dialogs is open.
 func (d *window) extraModal() bool {
-	return d.pasteSpec.open || d.newStyle.open || d.hf.nums.open || d.pic.open
+	return d.pasteSpec.open || d.newStyle.open || d.hf.nums.open || d.pic.open || d.margins.open
 }
 
 // extraDialogs draws these features' dialogs.
@@ -301,6 +303,9 @@ func (d *window) extraDialogs(gtx layout.Context) {
 	}
 	if d.pic.open {
 		d.pic.layout(gtx, d) // picturedlg.go
+	}
+	if d.margins.open {
+		d.margins.layout(gtx, d) // pagelayout.go
 	}
 }
 

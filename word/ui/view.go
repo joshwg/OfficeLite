@@ -69,7 +69,12 @@ type docView struct {
 
 	m       mouseState // mouse.go
 	vbar    gui.Scrollbar
+	hbar    gui.Scrollbar // when the page is wider than the view
 	zoomCtl gui.ZoomControl
+
+	touch       gui.Touch // touch screen gestures (touch.go)
+	forceClicks int       // the click count of the next press, made from a gesture
+	fit         fitMode   // zooming to fit the view's width (touch.go)
 }
 
 // resetBlink restarts the caret blink so the caret shows at once.
@@ -80,7 +85,7 @@ func (v *docView) resetBlink() { v.blinkStart = time.Now() }
 func (d *window) pageX() int {
 	v := &d.v
 	pw := int(math.Round(d.eng.Width * v.scale))
-	if pw+16 <= v.size.X {
+	if pw+fitGap <= v.size.X {
 		return (v.size.X - pw) / 2
 	}
 	return 8 - v.scrollX
@@ -91,8 +96,15 @@ func (d *window) pageX() int {
 // drag overlays, and the context menu.
 func (d *window) layoutDoc(gtx layout.Context) layout.Dimensions {
 	v := &d.v
+	// The view getting shorter (an on-screen keyboard opening) keeps the
+	// caret in view, if it was.
+	if prev := v.size; gtx.Constraints.Max.Y < prev.Y && d.caretShown(prev.Y) {
+		v.ensureCaret = true
+	}
 	v.size = gtx.Constraints.Max
+	d.applyFit(gtx) // touch.go
 	v.scale = v.zoom * float64(gtx.Metric.PxPerDp) * 96 / 72
+	v.scrollX = min(max(v.scrollX, 0), d.pageOverflow())
 	tag := &d.v
 	if v.focusPending && !d.modalOpen() {
 		v.focusPending = false
@@ -262,107 +274,122 @@ func (d *window) docPointer(gtx layout.Context) {
 		if !ok {
 			continue
 		}
+		if gui.IsTouch(e) {
+			d.touchGestures(gtx, v.touch.Event(gtx, e)) // touch.go
+			continue
+		}
 		v.m.track(e)
-		switch e.Kind {
-		case pointer.Press:
-			if e.Buttons.Contain(pointer.ButtonSecondary) && !v.dragging {
-				gtx.Execute(key.FocusCmd{Tag: v})
-				d.contextPress(e)
-				continue
-			}
-			if !e.Buttons.Contain(pointer.ButtonPrimary) {
-				continue
-			}
+		d.pointerEvent(gtx, e)
+	}
+	d.touchGestures(gtx, v.touch.Frame(gtx))
+}
+
+// pointerEvent handles one mouse event of the page view (or one made from
+// a touch gesture, touch.go).
+func (d *window) pointerEvent(gtx layout.Context, e pointer.Event) {
+	v := &d.v
+	switch e.Kind {
+	case pointer.Press:
+		if e.Buttons.Contain(pointer.ButtonSecondary) && !v.dragging {
 			gtx.Execute(key.FocusCmd{Tag: v})
-			now := time.Now()
-			if now.Sub(v.lastClick) < word.UIDoubleClickTime && e.Position.Sub(v.lastPos).X*e.Position.Sub(v.lastPos).X+e.Position.Sub(v.lastPos).Y*e.Position.Sub(v.lastPos).Y < 25 {
-				v.clicks = v.clicks%3 + 1
-			} else {
-				v.clicks = 1
-			}
-			v.lastClick, v.lastPos = now, e.Position
-			v.eol = false // a click puts the caret where it shows
-			if d.hfPress(e.Position, v.clicks) {
-				v.dragging, v.hasGoal = false, false
-				v.resetBlink()
-				continue
-			}
-			if d.pressBorder(e) || d.pressMargin(e, v.clicks) {
-				v.dragging, v.hasGoal = true, false
-				v.resetBlink()
-				continue
-			}
-			pos := d.viewPos(e.Position)
-			if d.pressObject(e, v.clicks) {
-				v.dragging = d.ins.resizing || d.ins.moving
-				v.hasGoal = false
-				v.resetBlink()
-				continue
-			}
-			if v.clicks == 1 && !e.Modifiers.Contain(key.ModShift) && d.pressInSelection(e, pos) {
-				v.dragging, v.hasGoal = true, false
-				continue
-			}
-			switch v.clicks {
-			case 2:
-				d.ed.SelectWord(pos)
-			case 3:
-				d.ed.SelectParagraph(pos.Para)
-			default:
-				d.ed.SetCaret(pos, e.Modifiers.Contain(key.ModShift))
-			}
-			v.wordA, v.wordB = d.ed.Sel.Ordered()
-			v.dragging = true
+			d.contextPress(e)
+			return
+		}
+		if !e.Buttons.Contain(pointer.ButtonPrimary) {
+			return
+		}
+		gtx.Execute(key.FocusCmd{Tag: v})
+		now := time.Now()
+		switch {
+		case v.forceClicks > 0: // a touch gesture's (touch.go)
+			v.clicks, v.forceClicks = v.forceClicks, 0
+		case now.Sub(v.lastClick) < word.UIDoubleClickTime && e.Position.Sub(v.lastPos).X*e.Position.Sub(v.lastPos).X+e.Position.Sub(v.lastPos).Y*e.Position.Sub(v.lastPos).Y < 25:
+			v.clicks = v.clicks%3 + 1
+		default:
+			v.clicks = 1
+		}
+		v.lastClick, v.lastPos = now, e.Position
+		v.eol = false // a click puts the caret where it shows
+		if d.hfPress(e.Position, v.clicks) {
+			v.dragging, v.hasGoal = false, false
+			v.resetBlink()
+			return
+		}
+		if d.pressBorder(e) || d.pressMargin(e, v.clicks) {
+			v.dragging, v.hasGoal = true, false
+			v.resetBlink()
+			return
+		}
+		pos := d.viewPos(e.Position)
+		if d.pressObject(e, v.clicks) {
+			v.dragging = d.ins.resizing || d.ins.moving
 			v.hasGoal = false
 			v.resetBlink()
-		case pointer.Drag:
-			if !v.dragging || d.dragObject(e) || d.dragBorder(e) {
-				continue
-			}
-			// Dragging past the edges scrolls.
-			if e.Position.Y < 0 {
-				v.scrollY += float64(e.Position.Y) / v.scale / 2
-			} else if e.Position.Y > float32(v.size.Y) {
-				v.scrollY += float64(e.Position.Y-float32(v.size.Y)) / v.scale / 2
-			}
-			if d.dragMargin(e) || d.dragMove(e) {
-				v.resetBlink()
-				continue
-			}
-			pos := d.viewPos(e.Position)
-			if v.clicks == 1 {
-				d.dragTo(pos)
-			} else {
-				// Extend by words or paragraphs from the original selection.
-				a, b := v.wordA, v.wordB
-				lo, hi := d.ed.WordAt(pos)
-				if v.clicks == 3 {
-					lo, hi = model.Pos{Para: pos.Para}, model.Pos{Para: pos.Para, Off: d.ed.Para(pos.Para).Len()}
-				}
-				if pos.Less(a) {
-					d.ed.Select(b, lo)
-				} else {
-					d.ed.Select(a, hi)
-				}
-			}
-			v.resetBlink()
-		case pointer.Release, pointer.Cancel:
-			if e.Kind == pointer.Cancel {
-				d.cancelMouse()
-			}
-			moved := d.releaseMove(e) || d.releaseBorder() || d.ins.resizing || d.ins.moving
-			d.releaseMargin()
-			if e.Kind == pointer.Cancel {
-				d.ins.resizing, d.ins.moving = false, false // a canceled picture resize or move changes nothing
-			}
-			if v.dragging && e.Kind == pointer.Release && !moved {
-				d.painterRelease()
-			}
-			d.releaseObject()
-			v.dragging = false
-		case pointer.Scroll:
-			d.wheel(gtx, e)
+			return
 		}
+		if v.clicks == 1 && !e.Modifiers.Contain(key.ModShift) && d.pressInSelection(e, pos) {
+			v.dragging, v.hasGoal = true, false
+			return
+		}
+		switch v.clicks {
+		case 2:
+			d.ed.SelectWord(pos)
+		case 3:
+			d.ed.SelectParagraph(pos.Para)
+		default:
+			d.ed.SetCaret(pos, e.Modifiers.Contain(key.ModShift))
+		}
+		v.wordA, v.wordB = d.ed.Sel.Ordered()
+		v.dragging = true
+		v.hasGoal = false
+		v.resetBlink()
+	case pointer.Drag:
+		if !v.dragging || d.dragObject(e) || d.dragBorder(e) {
+			return
+		}
+		// Dragging past the edges scrolls.
+		if e.Position.Y < 0 {
+			v.scrollY += float64(e.Position.Y) / v.scale / 2
+		} else if e.Position.Y > float32(v.size.Y) {
+			v.scrollY += float64(e.Position.Y-float32(v.size.Y)) / v.scale / 2
+		}
+		if d.dragMargin(e) || d.dragMove(e) {
+			v.resetBlink()
+			return
+		}
+		pos := d.viewPos(e.Position)
+		if v.clicks == 1 {
+			d.dragTo(pos)
+		} else {
+			// Extend by words or paragraphs from the original selection.
+			a, b := v.wordA, v.wordB
+			lo, hi := d.ed.WordAt(pos)
+			if v.clicks == 3 {
+				lo, hi = model.Pos{Para: pos.Para}, model.Pos{Para: pos.Para, Off: d.ed.Para(pos.Para).Len()}
+			}
+			if pos.Less(a) {
+				d.ed.Select(b, lo)
+			} else {
+				d.ed.Select(a, hi)
+			}
+		}
+		v.resetBlink()
+	case pointer.Release, pointer.Cancel:
+		if e.Kind == pointer.Cancel {
+			d.cancelMouse()
+		}
+		moved := d.releaseMove(e) || d.releaseBorder() || d.ins.resizing || d.ins.moving
+		d.releaseMargin()
+		if e.Kind == pointer.Cancel {
+			d.ins.resizing, d.ins.moving = false, false // a canceled picture resize or move changes nothing
+		}
+		if v.dragging && e.Kind == pointer.Release && !moved {
+			d.painterRelease()
+		}
+		d.releaseObject()
+		v.dragging = false
+	case pointer.Scroll:
+		d.wheel(gtx, e)
 	}
 }
 

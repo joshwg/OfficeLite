@@ -149,6 +149,11 @@ func (a *App) menus() []gui.Menu {
 
 // menuChosen runs the menu item or switches to the tab ev names.
 func (a *App) menuChosen(ev gui.MenuEvent) {
+	if ev.Item == gui.MenuTab {
+		// In a small window a tab shows its ribbon, or folds it again.
+		prev := a.tab
+		defer func() { a.fold.Tab(a.tab == prev) }()
+	}
 	if a.opening() && ev.Item != gui.MenuTab && ev.Menu != menuFile && (ev.Menu != menuView || ev.Item > 2) {
 		return // editing commands wait for the workbook (app.go); zoom doesn't
 	}
@@ -270,9 +275,12 @@ func (a *App) layout(gtx layout.Context) {
 	}
 	defer a.autoSaveFrame() // after this frame's edits (autosave.go)
 	gui.FillRect(gtx.Ops, image.Rectangle{Max: gtx.Constraints.Max}, chromeBG)
+	a.fold.Update(gtx)
+	a.menu.Folded = !a.fold.Shown()
+	title := func(gtx layout.Context) layout.Dimensions { return a.fold.Title(gtx, a.titleBar) }
 	if a.back.Visible {
 		layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(a.titleBar),
+			layout.Rigid(title),
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				return a.back.Layout(gtx, a.ui, a.backstageConfig(), a.handleBackstage)
 			}),
@@ -280,7 +288,7 @@ func (a *App) layout(gtx layout.Context) {
 		return
 	}
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(a.titleBar),
+		layout.Rigid(title),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return a.menu.Layout(gtx, a.ui, a.menus(), a.menuChosen)
 		}),
@@ -288,7 +296,7 @@ func (a *App) layout(gtx layout.Context) {
 			if a.onChartSheet() && a.tab < tabChartDesign || opening {
 				gtx = gtx.Disabled() // no cells to format (chart.go), or none yet
 			}
-			return a.layoutRibbon(gtx)
+			return a.fold.Layout(gtx, a.layoutRibbon)
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			if a.onChartSheet() || opening {

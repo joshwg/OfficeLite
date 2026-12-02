@@ -118,17 +118,18 @@ type App struct {
 	calls   *gui.CallQueue // work posted to the UI goroutine
 	stats   statsCache
 
-	home   homeRibbon   // the Home ribbon (ribbon.go)
-	data   dataRibbon   // the Data ribbon (data.go)
-	tab    int          // the ribbon showing: tabHome or tabData
-	filt   filterMenu   // an AutoFilter drop-down (filter.go)
-	vlist  validList    // a data validation list's drop-down (validation.go)
-	fmtDlg formatDialog // Format Cells (formatdialog.go)
-	askDlg askDialog    // Row Height, Column Width, ... prompts
-	ins    insertState  // Insert, Find & Select and Sort dialogs, fill handle (dialogs.go)
-	cm     ctxMenus     // right-click menus (ctxmenu.go)
-	pv     pivotUI      // PivotTables: field list, drop-downs, dialogs (pivot.go)
-	ch     chartUI      // charts: dragging, title editing, ribbons, dialogs (chart.go)
+	home   homeRibbon     // the Home ribbon (ribbon.go)
+	data   dataRibbon     // the Data ribbon (data.go)
+	tab    int            // the ribbon showing: tabHome or tabData
+	fold   gui.RibbonFold // the ribbon folded away in a small window
+	filt   filterMenu     // an AutoFilter drop-down (filter.go)
+	vlist  validList      // a data validation list's drop-down (validation.go)
+	fmtDlg formatDialog   // Format Cells (formatdialog.go)
+	askDlg askDialog      // Row Height, Column Width, ... prompts
+	ins    insertState    // Insert, Find & Select and Sort dialogs, fill handle (dialogs.go)
+	cm     ctxMenus       // right-click menus (ctxmenu.go)
+	pv     pivotUI        // PivotTables: field list, drop-downs, dialogs (pivot.go)
+	ch     chartUI        // charts: dragging, title editing, ribbons, dialogs (chart.go)
 	// fmtRange is the range a formatting command is working on: each of
 	// a multiple selection's in turn (format.go).
 	fmtRange model.Range
@@ -232,7 +233,7 @@ func Run(w *app.Window, cfg Config) error {
 		case app.FrameEvent:
 			a.calls.Run()
 			a.takeResult()
-			gtx := app.NewContext(&ops, e)
+			gtx := gui.FrameContext(&ops, e) // less the on-screen keyboard
 			a.layout(gtx)
 			gui.KeepKeyboard(gtx) // keys keep coming in the browser
 			e.Frame(gtx.Ops)

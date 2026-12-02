@@ -157,8 +157,8 @@ func (s *Scrollbar) Layout(gtx layout.Context, pos, visible, total float64) floa
 		case pointer.Leave:
 			s.hover = partNone
 		case pointer.Press:
-			if !e.Buttons.Contain(pointer.ButtonPrimary) {
-				continue
+			if !e.Buttons.Contain(pointer.ButtonPrimary) && !IsTouch(e) {
+				continue // a touch press has no buttons
 			}
 			p := partAt(at)
 			if (p == partPageBack || p == partPageFwd) && e.Modifiers.Contain(key.ModShift) && travel > 0 {

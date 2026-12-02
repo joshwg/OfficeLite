@@ -140,6 +140,7 @@ type window struct {
 	bs      backstageState
 	tb      toolbar
 	tab     int              // the ribbon showing: tabHome, tabLayout or tabTable (pagelayout.go)
+	fold    gui.RibbonFold   // the ribbon folded away in a small window
 	lay     layoutTab        // the Layout ribbon
 	tbl     tableTab         // the contextual Table ribbon (tablelayout.go)
 	psetup  pageSetupDialog  // pagesetupdlg.go
@@ -220,7 +221,7 @@ func Run(w *app.Window, cfg Config) error {
 		case app.FrameEvent:
 			d.calls.Run()
 			d.takeResult()
-			gtx := app.NewContext(&ops, e)
+			gtx := gui.FrameContext(&ops, e) // less the on-screen keyboard
 			d.layout(gtx)
 			gui.KeepKeyboard(gtx) // keys keep coming in the browser
 			e.Frame(gtx.Ops)

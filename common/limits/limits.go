@@ -136,6 +136,51 @@ const (
 	ScrollRepeatEvery = 50 * time.Millisecond
 )
 
+// ---- gui: touch screens and small windows ----
+
+const (
+	// TouchSlopDp is how far (dp) a finger moves before a touch counts as
+	// a drag (a pan) rather than a tap or a long press.
+	TouchSlopDp = 8
+
+	// TouchHold is how long a finger rests without moving before the touch
+	// is a long press (selecting text or cells, then the context menu).
+	TouchHold = 500 * time.Millisecond
+
+	// TouchDoubleTap is the longest time between two taps that make a
+	// double tap.
+	TouchDoubleTap = 400 * time.Millisecond
+
+	// TouchDoubleTapDp is how far apart (dp) the taps of a double tap may be.
+	TouchDoubleTapDp = 24
+
+	// TouchVelocityWindow is how much of a pan's end its fling speed is
+	// measured over; a finger that rested longer than this before lifting
+	// doesn't fling.
+	TouchVelocityWindow = 100 * time.Millisecond
+
+	// TouchFlingDecay is the time constant of a fling's slowing down: its
+	// speed falls to about a third each TouchFlingDecay.
+	TouchFlingDecay = 325 * time.Millisecond
+
+	// TouchFlingMinDp is the slowest fling (dp per second) that keeps
+	// moving; a slower one stops.
+	TouchFlingMinDp = 40
+
+	// TouchFlingMaxDp caps a fling's starting speed (dp per second).
+	TouchFlingMaxDp = 8000
+
+	// CompactWidthDp and CompactHeightDp: a window narrower or shorter
+	// than these (a phone, or a tablet with its on-screen keyboard up)
+	// shows the ribbon only when a tab is tapped.
+	CompactWidthDp  = 600
+	CompactHeightDp = 600
+
+	// NoTitleHeightDp: a window shorter than this (a phone with its
+	// keyboard up) leaves out the title bar.
+	NoTitleHeightDp = 480
+)
+
 // ---- gui: caches and buffers ----
 
 const (

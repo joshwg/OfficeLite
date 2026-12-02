@@ -13,6 +13,10 @@
 # The client is precompressed (officelite.wasm.br with brotli when it is
 # installed — sudo apt install brotli — and .gz always) so the server can
 # send the small copy.
+#
+# A build is skipped when its sources are unchanged since the last one
+# (stamp files in bin/web/), so "build" then "package" builds only once.
+# Delete bin/web/ to force a full rebuild.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -55,9 +59,51 @@ with_progress() {
     printf '    done in %ds\n' $((SECONDS - start))
 }
 
-# build_client builds the WebAssembly client into $OUT/client.
+# fingerprint prints a hash of everything that goes into building Go
+# package $1 for the current GOOS/GOARCH: the toolchain version, the target,
+# go.mod/go.sum, every Go, assembly and embedded file of the package and its
+# non-standard dependencies, and any further arguments (flags, tools).
+fingerprint() {
+    local pkg=$1
+    shift
+    {
+        go version
+        go env GOOS GOARCH
+        printf '%s\n' "$@"
+        cat go.mod go.sum
+        go list -deps -f '{{if not .Standard}}{{$d:=.Dir}}{{range .GoFiles}}{{$d}}/{{.}}
+{{end}}{{range .SFiles}}{{$d}}/{{.}}
+{{end}}{{range .EmbedFiles}}{{$d}}/{{.}}
+{{end}}{{end}}' "$pkg" | xargs -d '\n' sha256sum
+    } | sha256sum | cut -d' ' -f1
+}
+
+# up_to_date reports whether stamp file $1 holds fingerprint $2 and every
+# remaining argument (the build's outputs) exists, so the build can be skipped.
+up_to_date() {
+    local stamp=$1 print=$2
+    shift 2
+    [[ -f "$stamp" && "$(cat "$stamp")" == "$print" ]] || return 1
+    local f
+    for f in "$@"; do
+        [[ -e "$f" ]] || return 1
+    done
+}
+
+# build_client builds the WebAssembly client into $OUT/client, unless the
+# last build there came from the same sources (e.g. build, then package).
 build_client() {
+    local stamp="$OUT/client/.stamp" print have_brotli=no outputs
+    command -v brotli >/dev/null && have_brotli=yes
+    print=$(GOOS=js GOARCH=wasm fingerprint ./cmd/officelite "-trimpath -ldflags -s -w" "brotli=$have_brotli")
+    outputs=("$OUT/client/officelite.wasm" "$OUT/client/officelite.wasm.gz" "$OUT/client/wasm_exec.js")
+    [[ $have_brotli == yes ]] && outputs+=("$OUT/client/officelite.wasm.br")
+    if up_to_date "$stamp" "$print" "${outputs[@]}"; then
+        step "WebAssembly client is up to date"
+        return
+    fi
     mkdir -p "$OUT/client"
+    rm -f "$stamp"
     step "Building the WebAssembly client"
     with_progress env GOOS=js GOARCH=wasm go build -trimpath -ldflags "-s -w" -o "$OUT/client/officelite.wasm" ./cmd/officelite
     # install, not cp: the toolchain's copy is read-only.
@@ -72,17 +118,28 @@ build_client() {
     step "Compressing the client with gzip"
     with_progress gzip -9 -k "$OUT/client/officelite.wasm"
     ls -l "$OUT/client"
+    echo "$print" >"$stamp"
 }
 
-# build_server builds the server for GOOS/GOARCH (default: this machine).
+# build_server builds the server for GOOS/GOARCH (default: this machine),
+# unless the last build came from the same sources for the same target.
 build_server() {
-    step "Building the server (${GOOS:-$(go env GOOS)}/${GOARCH:-$(go env GOARCH)})"
+    local stamp="$OUT/.officeweb.stamp" print target
+    target="${GOOS:-$(go env GOOS)}/${GOARCH:-$(go env GOARCH)}"
+    print=$(CGO_ENABLED=0 fingerprint ./cmd/officeweb "-trimpath")
+    if up_to_date "$stamp" "$print" "$OUT/officeweb"; then
+        step "Server ($target) is up to date"
+        return
+    fi
+    rm -f "$stamp"
+    step "Building the server ($target)"
     with_progress env CGO_ENABLED=0 go build -trimpath -o "$OUT/officeweb" ./cmd/officeweb
+    echo "$print" >"$stamp"
 }
 
 case "${1:-}" in
 -h | --help | help)
-    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 build)
     build_client
@@ -118,7 +175,7 @@ package)
     echo "packaged $pkg.tar.gz"
     ;;
 *)
-    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

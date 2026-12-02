@@ -55,6 +55,10 @@ type MenuBar struct {
 	rects   []image.Rectangle // header bounds, in bar coordinates
 	catcher int               // event tag for clicks outside the drop-down
 	tips    tipper
+
+	// Folded is set while the window's ribbon is folded away (RibbonFold):
+	// no tab shows as chosen.
+	Folded bool
 }
 
 // IsOpen reports whether a drop-down is showing.
@@ -177,7 +181,8 @@ func (m *MenuBar) update(gtx layout.Context, menus []Menu, choose func(MenuEvent
 }
 
 // header draws menu i's header button: accent-filled when Primary,
-// highlighted while its drop-down is open, and underlined when Selected.
+// highlighted while its drop-down is open, and underlined when Selected
+// (unless the ribbon is Folded).
 func (m *MenuBar) header(gtx layout.Context, th *Theme, i int, mn Menu) layout.Dimensions {
 	bg, hover, fg := colors.Transparent, HoverBG, ChromeText
 	if mn.Primary {
@@ -187,14 +192,15 @@ func (m *MenuBar) header(gtx layout.Context, th *Theme, i int, mn Menu) layout.D
 		bg = hover
 	}
 	weight := font.Normal
-	if mn.Selected {
+	selected := mn.Selected && !m.Folded
+	if selected {
 		fg, weight = th.Accent, font.SemiBold
 	}
 	return Hoverable(gtx, &m.heads[i], bg, hover, func(gtx layout.Context) layout.Dimensions {
 		d := layout.Inset{Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return Middle(gtx, th.Label(13, mn.Label, fg, weight).Layout)
 		})
-		if mn.Selected {
+		if selected {
 			// The active tab's underline.
 			t := gtx.Dp(3)
 			FillRect(gtx.Ops, image.Rect(gtx.Dp(10), d.Size.Y-t-gtx.Dp(1), d.Size.X-gtx.Dp(10), d.Size.Y-gtx.Dp(1)), th.Accent)

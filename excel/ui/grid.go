@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image"
 	"io"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 
+	"officelite/common/gui"
 	"officelite/excel"
 	"officelite/excel/model"
 	"officelite/excel/render"
@@ -30,8 +32,10 @@ type gridInput struct {
 	resize       *resizeDrag   // a header divider being dragged
 	lastDivider  time.Duration // time of the last press on a divider
 	lastEdge     dividerID
-	move         *moveDrag // the selection being dragged by its border (mouse.go)
-	pointing     bool      // dragging out a reference for a formula (mouse.go)
+	move         *moveDrag   // the selection being dragged by its border (mouse.go)
+	pointing     bool        // dragging out a reference for a formula (mouse.go)
+	touch        gui.Touch   // touch screen gestures (touch.go)
+	size         image.Point // the grid's size at the last frame
 }
 
 var navKeys = []key.Name{
@@ -78,7 +82,10 @@ func (a *App) layoutGrid(gtx layout.Context) layout.Dimensions {
 
 	cs := clip.Rect{Max: size}.Push(gtx.Ops)
 	defer cs.Pop()
+	wasShown := activeRowShown(&st.view) // at the last frame's size (touch.go)
 	d := st.view.Draw(gtx)
+	a.keepActiveShown(gtx, &st.view, a.grid.size, wasShown)
+	a.grid.size = size
 	a.drawEditRefs(gtx, &st.view) // the entry's references, colored (mouse.go)
 	a.layoutCellEditor(gtx, &st.view)
 	if a.grid.resize == nil && a.grid.move == nil {
@@ -119,7 +126,6 @@ func (a *App) gridScroll(gtx layout.Context, st *sheetState) {
 // gridPointer handles the grid's mouse: selecting, pointing at cells in a
 // formula, resizing, moving, charts, menus and the wheel.
 func (a *App) gridPointer(gtx layout.Context, st *sheetState) {
-	v := &st.view
 	for {
 		ev, ok := gtx.Event(pointer.Filter{
 			Target:  &a.grid,
@@ -134,171 +140,183 @@ func (a *App) gridPointer(gtx layout.Context, st *sheetState) {
 		if !ok {
 			continue
 		}
-		switch e.Kind {
-		case pointer.Press:
-			if e.Buttons.Contain(pointer.ButtonSecondary) {
-				if c := v.ChartAt(e.Position.X, e.Position.Y); c != nil || a.onChartSheet() {
-					a.chartContextMenu(v, c, e.Position) // chartribbon.go
-					continue
-				}
-				if pic, i := v.PictureAt(e.Position.X, e.Position.Y); pic != nil {
-					a.pictureContextMenu(v, i, e.Position) // picture.go
-					continue
-				}
-				a.gridContextMenu(st, e.Position) // ctxmenu.go
-				continue
-			}
-			if !e.Buttons.Contain(pointer.ButtonPrimary) {
-				continue
-			}
-			// While a formula is typed, a click can point at a cell
-			// (mouse.go); otherwise a click elsewhere ends editing
-			// (unless the entry is wrong).
-			if a.ed.active && a.pointPress(st, e.Position, e.Modifiers.Contain(key.ModShift)) {
-				continue
-			}
-			if a.ed.active && !a.commitEdit(0, 0) {
-				continue
-			}
-			if a.rename.active {
-				a.finishRename(true)
-			}
-			requestFocus(gtx, &a.grid)
-			if a.chartPress(v, e) {
-				a.grid.lastPress = 0
-				continue // a chart, over the cells (chart.go)
-			}
-			if a.beginResize(st, e.Position) {
-				// A double-click on a divider fits the column (row) to its
-				// contents, as in Excel.
-				d := a.grid.resize
-				id := dividerID{d.cols, d.edge}
-				if a.grid.lastDivider != 0 && e.Time-a.grid.lastDivider < excel.UIDoubleClick && a.grid.lastEdge == id {
-					a.endResize(st, false)
-					a.autoFit(gtx, st, d)
-					a.grid.lastDivider = 0
-				} else {
-					a.grid.lastDivider, a.grid.lastEdge = e.Time, id
-				}
-				a.grid.lastPress = 0
-				continue
-			}
-			if a.outlinePress(v, e.Position) {
-				a.grid.lastPress = 0
-				continue // an outline button (outline.go)
-			}
-			if a.validPress(v, e.Position) {
-				a.grid.lastPress = 0
-				continue // a validation list's button (validation.go)
-			}
-			if a.filterPress(v, e.Position.X, e.Position.Y) {
-				a.grid.lastPress = 0
-				continue // an AutoFilter button (filter.go)
-			}
-			if a.pivotPress(v, e.Position.X, e.Position.Y) {
-				a.grid.lastPress = 0
-				continue // a PivotTable's button (pivotmenu.go)
-			}
-			if a.fillPress(v, e.Position.Round()) {
-				continue // dragging the fill handle (fill.go)
-			}
-			if a.movePress(v, e.Position) {
-				continue // dragging the selection by its border (mouse.go)
-			}
-			hit := v.HitTest(e.Position.X, e.Position.Y)
-			ctrl, shift := e.Modifiers.Contain(key.ModShortcut), e.Modifiers.Contain(key.ModShift)
-			if ctrl && a.followLinkAt(v, hit) {
-				continue // Ctrl+click on a hyperlink (notes.go)
-			}
-			double := e.Time-a.grid.lastPress < excel.UIDoubleClick && hit == a.grid.lastHit
-			a.grid.lastPress, a.grid.lastHit = e.Time, hit
-			if double && hit.Area == render.AreaCell && !e.Modifiers.Contain(key.ModShift) {
-				a.grid.lastPress = 0
-				a.pointAt(st, hit, false)
-				if a.pivotDouble(hit.Row, hit.Col) {
-					continue // Show Details on a report's value (pivot.go)
-				}
-				a.beginEdit(editText(v.Sheet, v.Sel.Active), false, false)
-				continue
-			}
-			a.grid.dragging = true
-			a.grid.dragArea = hit.Area
-			// Ctrl+click (or drag) adds a range to the selection.
-			extra := v.Sel.Extra
-			if ctrl && !shift && hit.Area != render.AreaCorner {
-				extra = append(extra[:len(extra):len(extra)], v.Sel.Range)
-			}
-			a.pointAt(st, hit, shift)
-			if ctrl && !shift && hit.Area != render.AreaCorner {
-				v.Sel.Extra = extra
-			}
-		case pointer.Drag:
-			if a.ch.drag != nil {
-				a.chartDragTo(v, e.Position, e.Modifiers) // chart.go
-				continue
-			}
-			if a.grid.move != nil {
-				a.moveTo(v, e.Position)
-				continue
-			}
-			if a.grid.pointing {
-				a.pointDrag(st, e.Position)
-				continue
-			}
-			if a.ins.fill.active {
-				a.fillMove(v, e.Position.Round())
-				continue
-			}
-			if a.grid.resize != nil {
-				a.dragResize(gtx, st, e.Position)
-				continue
-			}
-			if a.grid.dragging {
-				hit := v.HitTest(e.Position.X, e.Position.Y)
-				hit.Area = a.grid.dragArea
-				a.pointAt(st, hit, true)
-				v.EnsureVisible(st.selEnd.Row, st.selEnd.Col)
-			}
-		case pointer.Release, pointer.Cancel:
-			if d := a.ch.drag; d != nil {
-				// As for a selection dragged by its border: a Cancel
-				// just before the Release (Windows) doesn't end it.
-				if e.Kind == pointer.Release {
-					a.chartRelease()
-				} else {
-					d.done = true
-				}
-			}
-			a.grid.dragging = false
-			a.grid.pointing = false
-			if m := a.grid.move; m != nil {
-				// Windows sends a Cancel as the button goes up, just
-				// before the Release; a Cancel alone (the drag was
-				// taken away) ends the drag at the next move.
-				if e.Kind == pointer.Release {
-					a.moveRelease(e.Modifiers.Contain(key.ModShortcut))
-				} else {
-					m.done = true
-				}
-			}
-			if a.ins.fill.active {
-				a.fillRelease(e.Kind == pointer.Release)
-			}
-			if a.grid.resize != nil {
-				a.endResize(st, e.Kind == pointer.Release)
-			}
-		case pointer.Scroll:
-			a.wheel(gtx, st, e)
-		case pointer.Move:
-			if m := a.grid.move; m != nil && m.done {
-				a.grid.move = nil // cancelled
-				a.notice = ""
-			}
-			if d := a.ch.drag; d != nil && (d.done || !e.Buttons.Contain(pointer.ButtonPrimary)) {
-				a.ch.drag = nil
-			}
-			a.gridHover(v, e.Position.Round()) // notes show on hover (notes.go)
+		if gui.IsTouch(e) {
+			a.touchGestures(gtx, st, a.grid.touch.Event(gtx, e)) // touch.go
+			continue
 		}
+		a.gridPointerEvent(gtx, st, e)
+	}
+	a.touchGestures(gtx, st, a.grid.touch.Frame(gtx))
+}
+
+// gridPointerEvent handles one mouse event of the grid (or one made from
+// a touch gesture, touch.go).
+func (a *App) gridPointerEvent(gtx layout.Context, st *sheetState, e pointer.Event) {
+	v := &st.view
+	switch e.Kind {
+	case pointer.Press:
+		if e.Buttons.Contain(pointer.ButtonSecondary) {
+			if c := v.ChartAt(e.Position.X, e.Position.Y); c != nil || a.onChartSheet() {
+				a.chartContextMenu(v, c, e.Position) // chartribbon.go
+				return
+			}
+			if pic, i := v.PictureAt(e.Position.X, e.Position.Y); pic != nil {
+				a.pictureContextMenu(v, i, e.Position) // picture.go
+				return
+			}
+			a.gridContextMenu(st, e.Position) // ctxmenu.go
+			return
+		}
+		if !e.Buttons.Contain(pointer.ButtonPrimary) {
+			return
+		}
+		// While a formula is typed, a click can point at a cell
+		// (mouse.go); otherwise a click elsewhere ends editing
+		// (unless the entry is wrong).
+		if a.ed.active && a.pointPress(st, e.Position, e.Modifiers.Contain(key.ModShift)) {
+			return
+		}
+		if a.ed.active && !a.commitEdit(0, 0) {
+			return
+		}
+		if a.rename.active {
+			a.finishRename(true)
+		}
+		requestFocus(gtx, &a.grid)
+		if a.chartPress(v, e) {
+			a.grid.lastPress = 0
+			return // a chart, over the cells (chart.go)
+		}
+		if a.beginResize(st, e.Position) {
+			// A double-click on a divider fits the column (row) to its
+			// contents, as in Excel.
+			d := a.grid.resize
+			id := dividerID{d.cols, d.edge}
+			if a.grid.lastDivider != 0 && e.Time-a.grid.lastDivider < excel.UIDoubleClick && a.grid.lastEdge == id {
+				a.endResize(st, false)
+				a.autoFit(gtx, st, d)
+				a.grid.lastDivider = 0
+			} else {
+				a.grid.lastDivider, a.grid.lastEdge = e.Time, id
+			}
+			a.grid.lastPress = 0
+			return
+		}
+		if a.outlinePress(v, e.Position) {
+			a.grid.lastPress = 0
+			return // an outline button (outline.go)
+		}
+		if a.validPress(v, e.Position) {
+			a.grid.lastPress = 0
+			return // a validation list's button (validation.go)
+		}
+		if a.filterPress(v, e.Position.X, e.Position.Y) {
+			a.grid.lastPress = 0
+			return // an AutoFilter button (filter.go)
+		}
+		if a.pivotPress(v, e.Position.X, e.Position.Y) {
+			a.grid.lastPress = 0
+			return // a PivotTable's button (pivotmenu.go)
+		}
+		if a.fillPress(v, e.Position.Round()) {
+			return // dragging the fill handle (fill.go)
+		}
+		if a.movePress(v, e.Position) {
+			return // dragging the selection by its border (mouse.go)
+		}
+		hit := v.HitTest(e.Position.X, e.Position.Y)
+		ctrl, shift := e.Modifiers.Contain(key.ModShortcut), e.Modifiers.Contain(key.ModShift)
+		if ctrl && a.followLinkAt(v, hit) {
+			return // Ctrl+click on a hyperlink (notes.go)
+		}
+		double := e.Time-a.grid.lastPress < excel.UIDoubleClick && hit == a.grid.lastHit
+		a.grid.lastPress, a.grid.lastHit = e.Time, hit
+		if double && hit.Area == render.AreaCell && !e.Modifiers.Contain(key.ModShift) {
+			a.grid.lastPress = 0
+			a.pointAt(st, hit, false)
+			if a.pivotDouble(hit.Row, hit.Col) {
+				return // Show Details on a report's value (pivot.go)
+			}
+			a.beginEdit(editText(v.Sheet, v.Sel.Active), false, false)
+			return
+		}
+		a.grid.dragging = true
+		a.grid.dragArea = hit.Area
+		// Ctrl+click (or drag) adds a range to the selection.
+		extra := v.Sel.Extra
+		if ctrl && !shift && hit.Area != render.AreaCorner {
+			extra = append(extra[:len(extra):len(extra)], v.Sel.Range)
+		}
+		a.pointAt(st, hit, shift)
+		if ctrl && !shift && hit.Area != render.AreaCorner {
+			v.Sel.Extra = extra
+		}
+	case pointer.Drag:
+		if a.ch.drag != nil {
+			a.chartDragTo(v, e.Position, e.Modifiers) // chart.go
+			return
+		}
+		if a.grid.move != nil {
+			a.moveTo(v, e.Position)
+			return
+		}
+		if a.grid.pointing {
+			a.pointDrag(st, e.Position)
+			return
+		}
+		if a.ins.fill.active {
+			a.fillMove(v, e.Position.Round())
+			return
+		}
+		if a.grid.resize != nil {
+			a.dragResize(gtx, st, e.Position)
+			return
+		}
+		if a.grid.dragging {
+			hit := v.HitTest(e.Position.X, e.Position.Y)
+			hit.Area = a.grid.dragArea
+			a.pointAt(st, hit, true)
+			v.EnsureVisible(st.selEnd.Row, st.selEnd.Col)
+		}
+	case pointer.Release, pointer.Cancel:
+		if d := a.ch.drag; d != nil {
+			// As for a selection dragged by its border: a Cancel
+			// just before the Release (Windows) doesn't end it.
+			if e.Kind == pointer.Release {
+				a.chartRelease()
+			} else {
+				d.done = true
+			}
+		}
+		a.grid.dragging = false
+		a.grid.pointing = false
+		if m := a.grid.move; m != nil {
+			// Windows sends a Cancel as the button goes up, just
+			// before the Release; a Cancel alone (the drag was
+			// taken away) ends the drag at the next move.
+			if e.Kind == pointer.Release {
+				a.moveRelease(e.Modifiers.Contain(key.ModShortcut))
+			} else {
+				m.done = true
+			}
+		}
+		if a.ins.fill.active {
+			a.fillRelease(e.Kind == pointer.Release)
+		}
+		if a.grid.resize != nil {
+			a.endResize(st, e.Kind == pointer.Release)
+		}
+	case pointer.Scroll:
+		a.wheel(gtx, st, e)
+	case pointer.Move:
+		if m := a.grid.move; m != nil && m.done {
+			a.grid.move = nil // cancelled
+			a.notice = ""
+		}
+		if d := a.ch.drag; d != nil && (d.done || !e.Buttons.Contain(pointer.ButtonPrimary)) {
+			a.ch.drag = nil
+		}
+		a.gridHover(v, e.Position.Round()) // notes show on hover (notes.go)
 	}
 }
 

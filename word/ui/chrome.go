@@ -83,6 +83,7 @@ func (d *window) menus() []gui.Menu {
 			{Label: "Zoom In", Shortcut: "Ctrl++", Tip: "Make the page bigger on screen."},
 			{Label: "Zoom Out", Shortcut: "Ctrl+-", Tip: "Make the page smaller on screen."},
 			{Label: "100%", Shortcut: "Ctrl+0", Tip: "Zoom to the page's actual size."},
+			{Label: "Page Width", Checked: d.v.fit == fitWidth, Tip: "Zoom so the page fills the window's width."},
 			{Separator: true},
 			{Label: "Field Codes", Shortcut: "Alt+F9", Checked: d.showCodes, Tip: "Show field codes ({ PAGE }) instead of their results."},
 		}},
@@ -94,14 +95,17 @@ func (d *window) menus() []gui.Menu {
 // whose header was clicked.
 func (d *window) menuChosen(ev gui.MenuEvent) {
 	if ev.Item == gui.MenuTab {
+		tab := d.tab
 		switch ev.Menu {
 		case menuHome:
-			d.tab = tabHome
+			tab = tabHome
 		case menuLayout:
-			d.tab = tabLayout
+			tab = tabLayout
 		case menuTable:
-			d.tab = tabTable
+			tab = tabTable
 		}
+		d.fold.Tab(tab == d.tab)
+		d.tab = tab
 		return
 	}
 	if d.opening() && (ev.Menu == menuHome || ev.Menu == menuInsert || ev.Menu == menuLayout || ev.Menu == menuReview || ev.Menu == menuTable) {
@@ -158,7 +162,9 @@ func (d *window) menuChosen(ev gui.MenuEvent) {
 			d.setZoom(d.v.zoom - 0.1)
 		case 2:
 			d.setZoom(1)
-		case 4:
+		case 3:
+			d.v.fit = fitWidth // touch.go
+		case 5:
 			d.toggleFieldCodes()
 		}
 	}
@@ -189,25 +195,35 @@ func (d *window) layout(gtx layout.Context) {
 	defer d.autoSaveFrame() // after this frame's edits (autosave.go)
 	gui.FillRect(gtx.Ops, image.Rectangle{Max: gtx.Constraints.Max}, gui.ChromeBG)
 	d.relayout()
+	d.fold.Update(gtx)
+	d.menu.Folded = !d.fold.Shown()
+	title := func(gtx layout.Context) layout.Dimensions { return d.fold.Title(gtx, d.titleBar) }
 	if d.back.Visible {
 		layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(d.titleBar),
+			layout.Rigid(title),
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				return d.back.Layout(gtx, d.th, d.backstageConfig(), d.handleBackstage)
 			}),
 		)
 	} else {
 		layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(d.titleBar),
+			layout.Rigid(title),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return d.menu.Layout(gtx, d.th, d.menus(), d.menuChosen)
 			}),
-			layout.Rigid(edit(d.toolbar)),
+			layout.Rigid(edit(func(gtx layout.Context) layout.Dimensions {
+				return d.fold.Layout(gtx, d.toolbar)
+			})),
 			layout.Rigid(edit(d.hfBar)),
 			layout.Rigid(edit(d.findBarLayout)),
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{}.Layout(gtx,
-					layout.Flexed(1, d.layoutDoc),
+					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Flexed(1, d.layoutDoc),
+							layout.Rigid(d.hScrollbar), // touch.go
+						)
+					}),
 					layout.Rigid(d.vScrollbar),
 					layout.Rigid(edit(d.stylesPaneLayout)),
 					layout.Rigid(edit(d.commentsPaneLayout)),
@@ -348,6 +364,7 @@ func (d *window) close() {
 // setZoom sets the page zoom, clamped to 10%–500%, keeping the caret in view.
 func (d *window) setZoom(z float64) {
 	d.v.zoom = min(max(z, 0.1), 5)
+	d.v.fit = fitNone // the user's zoom stays (touch.go)
 	d.v.ensureCaret = true
 }
 

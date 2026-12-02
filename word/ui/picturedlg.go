@@ -507,7 +507,7 @@ func (p *pictureDialog) page(th *gui.Theme) []layout.FlexChild {
 		for _, c := range wrapChoices {
 			kids = append(kids, layout.Rigid(th.Radio(&p.wrap, c.key, c.label)))
 		}
-		kids = append(kids, layout.Rigid(th.Label(12, "WordLite keeps text above and below a picture for Square and Tight, as for Top and bottom.", gui.MutedText, font.Normal).Layout),
+		kids = append(kids, layout.Rigid(th.Label(12, "Tight wraps the text around the picture's box, as Square does.", gui.MutedText, font.Normal).Layout),
 			layout.Rigid(layout.Spacer{Height: 8}.Layout),
 			picHeading(th, "Distance from text"),
 			f.Row(f.Label("Top"), picBox(th, &p.distT, 90), picGap(24), picLabel(th, "Left"), picBox(th, &p.distL, 90)),

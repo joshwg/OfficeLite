@@ -32,21 +32,26 @@ Deleting a section break's paragraph mark
 merges the sections (the following section's settings win). Footnotes (at
 the bottom of their page, under the separator line) and endnotes (after the
 text) are shown, numbered in the document's formats, and saved in both
-formats.
+formats. Click a note's text, or a text box's, to edit it in place (a click
+in the body goes back); **Insert ▸ Footnote** (Ctrl+Alt+F) and **Endnote**
+(Ctrl+Alt+D) add a note at the caret and move into its text.
 
 Nested tables, text boxes, shapes (rectangles, rounded rectangles,
 ellipses, lines, arrows) and floating pictures are drawn where Word puts
-them (positioned from the page, margin, column or paragraph; text stays
-clear of objects that wrap top-and-bottom or square). A table of contents
+them (positioned from the page, margin, column or paragraph). Text flows
+beside an object with square or tight wrapping, on the side with more room
+(a line with less than 0.5" on both sides goes below it), and stays above
+and below one that wraps top-and-bottom; an object anchored in a paragraph
+affects that paragraph's own lines too. A table of contents
 stays a field (shaded while the caret is in it); F9 rebuilds it from the
 headings with their page numbers. The Insert menu supports tables (grid
 picker or Insert Table…, insert/delete rows and columns, Tab between cells),
 pictures (shown, selectable, resizable by their handles, saved in `.docx`;
 see Pictures below), hyperlinks (Ctrl+K; Ctrl+click opens), symbols, date & time, and page/line
 breaks. File > Export > PDF writes the pages as laid out; File > Print goes
-through a PDF. Comments are kept on a `.docx` re-save but not shown or
-edited. Tracked changes are not shown as markup: insertions appear as normal
-text and deletions are hidden. Other fields show their last result; EMF/WMF
+through a PDF. Comments are shown and edited in the Comments pane, and
+tracked changes are shown as markup and can be made, accepted and rejected
+(see [Review menu](#review-menu)). Other fields show their last result; EMF/WMF
 pictures, charts and SmartArt show as placeholders.
 
 ## Pictures
@@ -56,6 +61,11 @@ the pointer, and dragging one resizes the picture (corners keep its
 shape). A floating picture (one text wraps around, placed on the page)
 shows the four-way move arrow: drag it to move it. Delete, Cut and Copy
 work on the selected picture, and every change is one Undo step.
+
+Shapes and text boxes are selected, moved and resized the same way: click
+a shape, or the edge of a text box (a click inside a text box edits its
+text), and **Size and Position…** sets its size, wrapping and position
+and **Format Picture…** its outline.
 
 Right-click a picture for Word's picture commands:
 
@@ -119,32 +129,142 @@ The **Home** menu exposes editing commands as menu items: Undo/Redo,
 Cut/Copy/Paste, Select All, character emphasis, Normal and Heading styles,
 Clear Formatting, Modify/New/Update Style, Styles pane, Show/Hide marks,
 Find/Replace/Go To, Paste Special and plain-text paste, copy/paste
-formatting, and header/footer editing and page-number commands. Some items
-are disabled when they do not apply to the current selection.
+formatting, header/footer editing and page-number commands, and **Borders
+and Shading…**. Some items are disabled when they do not apply to the
+current selection.
+
+**Borders and Shading…** (also at the end of the Table tab's Borders
+gallery) sets the borders and background of the selected paragraphs, or
+in a table of the selected cells or, with *The whole table*, every cell:
+which edges have a line (Top, Bottom, Left, Right, and in a table Inside
+horizontal and Inside vertical; the None, Box and All buttons set them
+together), the line's width (¼ to 6 pt) and color, and the shading color.
+Lines are single. A box around consecutive paragraphs with the same
+borders is drawn as one box.
 
 ### Insert menu
 
 ![WordLite Insert menu](./images/word-insert-menu.png)
 
 The **Insert** menu inserts a table (using a grid picker or Insert Table
-dialog), picture, link, symbol, date/time, field, page break, line break or
-tab. See [Fields](#fields) for Date & Time's *Update automatically* and the
+dialog), picture, text box, shape, link, symbol, date/time, field,
+comment, footnote, endnote, page break, line break or tab.
+
+**Text Box** and the **Shape** items (Rectangle, Rounded Rectangle, Oval,
+Line, Arrow) insert a floating object anchored to the caret's paragraph,
+at the left of the text column and the top of the paragraph, the text
+wrapping around it; each one already anchored there moves the new one
+0.25" right and down. Shapes have Word's blue fill and outline; a text
+box is white with a black outline, and its text is edited at once. Move
+or resize them as floating pictures (see [Pictures](#pictures)). They go
+in the body only, and are saved in `.docx`. See [Fields](#fields) for Date & Time's *Update automatically* and the
 Field dialog.
 When the caret is in a table, the lower commands insert or delete rows and
 columns, delete the table, or select it; they are disabled outside a table.
 
 ### Layout tab
 
-The **Layout** tab's ribbon has a **Margins** gallery (Page Setup group),
-also listed under the Layout menu: Word's preset margins (Normal 1" all
-sides, Narrow 0.5", Moderate 0.75" left/right, Wide 2" left/right, Office
-2003 Default 1.25" left/right) and **Custom Margins…**, a dialog for the top,
-bottom, left and right margins (inches, or typed with cm, mm or pt). They
-apply to the sections the selection touches (the edited page's section
-while in a header or footer); with several sections the dialog can also
-apply them to the whole document. Margins that leave less than 0.5" of text
-across or down the page are refused. The change is one undo step and is
-saved in `.docx` and `.doc`. There is no Mirrored margins or gutter.
+The **Layout** tab's ribbon has the Page Setup group's galleries, also
+listed under the Layout menu (the current settings checked):
+
+- **Margins**: Word's preset margins (Normal 1" all sides, Narrow 0.5",
+  Moderate 0.75" left/right, Wide 2" left/right, Office 2003 Default 1.25"
+  left/right) and **Custom Margins…**, a dialog for the top, bottom, left
+  and right margins (inches, or typed with cm, mm or pt). Margins that
+  leave less than 0.5" of text across or down the page are refused. There
+  is no Mirrored margins or gutter.
+- **Orientation**: Portrait or Landscape. As in Word, the margins turn
+  with the page (the top and left margins trade places, as do the bottom
+  and right).
+- **Size**: Letter, Legal, Executive, Tabloid, A3, A4, A5 and B5 (JIS),
+  keeping the orientation, and **More Paper Sizes…**, a dialog for the
+  width and height (up to 22"; a width greater than the height makes the
+  pages landscape). A size the margins don't fit is refused.
+- **Columns**: One, Two, Three, Left and Right (two columns, one half as
+  wide as the other), and **More Columns…**, a dialog for the number of
+  equal columns, the space between them and a line between. Each column
+  must be at least 0.5" wide.
+- **Breaks**: Page, Column (the text after it starts in the next column,
+  or on the next page after the last one) and Text Wrapping breaks, and
+  Next Page, Continuous, Even Page and Odd Page section breaks. Only the
+  Text Wrapping break is offered in a header or footer, and section
+  breaks aren't offered in a table.
+- **Page Setup…** (the group's launcher, and the last menu item): Word's
+  Page Setup dialog in one page: the four margins, Portrait or Landscape
+  (switching turns the margins with the page), the paper width and
+  height, and the header's and footer's distance from the page edge
+  (between 0 and half the page height).
+
+The settings apply to the sections the selection touches (the edited
+page's section while in a header or footer); with several sections the
+dialogs can also apply them to the whole document. Each change is one
+undo step and is saved in `.docx` and `.doc`; column breaks are kept in
+both formats, and Show/Hide ¶ shows them as "Column Break". A line between
+columns is drawn down the page between the filled columns.
+
+### Table tab
+
+With the caret in a table, a **Table** tab appears after View (Word's
+Table Layout tab; it goes away outside a table). Its ribbon, also listed
+under the Table menu:
+
+- **Rows & Columns**: Insert Above / Below / Left / Right, Delete Rows,
+  Delete Columns and Delete Table; the menu also has Select Table.
+- **Merge**: **Merge Cells** joins the selected cells into one (their text
+  kept, paragraph by paragraph); **Split Cells…** divides a cell into a
+  number of columns and rows (a merged cell's rows must divide evenly).
+- **Cell Size**: **Properties** (Table Properties… on the menu) sets an
+  exact width for the selected columns, a height for the selected rows
+  (at least; "Auto" fits the text) and the table's alignment (Left,
+  Center, Right); **Distribute** makes the selected columns, or all of
+  them with one column selected, the same width.
+- **Alignment**: put the cells' text at the top, center or bottom.
+- **Table Styles**: **Styles** gives the table a style: Table Grid, Plain
+  Table 1 and 2, Grid Table 1 Light, Grid Table 4 (Accent 1, 2 and 6),
+  Grid Table 5 Dark Accent 1, List Table 3 Accent 1, and the document's
+  own table styles. As in Word, choosing a style clears the cells' own
+  borders and shading. **Options** turns the style's parts on and off:
+  Header Row, Total Row, Banded Rows, First Column, Last Column and
+  Banded Columns (a new table has Header Row, First Column and Banded
+  Rows). A table style's borders, shading and text formatting (such as a
+  white bold header) are drawn for tables from `.docx` files too.
+- **Borders**: Word's border choices for the selected cells (Bottom, Top,
+  Left, Right, No Border, All, Outside, Inside, Inside Horizontal and
+  Inside Vertical), as 0.5 pt lines, and **Borders and Shading…** for
+  other widths, colors and the shading (see [Home menu](#home-menu)).
+- **Data**: **Header Rows** (Repeat Header Rows on the menu) repeats the
+  selected top rows at the top of each page the table continues on,
+  unless they would take half the page.
+
+Each command is one undo step and is saved in `.docx` and `.doc` (a
+`.doc` keeps a table style's borders and shading as the cells' own; see
+the limitations).
+
+### Review menu
+
+The **Review** menu has Word's Track Changes commands and the comment
+commands:
+
+- **Track Changes** (Ctrl+Shift+E) turns tracking on or off; the setting is
+  saved with the document. While it is on, typed, pasted and replaced text
+  is marked as inserted, and deleted text stays, marked as deleted
+  (Backspace and Delete step over it; deleting text that was itself a
+  tracked insertion removes it).
+- Changes show as Word's All Markup does: insertions underlined and
+  deletions struck through in a color for each author, with a bar in the
+  left margin beside each changed line. Authors are the computer's user
+  name, as for comments.
+- **Accept** and **Reject** resolve the selected changes (or the one at
+  the caret) and select the next; **Accept All Changes** and **Reject All
+  Changes** resolve every change, including those in notes and text boxes.
+  Right-clicking a change offers Accept and Reject too.
+- **Previous Change** and **Next Change** select the changes in turn,
+  going round the document.
+- **New Comment** (Ctrl+Alt+M) and **Show Comments** open the Comments
+  pane, as on the Insert menu.
+
+Tracked insertions and deletions, with their authors and dates, are read
+and saved in `.docx` (`w:ins`, `w:del`) and `.doc` (revision marks).
 
 ### View menu
 
@@ -243,7 +363,9 @@ The full list, by context, is in the keyboard reference for
 Shift+F3 next / previous match (Enter / Shift+Enter in the find box),
 Ctrl+K link, Ctrl+Shift+C / Ctrl+Shift+V copy / paste formatting,
 Ctrl+Alt+V Paste Special, Ctrl+Shift+> / < grow / shrink font,
-Ctrl+Alt+Shift+S Styles pane, Ctrl+Shift+8 Show/Hide ¶, Tab / Shift+Tab between table cells, Esc
+Ctrl+Alt+Shift+S Styles pane, Ctrl+Shift+8 Show/Hide ¶, Ctrl+Alt+M new
+comment, Ctrl+Alt+F / Ctrl+Alt+D footnote / endnote, Ctrl+Shift+E Track
+Changes, Tab / Shift+Tab between table cells, Esc
 leaves header/footer editing, the find bar or the Format Painter, F9
 updates the fields in the selection or at the caret (and the table of
 contents), Alt+F9 shows or hides field codes, Ctrl+F9 opens the Field
@@ -258,7 +380,8 @@ dialog.
   column borders to resize the columns and a row's bottom border to set its
   height; the sizes are saved in `.docx` and `.doc`.
 - Right-click menus provide Cut, Copy, Paste, Paste Special, Keep Text Only,
-  styles, links, and commands for table rows, columns and the table itself.
+  styles, links, comments, accepting or rejecting the tracked change under
+  the pointer, and commands for table rows, columns and the table itself.
 
 ## Importing Apple Pages documents
 
@@ -277,19 +400,21 @@ dialog.
 
 ## Limitations compared with Word
 
-- Comments are not shown or edited, but are kept on a `.docx` re-save.
-  Tracked changes are not shown as markup: insertions appear as normal text
-  and deletions are hidden, so revisions are flattened when the document is
-  saved.
-- Footnotes, endnotes and text boxes are shown but their text can't be
-  edited yet (no Insert ▸ Footnote/Endnote command in the UI; the model
-  has one); a long footnote isn't split across pages; endnotes always go
-  after the last section; custom separators are kept but drawn as Word's
-  default line.
-- Floating objects: text doesn't flow beside an object (square and tight
-  wrapping keep the text above and below it, as top-and-bottom does);
-  objects in headers, footers and table cells are positioned from their
-  line; groups, charts and SmartArt show as grey boxes; text boxes,
+- Track Changes covers text only: paragraph marks (Enter, or deleting
+  across paragraphs, which leaves them apart), formatting changes and table
+  rows aren't tracked, and such changes in a file are kept but not shown.
+  A move shows as a deletion and an insertion. There is only the All
+  Markup view (no Simple Markup, No Markup or Original, and no balloons),
+  and markup is exported and printed as shown. Find matches deleted text
+  and the word count includes it.
+- A long footnote isn't split across pages; endnotes always go after the
+  last section; custom separators are kept but drawn as Word's default
+  line.
+- Floating objects: tight wrapping follows the object's box, not its
+  outline, and text goes on one side of an object only (Word's *Both
+  sides*, *Left only* and *Right only* aren't offered); text in table
+  cells doesn't wrap around objects; objects in headers, footers and
+  table cells are positioned from their line; groups, charts and SmartArt show as grey boxes; text boxes,
   shapes and floating pictures are dropped when saving as `.doc` (a
   warning), and header text boxes of a `.doc` aren't read.
 - Sections: columns are filled one after the other (Word balances them
@@ -301,9 +426,7 @@ dialog.
   formulas (`=`, `IF`) show their last result; a field's code can't be
   edited in place (delete it and insert it again), and fields can't be
   locked. The table of contents is plain text (no links to the headings).
-- Headers/footers: there is no Page Setup dialog for the header and footer
-  distance (it is kept from the file). Find doesn't match across paragraph
-  marks.
+- Find doesn't match across paragraph marks.
   Modify… in the Styles pane edits paragraph styles only.
 - Show/Hide ¶ draws the marks in a mid grey; there are no floating-object
   anchor marks, and hidden text is revealed in the body only (not in
@@ -311,18 +434,25 @@ dialog.
 - Changing a picture from a `.docx` rewrites its description: its size,
   position, wrapping, crop, border and alternative text are kept; other
   effects (shadows, reflections, recoloring) are lost.
-- Square and Tight wrapping keep text above and below a picture, as Top
-  and bottom does: text never flows beside a floating object. Word's
-  *Through* wrapping and picture rotation aren't offered.
+- Word's *Through* wrapping and picture rotation aren't offered.
 - A picture's alternative text from a file WordLite saved before this
   version may be its file name (older versions wrote the name there).
-- No right-to-left text or IME composition; table header rows don't repeat.
-  A table row can continue across pages when its cell content does not fit.
-- Borders: a `.docx` cell's own borders (width, color) and a paragraph's
-  top and bottom borders are shown (not edited; kept on re-save), drawn as
-  single lines; paragraph side borders and `.doc` border styles aren't
-  shown.
+- No right-to-left text. Input methods (desktop IMEs, phone keyboards)
+  type into the page, but the word being composed isn't underlined. A
+  table row can continue across pages when its cell content does not fit.
+- Borders: every border is drawn and set as a single line (double,
+  dotted and other line styles from a file show as single lines);
+  Borders and Shading has no page borders, art borders or shading
+  patterns. A table style's double lines show as single 1½ pt ones, and
+  there are no table style corner regions (top-left cell and so on) or
+  a Modify Table Style dialog; new table styles can't be made.
+- Shapes: only the five Insert menu shapes and text boxes are inserted
+  (no freeform drawing, no shape styles, text in shapes other than text
+  boxes, rotation or effects), and they are placed at the caret's
+  paragraph rather than drawn with the mouse.
 - `.doc` save: pictures and fields from `.docx` become placeholder text,
   headers/footers are dropped,
-  nested tables are flattened, table styles and cell borders beyond on/off
-  are dropped (`docfile.Warnings` lists these before saving).
+  nested tables are flattened, table styles become the cells' own borders
+  and shading (their character formatting is lost), and border colors
+  are kept exactly for Word 2000 and later (Word 97 shows the nearest of
+  its 16 colors) (`docfile.Warnings` lists these before saving).

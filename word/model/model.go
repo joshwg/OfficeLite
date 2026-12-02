@@ -280,6 +280,9 @@ type Style struct {
 	Custom  bool   // a user-defined style (not one of Word's built-in styles); only these can be deleted
 	Para    ParaProps
 	Run     RunProps
+	// Table is a table style's formatting by region (nil for other
+	// styles, and for a table style whose regions weren't read).
+	Table *TableStyleProps
 	// DocxXML is the original <w:style> content other than pPr/rPr
 	// (uiPriority, qFormat, table style properties...), kept for .docx.
 	DocxXML string
@@ -340,7 +343,15 @@ const (
 	RunBreak                    // a line break (Shift+Enter)
 	RunPageBreak                // a page break
 	RunOpaque                   // content WordLite doesn't edit (pictures, fields...), kept for saving
+	// RunColumnBreak is a column break: the text after it starts in the
+	// next column (on the next page after the last one). It is added after
+	// RunOpaque so the earlier kinds keep their values.
+	RunColumnBreak
 )
+
+// ColumnBreakChar is the character a column break stands for in a
+// paragraph's Text: U+000E, as Word's binary format writes it.
+const ColumnBreakChar = '\x0e'
 
 // Run is a stretch of text with one formatting.
 type Run struct {
@@ -353,8 +364,11 @@ type Run struct {
 	// Data its bytes (e.g. the <w:r> XML).
 	Opaque *Opaque
 	// Span is the inline element around this run (a hyperlink, content
-	// control, tracked insertion...); runs in one span share the pointer.
+	// control...); runs in one span share the pointer.
 	Span *Span
+	// Rev is the tracked change the run is part of (inserted or deleted
+	// text), nil for none; see revisions.go.
+	Rev *Revision
 }
 
 // Opaque is content preserved, not interpreted.
@@ -439,6 +453,8 @@ func (p *Paragraph) Text() string {
 			b = append(b, '\n')
 		case RunPageBreak:
 			b = append(b, '\f')
+		case RunColumnBreak:
+			b = append(b, ColumnBreakChar)
 		case RunOpaque:
 			b = append(b, '￼')
 		}
@@ -452,6 +468,9 @@ type Table struct {
 	Columns []float64 // grid column widths, points
 	Rows    []*TableRow
 	Borders bool // draw single borders around every cell
+	// Look is the Table Style Options: which of its style's conditional
+	// regions the table shows (Look... bits).
+	Look    uint16
 	Indent  float64
 	Align   Align
 	Wrap    *Span     // see Paragraph.Wrap
@@ -563,6 +582,9 @@ type Document struct {
 	DefaultTabStop float64
 	// Notes holds the footnote and endnote settings (see notes.go).
 	Notes NoteSettings
+	// TrackChanges is Word's Track Changes: edits are kept as revisions
+	// (see revisions.go).
+	TrackChanges bool
 }
 
 // New returns an empty document with Word's default styles.
@@ -585,7 +607,13 @@ func (d *Document) ResolvePara(p *Paragraph) ParaProps {
 // ResolveRun returns the effective character formatting of run r in
 // paragraph p (pass a zero Run with Props = p.Mark for the paragraph mark).
 func (d *Document) ResolveRun(p *Paragraph, r *Run) RunProps {
-	rp := d.Styles.DefaultRun
+	return d.resolveRun(p, r, d.Styles.DefaultRun)
+}
+
+// resolveRun is ResolveRun over base (the document defaults, with a
+// table style's formatting in a table cell).
+func (d *Document) resolveRun(p *Paragraph, r *Run, base RunProps) RunProps {
+	rp := base
 	for _, st := range d.Styles.chain(p.Style, ParagraphStyle) {
 		rp = rp.Merge(st.Run)
 	}

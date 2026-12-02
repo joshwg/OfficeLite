@@ -26,16 +26,17 @@ var markColor = colors.RGB(0x8C8C8C)
 type MarkKind int8
 
 const (
-	MarkPara      MarkKind = iota // ¶ at the end of a paragraph
-	MarkCell                      // ¤ at the end of a table cell
-	MarkRow                       // ¤ right of a table row
-	MarkSpace                     // · centered in a space
-	MarkNBSP                      // ° centered in a non-breaking space
-	MarkTab                       // → in a tab's space
-	MarkBreak                     // ↵ at a line break
-	MarkPageBreak                 // "Page Break" across the rest of the line
-	MarkHidden                    // dotted underline under hidden text
-	MarkSection                   // "Section Break (Next Page)" across the rest of the line
+	MarkPara        MarkKind = iota // ¶ at the end of a paragraph
+	MarkCell                        // ¤ at the end of a table cell
+	MarkRow                         // ¤ right of a table row
+	MarkSpace                       // · centered in a space
+	MarkNBSP                        // ° centered in a non-breaking space
+	MarkTab                         // → in a tab's space
+	MarkBreak                       // ↵ at a line break
+	MarkPageBreak                   // "Page Break" across the rest of the line
+	MarkHidden                      // dotted underline under hidden text
+	MarkSection                     // "Section Break (Next Page)" across the rest of the line
+	MarkColumnBreak                 // "Column Break" across the rest of the line
 )
 
 // markGlyph is the character drawn for a mark.
@@ -153,8 +154,12 @@ func lineMarks(out []Mark, pl *Placed) []Mark {
 			out = append(out, Mark{Kind: MarkTab, X: x, W: it.W, Base: b, St: it.St})
 		case ItemBreak:
 			out = append(out, Mark{Kind: MarkBreak, X: x, Base: b, St: it.St})
-		case ItemPageBreak:
-			out = append(out, Mark{Kind: MarkPageBreak, X: x, W: max(pl.X+pl.W-x, 0), Base: b, St: it.St})
+		case ItemPageBreak, ItemColumnBreak:
+			k := MarkPageBreak
+			if it.Kind == ItemColumnBreak {
+				k = MarkColumnBreak
+			}
+			out = append(out, Mark{Kind: k, X: x, W: max(pl.X+pl.W-x, 0), Base: b, St: it.St})
 		}
 	}
 	if l.Last && pl.Box != nil && pl.Box.mark != nil {
@@ -198,7 +203,7 @@ func (e *Engine) drawMarks(ops *op.Ops, marks []Mark, y0, y1, s float64) {
 			for x := (px(m.X)/(2*d) + 1) * 2 * d; x+d <= px(m.X+m.W); x += 2 * d {
 				gui.FillRect(ops, image.Rect(x, y, x+d, y+d), m.St.Color)
 			}
-		case MarkPageBreak, MarkSection:
+		case MarkPageBreak, MarkColumnBreak, MarkSection:
 			e.drawPageBreak(ops, m, &st, s)
 		default:
 			g := markGlyph[m.Kind]
@@ -212,12 +217,15 @@ func (e *Engine) drawMarks(ops *op.Ops, marks []Mark, y0, y1, s float64) {
 	}
 }
 
-// drawPageBreak draws Word's "·····Page Break·····" centered in the
-// rest of the line.
+// drawPageBreak draws Word's "·····Page Break·····" (or Column Break,
+// or a section break's double line) centered in the rest of the line.
 func (e *Engine) drawPageBreak(ops *op.Ops, m *Mark, st *TextStyle, s float64) {
 	px := func(v float64) int { return int(math.Round(v * s)) }
 	label := "Page Break"
-	if m.Kind == MarkSection {
+	switch m.Kind {
+	case MarkColumnBreak:
+		label = "Column Break"
+	case MarkSection:
 		label = "Section Break (" + model.BreakLabels[m.Break] + ")"
 	}
 	st.Size = min(st.Size, 9)

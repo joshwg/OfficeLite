@@ -106,7 +106,7 @@ func (d *Document) SubDocument(blocks []Block) *Document {
 		blocks = []Block{&Paragraph{}}
 	}
 	return &Document{Name: d.Name, Styles: d.Styles, Body: blocks, Lists: d.Lists, Section: Section{Page: d.Page},
-		DefaultTabStop: d.DefaultTabStop, SourceFormat: d.SourceFormat, Notes: d.Notes}
+		DefaultTabStop: d.DefaultTabStop, SourceFormat: d.SourceFormat, Notes: d.Notes, TrackChanges: d.TrackChanges}
 }
 
 // HFStyleID returns the ID of the "header" (or "footer") style, adding
@@ -203,7 +203,7 @@ func (e *Editor) InsertSimpleField(instr, result string) {
 		p := e.deleteSelection()
 		r.Kind, r.Text = RunOpaque, result
 		r.Opaque = &Opaque{Field: instr}
-		insertRuns(e.locs[p.Para].P, p.Off, r)
+		e.insertRuns(e.locs[p.Para].P, p.Off, r)
 		p.Off++
 		e.Sel = Selection{p, p}
 	})

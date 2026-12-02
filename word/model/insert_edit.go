@@ -1,10 +1,14 @@
-// Insert menu commands other than tables: pictures and hyperlinks.
+// Insert menu commands other than tables: pictures, shapes and text
+// boxes, and hyperlinks.
 
 package model
 
 import (
+	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"officelite/word"
 )
 
 // InsertPicture inserts pic inline at the caret, replacing the selection,
@@ -34,8 +38,92 @@ func (e *Editor) InsertPicture(pic *Picture, w, h float64) {
 		}
 		run := PictureRun(pic, w, h)
 		run.Style, run.Props = r.Style, r.Props
-		insertRuns(loc.P, p.Off, run)
+		e.insertRuns(loc.P, p.Off, run)
 		e.Sel = Selection{p, Pos{p.Para, p.Off + 1}}
+	})
+}
+
+// ShapeKinds are the shapes Insert ▸ Shapes offers: their names and
+// presets (.docx prstGeom), with the default size, points, of each.
+var ShapeKinds = []struct {
+	Name, Preset string
+	W, H         float64
+}{
+	{"Rectangle", "rect", 108, 72},
+	{"Rounded Rectangle", "roundRect", 108, 72},
+	{"Oval", "ellipse", 108, 72},
+	{"Line", "line", 144, 0},
+	{"Arrow", "rightArrow", 108, 54},
+}
+
+// Office theme colors of a new shape: an accent fill with a darker
+// outline; a text box is white with a black outline.
+const (
+	shapeFill    = "4472C4"
+	shapeOutline = "2F528F"
+)
+
+// NewShape returns the floating object Insert ▸ Shapes makes of preset
+// (a ShapeKinds preset; "" is a text box with an empty paragraph):
+// Word's default look and size, at the left margin and the top of the
+// caret's paragraph, the text wrapping around its box.
+func NewShape(preset string) *Floating {
+	f := &Floating{RelX: RelColumn, RelY: RelParagraph, Wrap: WrapSquare, Distance: [4]float64{9, 0, 9, 0}, LineWidth: 1}
+	if preset == "" {
+		f.W, f.H = 144, 72
+		f.Fill, f.Line, f.LineWidth = "FFFFFF", "000000", 0.75
+		f.Blocks, f.Inset = []Block{&Paragraph{}}, DefaultInset
+		return f
+	}
+	f.Shape, f.W, f.H = preset, 108, 72
+	for _, k := range ShapeKinds {
+		if k.Preset == preset {
+			f.W, f.H = k.W, k.H
+		}
+	}
+	f.Line = shapeOutline
+	if preset != "line" {
+		f.Fill = shapeFill
+	}
+	return f
+}
+
+// InsertShape anchors floating object f (from NewShape) to the caret's
+// paragraph at the caret, replacing the selection, and names it as Word
+// does ("Text Box 2", "Oval 1"). Each object already anchored there moves
+// it word.ShapeCascade points right and down, so new ones don't hide
+// each other. The caret ends up after its anchor.
+func (e *Editor) InsertShape(f *Floating) {
+	label := "Insert Shape"
+	if f.IsTextBox() {
+		label = "Insert Text Box"
+	}
+	defer e.Op(label)()
+	from, to := e.span()
+	e.edit("insert", from, to, false, func() {
+		p := e.deleteSelection()
+		loc := e.locs[p.Para]
+		name := "Text Box"
+		for _, k := range ShapeKinds {
+			if k.Preset == f.Shape {
+				name = k.Name
+			}
+		}
+		n := 1
+		Floats(e.Doc.Body, func(_ *Paragraph, _ int, g *Floating) {
+			if strings.HasPrefix(g.Name, name+" ") {
+				n++
+			}
+		})
+		f.Name = name + " " + strconv.Itoa(n)
+		for _, r := range loc.P.Runs {
+			if r.Opaque != nil && r.Opaque.Float != nil {
+				f.X += word.ShapeCascade
+				f.Y += word.ShapeCascade
+			}
+		}
+		e.insertRuns(loc.P, p.Off, Run{Kind: RunOpaque, Opaque: &Opaque{Float: f}})
+		e.Sel = Selection{Pos{p.Para, p.Off + 1}, Pos{p.Para, p.Off + 1}}
 	})
 }
 
@@ -276,7 +364,7 @@ func (e *Editor) InsertLink(text, addr string) {
 			sp.Parent = nil
 		}
 		r.Kind, r.Text, r.Span, r.Style, r.Opaque = RunText, text, sp, style, nil
-		insertRuns(e.locs[p.Para].P, p.Off, r)
+		e.insertRuns(e.locs[p.Para].P, p.Off, r)
 		p.Off += utf8.RuneCountInString(text)
 		e.Sel = Selection{p, p}
 	})
@@ -320,7 +408,7 @@ func (e *Editor) editLink(l Link, nsp *Span, text string) {
 			first := para.Runs[i]
 			para.Runs = append(para.Runs[:i:i], para.Runs[j:]...)
 			first.Kind, first.Text, first.Opaque, first.Span = RunText, text, nil, &sp
-			insertRuns(para, l.Start.Off, first)
+			e.insertRuns(para, l.Start.Off, first)
 			end = Pos{l.Start.Para, l.Start.Off + utf8.RuneCountInString(text)}
 		}
 		normalize(para)

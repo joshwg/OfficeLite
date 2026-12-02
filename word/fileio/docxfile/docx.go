@@ -82,6 +82,11 @@ type writer struct {
 	th       *theme
 	template bool // write a .dotx: the template main-part content type
 
+	// tracked changes: the next w:id, and whether the runs being written
+	// are deleted text (written as w:delText)
+	revID   int
+	deleted bool
+
 	// source package (nil when writing from scratch)
 	src       *pkg
 	main      string // main part name
@@ -426,13 +431,54 @@ func (w *writer) para(b *strings.Builder, p *model.Paragraph) {
 		b.WriteString("<w:pPr>" + ppr + "</w:pPr>")
 	}
 	ws := &wrapStack{w: w, b: b}
+	var rev *model.Revision // the open w:ins or w:del, innermost
+	endRev := func() {
+		if rev != nil {
+			b.WriteString(map[bool]string{false: "</w:ins>", true: "</w:del>"}[w.deleted])
+			rev, w.deleted = nil, false
+		}
+	}
 	for i := range p.Runs {
 		r := &p.Runs[i]
+		if !model.SameRev(r.Rev, rev) || i > 0 && r.Span != p.Runs[i-1].Span {
+			endRev()
+		}
 		ws.to(r.Span)
+		if r.Rev != nil && rev == nil {
+			rev = r.Rev
+			b.WriteString(w.revStart(rev))
+			w.deleted = rev.Kind == model.RevDelete
+		}
 		w.run(b, r)
 	}
+	endRev()
 	ws.close()
 	b.WriteString("</w:p>")
+}
+
+// revIDBase is where tracked changes' w:id numbers start; annotation ids
+// are shared with comments and bookmarks, which count up from 0.
+const revIDBase = 900000
+
+// revStart is the opening <w:ins> or <w:del> of a tracked change.
+func (w *writer) revStart(rev *model.Revision) string {
+	if w.revID == 0 {
+		w.revID = revIDBase // clear of comment and bookmark ids
+	}
+	w.revID++
+	tag := "w:ins"
+	if rev.Kind == model.RevDelete {
+		tag = "w:del"
+	}
+	author := rev.Author
+	if author == "" {
+		author = "Unknown"
+	}
+	s := `<` + tag + ` w:id="` + strconv.Itoa(w.revID) + `" w:author="` + escAttr(author) + `"`
+	if !rev.Date.IsZero() {
+		s += ` w:date="` + rev.Date.UTC().Format("2006-01-02T15:04:05Z") + `"`
+	}
+	return s + ">"
 }
 
 // run writes one run: opaque content as its original XML when that can be
@@ -491,6 +537,8 @@ func (w *writer) run(b *strings.Builder, r *model.Run) {
 		w.textRun(b, r, "\n")
 	case model.RunPageBreak:
 		w.textRun(b, r, "\f")
+	case model.RunColumnBreak:
+		w.textRun(b, r, string(model.ColumnBreakChar))
 	default:
 		if r.Text != "" {
 			w.textRun(b, r, r.Text)
@@ -508,7 +556,11 @@ func (w *writer) textRun(b *strings.Builder, r *model.Run, text string) {
 	var t strings.Builder
 	flush := func() {
 		if t.Len() > 0 {
-			b.WriteString(`<w:t xml:space="preserve">` + escText(t.String()) + "</w:t>")
+			if w.deleted {
+				b.WriteString(`<w:delText xml:space="preserve">` + escText(t.String()) + "</w:delText>")
+			} else {
+				b.WriteString(`<w:t xml:space="preserve">` + escText(t.String()) + "</w:t>")
+			}
 			t.Reset()
 		}
 	}
@@ -523,6 +575,9 @@ func (w *writer) textRun(b *strings.Builder, r *model.Run, text string) {
 		case '\f':
 			flush()
 			b.WriteString(`<w:br w:type="page"/>`)
+		case model.ColumnBreakChar:
+			flush()
+			b.WriteString(`<w:br w:type="column"/>`)
 		case '‑':
 			flush()
 			b.WriteString("<w:noBreakHyphen/>")
@@ -593,7 +648,7 @@ func (w *writer) table(b *strings.Builder, t *model.Table) {
 		{[]string{"w:jc"}, t.Align == o.align, valXML("jc", align)},
 		{[]string{"w:tblInd"}, t.Indent == o.indent, ind},
 		{[]string{"w:tblBorders"}, t.Borders == o.borders, borders},
-		{[]string{"w:tblLook"}, len(orig) > 0, `<w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/>`},
+		{[]string{"w:tblLook"}, len(orig) > 0 && t.Look == o.look, tblLookXML(t.Look)},
 	}
 	b.WriteString("<w:tbl><w:tblPr>" + mergeProps(orig, groups, tblPrOrder) + "</w:tblPr><w:tblGrid>")
 	cols := t.Columns
@@ -769,18 +824,32 @@ func (w *writer) stylesXML() []byte {
 		if x := rPrXML("", st.Run, w.th); x != "" {
 			rpr = "<w:rPr>" + x + "</w:rPr>"
 		}
-		b.WriteString(mergeProps(orig, []propGroup{
+		b.WriteString(mergeProps(orig, append([]propGroup{
 			{[]string{"w:name"}, st.Name == o.Name, valXML("name", st.Name)},
 			{[]string{"w:basedOn"}, st.BasedOn == o.BasedOn, valXML("basedOn", st.BasedOn)},
 			{[]string{"w:next"}, st.Next == o.Next, valXML("next", st.Next)},
 			{[]string{"w:semiHidden", "w:hidden"}, st.Hidden == o.Hidden, hidden},
 			{[]string{"w:pPr"}, false, ppr},
 			{[]string{"w:rPr"}, false, rpr},
-		}, styleOrder))
+		}, w.tableStyleGroups(st)...), styleOrder))
 		b.WriteString("</w:style>")
 	}
 	b.WriteString("</w:styles>")
 	return []byte(b.String())
+}
+
+// tableStyleGroups are the table style properties of a table style
+// WordLite added (one from the file keeps its own).
+func (w *writer) tableStyleGroups(st *model.Style) []propGroup {
+	if st.Table == nil || st.DocxXML != "" {
+		return nil
+	}
+	tbl, tc, regions := w.tableStyleXML(st.Table)
+	return []propGroup{
+		{[]string{"w:tblPr"}, false, tbl},
+		{[]string{"w:tcPr"}, false, tc},
+		{[]string{"w:tblStylePr"}, false, regions},
+	}
 }
 
 // ---- numbering.xml ----
@@ -1090,6 +1159,9 @@ func (w *writer) writeNew(out io.Writer, docXML, styles, numbering []byte) error
 	}
 	if w.doc.HF.EvenOdd {
 		settings = strings.Replace(settings, "<w:characterSpacingControl", "<w:evenAndOddHeaders/><w:characterSpacingControl", 1)
+	}
+	if w.doc.TrackChanges {
+		settings = strings.Replace(settings, "<w:defaultTabStop", "<w:trackRevisions/><w:defaultTabStop", 1)
 	}
 	if ns := w.noteSettingsXML(); ns != "" {
 		settings = strings.Replace(settings, "<w:compat>", ns+"<w:compat>", 1)

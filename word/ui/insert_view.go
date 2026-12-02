@@ -1,8 +1,8 @@
 // Page view interactions for inserted content: clicking a picture
 // (inline or floating) selects it and its handles resize it, dragging a
 // floating picture moves it, Ctrl+click follows a link, a drag across
-// table cells selects whole cells, Tab moves between cells and Ctrl+K
-// opens Insert Link.
+// table cells selects whole cells, Tab moves between cells, Ctrl+K
+// opens Insert Link and Ctrl+Shift+E turns Track Changes on or off.
 
 package ui
 
@@ -33,6 +33,29 @@ func (d *window) insertKeys(gtx layout.Context) {
 		}
 		if e, ok := ev.(key.Event); ok && e.State == key.Press && !d.modalOpen() {
 			d.newComment()
+		}
+	}
+	for _, n := range []struct {
+		name    key.Name
+		endnote bool
+	}{{"F", false}, {"D", true}} {
+		for {
+			ev, ok := gtx.Event(key.Filter{Focus: &d.v, Name: n.name, Required: key.ModShortcut | key.ModAlt})
+			if !ok {
+				break
+			}
+			if e, ok := ev.(key.Event); ok && e.State == key.Press && !d.modalOpen() {
+				d.insertNote(n.endnote) // notes.go
+			}
+		}
+	}
+	for {
+		ev, ok := gtx.Event(key.Filter{Focus: &d.v, Name: "E", Required: key.ModShortcut | key.ModShift})
+		if !ok {
+			break
+		}
+		if e, ok := ev.(key.Event); ok && e.State == key.Press && !d.modalOpen() {
+			d.toggleTrackChanges() // review.go
 		}
 	}
 	for {

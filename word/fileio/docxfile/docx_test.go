@@ -8,8 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"officelite/word/model"
 )
@@ -511,4 +513,132 @@ func TestSplitFieldRun(t *testing.T) {
 	if got := splitFieldRun(plain); len(got) != 1 || got[0] != plain {
 		t.Errorf("a run without field parts was split")
 	}
+}
+
+// TestColumnBreakRoundTrip writes a column break as <w:br w:type="column"/>
+// and reads it back as one.
+func TestColumnBreakRoundTrip(t *testing.T) {
+	doc := model.New("x")
+	doc.Columns = model.Columns{Count: 2, Space: 36}
+	doc.Body = []model.Block{&model.Paragraph{Runs: []model.Run{{Text: "left"}, {Kind: model.RunColumnBreak}, {Text: "right"}}}}
+	out := write(t, doc)
+	b, err := Read(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := paras(b)[0]
+	if p.Text() != "left\x0eright" || p.Runs[1].Kind != model.RunColumnBreak {
+		t.Errorf("text %q, runs %+v", p.Text(), p.Runs)
+	}
+	if b.Columns.N() != 2 {
+		t.Errorf("columns %+v", b.Columns)
+	}
+}
+
+// Tracked insertions and deletions are read from w:ins and w:del with
+// their author and date, written back as them (deleted text as
+// w:delText), and Track Changes round-trips through settings.xml, both
+// in a new package and one written from a source.
+func TestRevisionsRoundTrip(t *testing.T) {
+	at := time.Date(2026, 12, 1, 9, 30, 0, 0, time.UTC)
+	doc := model.New("x")
+	doc.TrackChanges = true
+	ins := &model.Revision{Kind: model.RevInsert, Author: "Ann <&>", Date: at}
+	del := &model.Revision{Kind: model.RevDelete, Author: "Bob"}
+	doc.Body = []model.Block{&model.Paragraph{Runs: []model.Run{{Text: "keep "}, {Text: "new", Rev: ins}, {Text: "old", Rev: del}, {Text: " end"}}}}
+	out := write(t, doc)
+	parts := zipParts(t, out)
+	body := string(parts["word/document.xml"])
+	for _, want := range []string{`w:author="Ann &lt;&amp;&gt;" w:date="2026-12-01T09:30:00Z"><w:r><w:t xml:space="preserve">new</w:t>`,
+		`<w:del w:id=`, `<w:delText xml:space="preserve">old</w:delText></w:r></w:del>`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("document.xml lacks %s:\n%s", want, body)
+		}
+	}
+	if !bytes.Contains(parts["word/settings.xml"], []byte("<w:trackRevisions/>")) {
+		t.Error("settings lack trackRevisions")
+	}
+	check := func(what string, b *model.Document, track bool) {
+		t.Helper()
+		p := paras(b)[0]
+		if p.Text() != "keep newold end" || len(p.Runs) != 4 {
+			t.Fatalf("%s: text %q, runs %+v", what, p.Text(), p.Runs)
+		}
+		if r := p.Runs[1].Rev; r == nil || r.Kind != model.RevInsert || r.Author != "Ann <&>" || !r.Date.Equal(at) {
+			t.Errorf("%s: insertion %+v", what, r)
+		}
+		if r := p.Runs[2].Rev; r == nil || r.Kind != model.RevDelete || r.Author != "Bob" || !r.Date.IsZero() {
+			t.Errorf("%s: deletion %+v", what, r)
+		}
+		if p.Runs[0].Rev != nil || p.Runs[3].Rev != nil {
+			t.Errorf("%s: unchanged text has a revision", what)
+		}
+		if b.TrackChanges != track {
+			t.Errorf("%s: Track Changes %v", what, b.TrackChanges)
+		}
+		if len(b.Warnings) > 0 {
+			t.Errorf("%s: warnings %v", what, b.Warnings)
+		}
+	}
+	b := mustRead(t, out)
+	check("new package", b, true)
+	b.TrackChanges = false // saved from the source: settings.xml changes
+	again := mustRead(t, write(t, b))
+	check("from source", again, false)
+}
+
+// TestTableStyleRoundTrip saves a table in a built-in style WordLite
+// added, with Total Row on and Banded Rows off: the style's regions and
+// the table's options come back, and the table gets no direct borders
+// over the style's.
+func TestTableStyleRoundTrip(t *testing.T) {
+	doc := model.New("x")
+	st := model.BuiltinTableStyle("Grid Table 4 Accent 2")
+	doc.Styles.Styles = append(doc.Styles.Styles, st)
+	cell := func(s string) *model.TableCell {
+		return &model.TableCell{Span: 1, Width: 100, Blocks: []model.Block{&model.Paragraph{Runs: []model.Run{{Text: s}}}}}
+	}
+	look := uint16(model.LookDefault | model.LookLastRow | model.LookNoHBand)
+	tb := &model.Table{Style: st.ID, Look: look, Borders: true, Columns: []float64{100, 100}}
+	for r := range 3 {
+		tb.Rows = append(tb.Rows, &model.TableRow{Cells: []*model.TableCell{cell("a" + strconv.Itoa(r)), cell("b")}})
+	}
+	doc.Body = []model.Block{tb, &model.Paragraph{}}
+	out := write(t, doc)
+	body := string(zipParts(t, out)["word/document.xml"])
+	if strings.Contains(body, "<w:tblBorders>") {
+		t.Error("direct table borders written over the style's")
+	}
+	check := func(what string, b *model.Document) {
+		t.Helper()
+		var bt *model.Table
+		for _, blk := range b.Body {
+			if x, ok := blk.(*model.Table); ok {
+				bt = x
+			}
+		}
+		if bt == nil {
+			t.Fatalf("%s: table lost", what)
+		}
+		if bt.Look != look || !bt.Borders {
+			t.Errorf("%s: look %x borders %v", what, bt.Look, bt.Borders)
+		}
+		s := b.Styles.Find(bt.Style)
+		if s == nil || s.Name != "Grid Table 4 Accent 2" || s.Table == nil {
+			t.Fatalf("%s: style %+v", what, s)
+		}
+		head := b.TableCellLook(bt, 0, 0, 0)
+		if head.Shading != "ED7D31" || head.Run.Bold != model.On || head.Run.Color != "FFFFFF" {
+			t.Errorf("%s: header %+v", what, head)
+		}
+		if l := b.TableCellLook(bt, 2, 1, 1); l.Borders[model.EdgeTop] == nil || l.Borders[model.EdgeTop].Width != 1.5 {
+			t.Errorf("%s: total row %+v", what, l)
+		}
+		if l := b.TableCellLook(bt, 1, 1, 1); l.Shading != "" {
+			t.Errorf("%s: banding off, but shaded %q", what, l.Shading)
+		}
+	}
+	b := mustRead(t, out)
+	check("new package", b)
+	check("from source", mustRead(t, write(t, b)))
 }

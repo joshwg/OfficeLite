@@ -25,7 +25,11 @@ import (
 // "undo" and "redo" make a few changes and open the Undo (or Redo) list;
 // "autosave" and "autosave-saved" turn the title bar's AutoSave switch on
 // (and show it just saved); "layout" shows the Layout ribbon and
-// "margins" the Custom Margins dialog over it. marks turns on Show/Hide ¶
+// "margins", "paper", "columns" and "pagesetup" the Custom Margins, Paper
+// Size, Columns and Page Setup dialogs over it; "tabletab" puts the caret in the document's
+// first table and shows the Table ribbon, and "split", "tableprops" and
+// "borders" the Split Cells, Table Properties and Borders and Shading
+// dialogs over it. marks turns on Show/Hide ¶
 // whatever else is shown.
 func Preview(gtx layout.Context, fonts *gui.FontLibrary, list *recent.List, doc *model.Document, path, page string, menu int, dialog string, marks bool) {
 	d := newWindow(nil, Config{Fonts: fonts, Recent: list})
@@ -56,10 +60,34 @@ func Preview(gtx layout.Context, fonts *gui.FontLibrary, list *recent.List, doc 
 		d.previewHome(dialog)
 	case "undo", "redo":
 		d.previewUndo(dialog == "redo")
-	case "layout", "margins":
+	case "tabletab", "split", "tableprops", "borders":
+		for _, b := range doc.Body {
+			if t, ok := b.(*model.Table); ok && len(t.Rows) > 0 && len(t.Rows[0].Cells) > 0 {
+				a, _, _ := d.ed.CellBounds(t.Rows[0].Cells[0])
+				d.ed.SetCaret(a, false)
+				d.tab = tabTable
+				break
+			}
+		}
+		switch dialog {
+		case "split":
+			d.openSplitCells()
+		case "tableprops":
+			d.openTableProps()
+		case "borders":
+			d.openBorders()
+		}
+	case "layout", "margins", "paper", "columns", "pagesetup":
 		d.tab = tabLayout
-		if dialog == "margins" {
+		switch dialog {
+		case "pagesetup":
+			d.openPageSetup()
+		case "margins":
 			d.openMargins()
+		case "paper":
+			d.openPaperSize()
+		case "columns":
+			d.openColumns()
 		}
 	case "autosave", "autosave-saved":
 		d.startAutoSave()

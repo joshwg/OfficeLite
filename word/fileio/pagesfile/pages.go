@@ -595,8 +595,10 @@ func (r *reader) paragraph(p iwork.Paragraph) []model.Block {
 			para.Runs = append(para.Runs, model.Run{Kind: model.RunText, Text: s.Text, Props: props, Span: link})
 		case iwork.SpanTab:
 			para.Runs = append(para.Runs, model.Run{Kind: model.RunTab, Props: props})
-		case iwork.SpanLineBreak, iwork.SpanColumnBreak:
+		case iwork.SpanLineBreak:
 			para.Runs = append(para.Runs, model.Run{Kind: model.RunBreak, Props: props})
+		case iwork.SpanColumnBreak:
+			para.Runs = append(para.Runs, model.Run{Kind: model.RunColumnBreak, Props: props})
 		case iwork.SpanPageBreak:
 			para.Runs = append(para.Runs, model.Run{Kind: model.RunPageBreak, Props: props})
 		case iwork.SpanAttachment:

@@ -127,6 +127,7 @@ type window struct {
 	fontLoad bool
 	errMsg   string
 	notice   string
+	revs     revCache // whether the edited story has tracked changes (review.go)
 
 	allowClose     bool // the next close request goes through
 	closeAfterSave bool
@@ -138,8 +139,12 @@ type window struct {
 	back    gui.Backstage
 	bs      backstageState
 	tb      toolbar
-	tab     int       // the ribbon showing: tabHome or tabLayout (pagelayout.go)
-	lay     layoutTab // the Layout ribbon
+	tab     int              // the ribbon showing: tabHome, tabLayout or tabTable (pagelayout.go)
+	lay     layoutTab        // the Layout ribbon
+	tbl     tableTab         // the contextual Table ribbon (tablelayout.go)
+	psetup  pageSetupDialog  // pagesetupdlg.go
+	tprops  tablePropsDialog // tableprops.go
+	bdr     bordersDialog    // bordersdlg.go
 	v       docView
 	dlg     styleDialog
 	ins     insertState // Insert menu dialogs, pictures and links (insert.go)
@@ -162,6 +167,9 @@ type window struct {
 	newStyle   newStyleDialog
 	pic        pictureDialog // Size and Position, Format Picture (picturedlg.go)
 	margins    marginsDialog // Custom Margins (pagelayout.go)
+	paper      paperDialog   // More Paper Sizes (pagesetup.go)
+	cols       columnsDialog // More Columns (pagesetup.go)
+	split      splitDialog   // Split Cells (tablelayout.go)
 	showMarks  bool          // Show/Hide ¶ (per window, not saved)
 	showCodes  bool          // field codes shown in place of results (Alt+F9; per window, not saved)
 }
@@ -491,6 +499,7 @@ func (d *window) applyLoad(r loadResult, readOnly bool) {
 func (d *window) setDoc(doc *model.Document, shaper *text.Shaper, fams []string) {
 	d.doc = doc
 	d.ed = model.NewEditor(doc)
+	d.ed.Author = gui.UserName() // as comments are signed
 	d.eng = wl.New(doc, shaper)
 	d.eng.SetShowHidden(d.showMarks)
 	d.eng.SetShowFieldCodes(d.showCodes)

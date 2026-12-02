@@ -94,7 +94,7 @@ func (w *writer) assignStyles() {
 		used[s] = true
 	}
 	if dropped {
-		w.warn("Table styles are not saved in .doc files (each table's own borders and shading are kept).")
+		w.warn("Table styles are not saved in .doc files: their borders and shading are written into the cells, but their character formatting (such as a bold header row) is lost.")
 	}
 	w.wstyles = slots
 	for i, sl := range slots {

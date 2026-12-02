@@ -4,6 +4,9 @@
 // goes back. While a header is edited d.ed is an editor over a document
 // holding the header's blocks (model.Document.SubDocument) and d.hf.view
 // lays it out where it shows on the page, for the caret and hit testing.
+//
+// Footnotes, endnotes and text boxes are edited the same way (notes.go):
+// d.hf.story says which kind of story is edited.
 
 package ui
 
@@ -24,21 +27,39 @@ import (
 	"officelite/word/model"
 )
 
-// hfEdit is the header/footer editing state.
+// storyKind is the kind of story edited apart from the body.
+type storyKind int8
+
+const (
+	storyHF   storyKind = iota // a header or footer
+	storyNote                  // a footnote or endnote (notes.go)
+	storyBox                   // a text box (notes.go)
+)
+
+// hfEdit is the state of editing a story other than the body: a header
+// or footer, a note or a text box.
 type hfEdit struct {
 	on     bool
-	page   int // page whose header/footer is edited
+	story  storyKind
+	page   int // page whose header/footer is edited (a note's or box's first page)
 	footer bool
 	kind   model.HFKind
-	hf     *model.HeaderFooter
-	view   *wl.Engine    // the edited header laid out on its page
-	body   *model.Editor // the body's editor, while d.ed edits the header
-	synced int           // header editor version synced into the document
-	eds    map[*model.HeaderFooter]*model.Editor
+	hf     *model.HeaderFooter // the header or footer edited (storyHF)
+	note   *model.Note         // the note edited (storyNote)
+	box    *model.Floating     // the text box edited (storyBox)
+	blocks *[]model.Block      // where the story's blocks live in the document
+	view   *wl.Engine          // the edited story laid out on its page
+	body   *model.Editor       // the body's editor, while d.ed edits the story
+	synced int                 // story editor version synced into the document
+	eds    map[any]*model.Editor
 
 	pageNum, numPages, pageOf, fmtNums, firstPg, oddEven, linkPrev, gotoOther, closeBtn widget.Clickable
 	nums                                                                                pageNumDialog // Format Page Numbers (pagenum.go)
 }
+
+// editingHF reports whether a header or footer (not a note or text box)
+// is being edited.
+func (d *window) editingHF() bool { return d.hf.on && d.hf.story == storyHF }
 
 // bodyEd is the body's editor (d.ed unless a header is being edited).
 func (d *window) bodyEd() *model.Editor {
@@ -72,30 +93,43 @@ func (d *window) enterHF(i int, footer bool) {
 		d.ed.Version++ // a change to save
 		d.eng.Invalidate(nil, len(doc.Styles.Styles) != n)
 	}
-	if len(hf.Blocks) == 0 {
+	d.enterStory(storyHF, hf, &hf.Blocks, i)
+	d.hf.footer, d.hf.kind, d.hf.hf = footer, kind, hf
+	d.eng.InvalidateHF()
+	d.edited()
+}
+
+// enterStory starts editing a story other than the body whose blocks
+// are *blocks, keyed by its header, note or text box (each keeps its own
+// editor, and so its undo history, for the session), shown first on page
+// i. The caller sets the story's own fields and lays it out.
+func (d *window) enterStory(k storyKind, key any, blocks *[]model.Block, i int) {
+	doc := d.doc
+	if len(*blocks) == 0 {
 		// The editor keeps the paragraph the sub-document starts with, so
-		// the header must hold that very paragraph.
-		hf.Blocks = []model.Block{&model.Paragraph{}}
+		// the story must hold that very paragraph.
+		*blocks = []model.Block{&model.Paragraph{}}
 	}
 	if d.hf.eds == nil {
-		d.hf.eds = map[*model.HeaderFooter]*model.Editor{}
+		d.hf.eds = map[any]*model.Editor{}
 	}
-	ed := d.hf.eds[hf]
+	ed := d.hf.eds[key]
 	if ed == nil {
-		ed = model.NewEditor(doc.SubDocument(hf.Blocks))
-		d.hf.eds[hf] = ed
+		ed = model.NewEditor(doc.SubDocument(*blocks))
+		ed.Author = d.ed.Author
+		d.hf.eds[key] = ed
 	}
 	sub := ed.Doc
-	sub.Styles, sub.Lists, sub.Body = doc.Styles, doc.Lists, hf.Blocks
+	sub.Styles, sub.Lists, sub.Body = doc.Styles, doc.Lists, *blocks
+	sub.TrackChanges = doc.TrackChanges
 	ed.Doc.Page = doc.Page
-	d.hf.on, d.hf.page, d.hf.footer, d.hf.kind, d.hf.hf = true, i, footer, kind, hf
-	d.hf.body, d.hf.synced = d.ed, ed.Version
+	h := &d.hf
+	h.on, h.story, h.page, h.blocks, h.body, h.synced = true, k, i, blocks, d.ed, ed.Version
+	h.hf, h.note, h.box, h.footer, h.kind = nil, nil, nil, false, model.HFDefault
 	d.ed = ed
 	d.ed.SetCaret(model.Pos{}, false)
 	d.painterOff()
 	d.laidOut = -1
-	d.eng.InvalidateHF()
-	d.edited()
 }
 
 // exitHF goes back to editing the body.
@@ -105,7 +139,8 @@ func (d *window) exitHF() {
 	}
 	d.hfSync()
 	d.ed = d.hf.body
-	d.hf.on, d.hf.view, d.hf.body = false, nil, nil
+	h := &d.hf
+	h.on, h.view, h.body, h.blocks, h.hf, h.note, h.box = false, nil, nil, nil, nil, nil, nil
 	d.laidOut = -1
 	d.edited()
 }
@@ -117,7 +152,7 @@ func (d *window) hfSync() {
 		return
 	}
 	sub := d.ed.Doc
-	d.hf.hf.Blocks = sub.Body
+	*d.hf.blocks = sub.Body
 	d.doc.Styles, d.doc.Lists = sub.Styles, sub.Lists
 	if d.ed.Version != d.hf.synced {
 		d.hf.synced = d.ed.Version
@@ -126,9 +161,13 @@ func (d *window) hfSync() {
 	d.eng.InvalidateHF()
 }
 
-// hfAfterLayout lays the edited header out on its page again.
+// hfAfterLayout lays the edited story out on its page again.
 func (d *window) hfAfterLayout() {
 	if !d.hf.on {
+		return
+	}
+	if d.hf.story != storyHF {
+		d.storyAfterLayout() // notes.go
 		return
 	}
 	i := min(d.hf.page, len(d.eng.Pages)-1)
@@ -148,6 +187,9 @@ func (d *window) hfPress(p f32.Point, clicks int) bool {
 	y := v.scrollY + float64(p.Y)/v.scale
 	page, py := d.eng.PageAt(y)
 	footer, inHF := d.eng.InHFArea(page, py)
+	if consumed, handled := d.storyPress(p); handled { // notes.go
+		return consumed
+	}
 	if !d.hf.on {
 		if clicks == 2 && inHF {
 			d.enterHF(page, footer)
@@ -213,7 +255,7 @@ func (d *window) hfStructure(label string, f func()) {
 // the document out again and goes back to the header or footer being
 // edited.
 func (d *window) changeSections(change func()) {
-	editing, page, footer := d.hf.on, d.hf.page, d.hf.footer
+	editing, page, footer := d.hf.on && d.hf.story == storyHF, d.hf.page, d.hf.footer
 	d.exitHF()
 	change()
 	d.eng.InvalidateHF()
@@ -308,7 +350,7 @@ func (d *window) removeHF(footer bool) {
 // hfBar is the Header & Footer bar shown while a header or footer is
 // edited (nothing otherwise).
 func (d *window) hfBar(gtx layout.Context) layout.Dimensions {
-	if !d.hf.on {
+	if !d.editingHF() {
 		return layout.Dimensions{}
 	}
 	h := &d.hf
@@ -430,14 +472,14 @@ func (d *window) drawPageExtras(gtx layout.Context, pg *wl.Page) {
 		cpg := eng.Pages[pg.Index]
 		d.drawComments(gtx, eng, cpg, rect)
 		d.drawMatches(gtx, eng, cpg, rect)
-		if d.hf.on && pg.Index == d.hf.page && !d.ed.Sel.Empty() {
+		if d.hf.on && (pg.Index == d.hf.page || !d.editingHF()) && !d.ed.Sel.Empty() {
 			a, b := d.ed.Sel.Ordered()
 			for _, r := range eng.SelectionRects(cpg, a, b) {
 				gui.FillRect(gtx.Ops, rect(r), hfSelColor)
 			}
 		}
 	}
-	if !d.hf.on {
+	if !d.editingHF() {
 		return
 	}
 	// Tags at the left of the boundaries, as Word labels them.

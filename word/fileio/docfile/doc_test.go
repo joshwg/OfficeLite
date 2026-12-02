@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf16"
 
 	"officelite/common/ole"
@@ -878,5 +879,124 @@ func TestCantSplitAndStartZero(t *testing.T) {
 	}
 	if tb, ok := back.Body[1].(*model.Table); !ok || !tb.Rows[0].CantSplit {
 		t.Errorf("cantSplit lost: %T", back.Body[1])
+	}
+}
+
+// TestColumnBreakDoc writes a column break as Word's 0x0E and reads it
+// back as one.
+func TestColumnBreakDoc(t *testing.T) {
+	doc := model.New("x")
+	doc.Body = []model.Block{&model.Paragraph{Runs: []model.Run{{Text: "left"}, {Kind: model.RunColumnBreak}, {Text: "right"}}}}
+	back := roundTrip(t, doc)
+	p := paragraphs(back)[0]
+	if p.Text() != "left\x0eright" {
+		t.Fatalf("text %q", p.Text())
+	}
+	for _, r := range p.Runs {
+		if r.Kind == model.RunBreak {
+			t.Errorf("column break read as a line break: %+v", p.Runs)
+		}
+	}
+}
+
+// Tracked insertions and deletions keep their kind, author and date (to
+// the minute) through a .doc, and so does Track Changes.
+func TestRevisionsDoc(t *testing.T) {
+	at := time.Date(2026, 12, 1, 9, 30, 0, 0, time.UTC)
+	doc := model.New("x")
+	doc.TrackChanges = true
+	ins := &model.Revision{Kind: model.RevInsert, Author: "Ann", Date: at}
+	del := &model.Revision{Kind: model.RevDelete, Author: "Bob", Date: at.Add(time.Hour)}
+	doc.Body = []model.Block{&model.Paragraph{Runs: []model.Run{{Text: "keep "}, {Text: "new", Rev: ins}, {Text: "old", Rev: del}, {Text: " end"}}}}
+	back := roundTrip(t, doc)
+	p := paragraphs(back)[0]
+	if p.Text() != "keep newold end" || len(p.Runs) != 4 {
+		t.Fatalf("text %q, runs %+v", p.Text(), p.Runs)
+	}
+	for i, want := range []*model.Revision{nil, ins, del, nil} {
+		got := p.Runs[i].Rev
+		if !model.SameRev(got, want) {
+			t.Errorf("run %d (%q): revision %+v, want %+v", i, p.Runs[i].Text, got, want)
+		}
+	}
+	if !back.TrackChanges {
+		t.Error("Track Changes is off")
+	}
+	doc.TrackChanges = false
+	if roundTrip(t, doc).TrackChanges {
+		t.Error("Track Changes is on")
+	}
+}
+
+// A cell's own borders (width and exact color, or explicitly none) and a
+// paragraph's borders survive a .doc.
+func TestBordersDoc(t *testing.T) {
+	doc := model.New("x")
+	red := &model.Border{Width: 1.5, Color: "C00000"}
+	cell := &model.TableCell{Blocks: []model.Block{&model.Paragraph{Runs: []model.Run{{Text: "a"}}}}, Width: 100}
+	cell.Borders = [4]*model.Border{model.EdgeTop: red, model.EdgeLeft: {}, model.EdgeBottom: {Width: 0.5}}
+	other := &model.TableCell{Blocks: []model.Block{&model.Paragraph{Runs: []model.Run{{Text: "b"}}}}, Width: 100}
+	boxed := &model.Paragraph{Runs: []model.Run{{Text: "boxed"}}}
+	blue := &model.Border{Width: 0.75, Color: "2E75B6", Space: 1}
+	boxed.Props.Borders = [4]*model.Border{blue, blue, blue, blue}
+	doc.Body = []model.Block{&model.Table{Columns: []float64{100, 100}, Rows: []*model.TableRow{{Cells: []*model.TableCell{cell, other}}}}, boxed}
+	back := roundTrip(t, doc)
+	var tb *model.Table
+	var bp *model.Paragraph
+	for _, b := range back.Body {
+		switch b := b.(type) {
+		case *model.Table:
+			tb = b
+		case *model.Paragraph:
+			if b.Text() == "boxed" {
+				bp = b
+			}
+		}
+	}
+	if tb == nil || bp == nil {
+		t.Fatal("table or paragraph lost")
+	}
+	bs := tb.Rows[0].Cells[0].Borders
+	if b := bs[model.EdgeTop]; b == nil || b.Width != 1.5 || b.Color != "C00000" {
+		t.Errorf("top %+v", b)
+	}
+	if b := bs[model.EdgeBottom]; b == nil || b.Width != 0.5 {
+		t.Errorf("bottom %+v", b)
+	}
+	if b := bs[model.EdgeLeft]; b != nil && b.Width != 0 {
+		t.Errorf("left %+v, want none", b)
+	}
+	for edge, b := range bp.Props.Borders {
+		if b == nil || b.Width != 0.75 || b.Color != "2E75B6" || b.Space != 1 {
+			t.Errorf("paragraph edge %d: %+v", edge, b)
+		}
+	}
+}
+
+// A table style's borders and shading are written into a .doc's cells,
+// which keeps no table styles.
+func TestTableStyleDoc(t *testing.T) {
+	doc := model.New("x")
+	st := model.BuiltinTableStyle("Grid Table 4 Accent 1")
+	doc.Styles.Styles = append(doc.Styles.Styles, st)
+	tb := &model.Table{Style: st.ID, Look: model.LookDefault, Borders: true, Columns: []float64{100, 100}}
+	for range 3 {
+		var cells []*model.TableCell
+		for range 2 {
+			cells = append(cells, &model.TableCell{Span: 1, Width: 100, Blocks: []model.Block{&model.Paragraph{Runs: []model.Run{{Text: "x"}}}}})
+		}
+		tb.Rows = append(tb.Rows, &model.TableRow{Cells: cells})
+	}
+	doc.Body = []model.Block{tb, &model.Paragraph{}}
+	back := roundTrip(t, doc)
+	bt := back.Body[0].(*model.Table)
+	if s := bt.Rows[0].Cells[1].Shading; s != "4472C4" {
+		t.Errorf("header shading %q", s)
+	}
+	if s := bt.Rows[1].Cells[1].Shading; s != "D9E2F3" {
+		t.Errorf("band shading %q", s)
+	}
+	if b := bt.Rows[2].Cells[1].Borders[model.EdgeBottom]; b == nil || b.Width != 0.5 || b.Color != "8EAADB" {
+		t.Errorf("bottom border %+v", b)
 	}
 }

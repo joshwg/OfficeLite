@@ -69,6 +69,7 @@ func (r *reader) readHeaders(sects []*node) {
 			if b, err := r.pkg.read(opc.Resolve(r.main, rl.Target)); err == nil {
 				if sr, err := parseXML(b); err == nil {
 					hf.EvenOdd = onOff(sr.child("w:evenAndOddHeaders")) == model.On
+					r.doc.TrackChanges = onOff(sr.child("w:trackRevisions")) == model.On
 				}
 			}
 		}
@@ -313,7 +314,7 @@ func (w *writer) hfGroups(orig []*node, s *model.Section, i int) []propGroup {
 
 // addHFParts puts the header and footer parts into a package written from
 // the source: replaced or added parts, their relationships and content
-// types, and the even/odd switch in settings.xml. It reports whether the
+// types, and the even/odd and Track Changes switches in settings.xml. It reports whether the
 // content types changed.
 func (w *writer) addHFParts(replace map[string][]byte, ct *contentTypes) bool {
 	ctDirty := false
@@ -339,7 +340,7 @@ func (w *writer) addHFParts(replace map[string][]byte, ct *contentTypes) bool {
 		if err != nil {
 			continue
 		}
-		if s, ok := setEvenOdd(b, w.doc.HF.EvenOdd); ok {
+		if s, ok := setSettings(b, w.doc.HF.EvenOdd, w.doc.TrackChanges); ok {
 			replace[part] = s
 		}
 	}
@@ -347,28 +348,36 @@ func (w *writer) addHFParts(replace map[string][]byte, ct *contentTypes) bool {
 }
 
 // settingsOrder is the schema order of settings.xml's elements around
-// w:evenAndOddHeaders.
+// w:evenAndOddHeaders and w:trackRevisions.
 var settingsOrder = order("writeProtection view zoom removePersonalInformation removeDateAndTime doNotDisplayPageBoundaries displayBackgroundShape printPostScriptOverText printFractionalCharacterWidth printFormsData embedTrueTypeFonts embedSystemFonts saveSubsetFonts saveFormsData mirrorMargins alignBordersAndEdges bordersDoNotSurroundHeader bordersDoNotSurroundFooter gutterAtTop hideSpellingErrors hideGrammaticalErrors activeWritingStyle proofState formsDesign attachedTemplate linkStyles stylePaneFormatFilter stylePaneSortMethod documentType mailMerge revisionView trackRevisions doNotTrackMoves doNotTrackFormatting documentProtection autoFormatOverride styleLockTheme styleLockQFSet defaultTabStop autoHyphenation consecutiveHyphenLimit hyphenationZone doNotHyphenateCaps showEnvelope summaryLength clickAndTypeStyle defaultTableStyle evenAndOddHeaders bookFoldRevPrinting bookFoldPrinting bookFoldPrintingSheets drawingGridHorizontalSpacing drawingGridVerticalSpacing displayHorizontalDrawingGridEvery displayVerticalDrawingGridEvery doNotUseMarginsForDrawingGridOrigin drawingGridHorizontalOrigin drawingGridVerticalOrigin doNotShadeFormData noPunctuationKerning characterSpacingControl printTwoOnOne strictFirstAndLastChars noLineBreaksAfter noLineBreaksBefore savePreviewPicture doNotValidateAgainstSchema saveInvalidXml ignoreMixedContent alwaysShowPlaceholderText doNotDemarcateInvalidXml saveXmlDataOnly useXSLTWhenSaving saveThroughXslt showXMLTags alwaysMergeEmptyNamespace updateFields hdrShapeDefaults footnotePr endnotePr compat docVars rsids mathPr attachedSchema themeFontLang clrSchemeMapping doNotIncludeSubdocsInStats doNotAutoCompressPictures forceUpgrade captions readModeInkLockDown smartTagType schemaLibrary shapeDefaults doNotEmbedSmartTags decimalSymbol listSeparator")
 
-// setEvenOdd returns settings.xml with w:evenAndOddHeaders added or
-// removed to match on, or false when it already does.
-func setEvenOdd(data []byte, on bool) ([]byte, bool) {
+// setSettings returns settings.xml with w:evenAndOddHeaders and
+// w:trackRevisions added or removed to match evenOdd and track, or false
+// when it already does.
+func setSettings(data []byte, evenOdd, track bool) ([]byte, bool) {
 	root, err := parseXML(data)
 	if err != nil {
 		return nil, false
 	}
-	cur := onOff(root.child("w:evenAndOddHeaders")) == model.On
-	if cur == on {
-		return nil, false
+	var groups []propGroup
+	for _, s := range []struct {
+		name string
+		on   bool
+	}{{"evenAndOddHeaders", evenOdd}, {"trackRevisions", track}} {
+		cur := onOff(root.child("w:"+s.name)) == model.On
+		gen := ""
+		if s.on {
+			gen = "<w:" + s.name + "/>"
+		}
+		groups = append(groups, propGroup{[]string{"w:" + s.name}, cur == s.on, gen})
 	}
-	gen := ""
-	if on {
-		gen = "<w:evenAndOddHeaders/>"
+	if groups[0].same && groups[1].same {
+		return nil, false
 	}
 	var b strings.Builder
 	b.WriteString(xmlHeader)
 	b.Write(root.src[root.start:root.open])
-	b.WriteString(mergeProps(root.kids, []propGroup{{[]string{"w:evenAndOddHeaders"}, false, gen}}, settingsOrder))
+	b.WriteString(mergeProps(root.kids, groups, settingsOrder))
 	b.WriteString(string(root.src[root.close:root.end]))
 	return []byte(b.String()), true
 }

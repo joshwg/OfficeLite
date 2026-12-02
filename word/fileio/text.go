@@ -51,7 +51,7 @@ func writeText(doc *model.Document, w io.Writer) error {
 		for _, b := range bs {
 			switch b := b.(type) {
 			case *model.Paragraph:
-				write(strings.NewReplacer("\n", "\r\n", "\f", "\r\n").Replace(plainText(b)))
+				write(strings.NewReplacer("\n", "\r\n", "\f", "\r\n", string(model.ColumnBreakChar), "\r\n").Replace(plainText(b)))
 				write("\r\n")
 			case *model.Table:
 				for _, row := range b.Rows {
@@ -94,6 +94,8 @@ func plainText(p *model.Paragraph) string {
 			b.WriteByte('\n')
 		case model.RunPageBreak:
 			b.WriteByte('\f')
+		case model.RunColumnBreak:
+			b.WriteRune(model.ColumnBreakChar)
 		case model.RunOpaque:
 			placeholder := strings.HasPrefix(r.Text, "[") && strings.HasSuffix(r.Text, "]") &&
 				(r.Opaque == nil || r.Opaque.Field == "")

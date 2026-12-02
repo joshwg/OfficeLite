@@ -143,8 +143,8 @@ func (d *window) layoutDoc(gtx layout.Context) layout.Dimensions {
 			SelColor:  selColor,
 			Y0:        max(-top/v.scale, 0),
 			Y1:        (float64(size.Y) - top) / v.scale,
-			HFDim:     !d.hf.on,
-			BodyDim:   d.hf.on,
+			HFDim:     !d.editingHF(),
+			BodyDim:   d.editingHF(),
 			ShowMarks: d.showMarks,
 		})
 		d.drawPageExtras(gtx, pg)

@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"fmt"
 	"image/color"
 	"math"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"officelite/common/colors"
 	"officelite/common/gui"
+	"officelite/word"
 	"officelite/word/model"
 )
 
@@ -59,6 +61,10 @@ type Page struct {
 	First   bool
 	Number  int
 	Lines   []Placed
+	// Repeats are the lines of table header rows repeated at the top of
+	// the page (Word's Repeat Header Rows): drawn, but never hit or
+	// holding the caret, which stays in the rows they copy.
+	Repeats []Placed
 	Fills   []Fill
 	Rules   []Rect // table borders, as thin rectangles
 	// Header and Footer are the page's header and footer (nil when it has
@@ -115,8 +121,13 @@ type Engine struct {
 	pics   gui.PictureCache // pictures scaled for drawing (picture.go)
 	cache  map[*model.Paragraph]*Para
 	used   map[*model.Paragraph]bool
-	dirty  map[*model.Paragraph]bool
-	all    bool
+	// cellRun is the table style's character formatting for the cell
+	// being laid out (nil outside one) and cellRunKey names it (the
+	// style and the cell's regions) for the paragraph cache.
+	cellRun    *model.RunProps
+	cellRunKey string
+	dirty      map[*model.Paragraph]bool
+	all        bool
 
 	locs      []model.ParaLoc
 	index     map[*model.Paragraph]int
@@ -125,21 +136,23 @@ type Engine struct {
 	order     []LineRef
 
 	// pagination state
-	page      *Page
-	y         float64
-	empty     bool // nothing placed on the page yet
-	hardBreak bool // the page was started by a page break
-	setup     model.PageSetup
-	secs      []*model.Section // the document's sections
-	sec       int              // the section being laid out
-	secFirst  bool             // the next page is its section's first
-	pageNum   int              // the number of the last page started
-	cols      colState
-	breaks    map[*model.Paragraph]model.SectionBreak // section break paragraphs: the next section's break
-	notes     noteState                               // see notes.go
-	fields    []model.FieldRange                      // fields spanning paragraphs, shaded when the caret is in one
-	paraTop   float64                                 // top of the paragraph being placed, on its page
-	lastBox   *Para
+	page       *Page
+	y          float64
+	empty      bool // nothing placed on the page yet
+	hardBreak  bool // the page was started by a page break
+	setup      model.PageSetup
+	secs       []*model.Section // the document's sections
+	sec        int              // the section being laid out
+	secFirst   bool             // the next page is its section's first
+	pageNum    int              // the number of the last page started
+	cols       colState
+	breaks     map[*model.Paragraph]model.SectionBreak // section break paragraphs: the next section's break
+	notes      noteState                               // see notes.go
+	notePlaces map[*model.Note]*StoryPlace             // where each note is placed (story.go)
+	wrap       *wrapCtx                                // set while a paragraph is laid out beside floating objects (wrap.go)
+	fields     []model.FieldRange                      // fields spanning paragraphs, shaded when the caret is in one
+	paraTop    float64                                 // top of the paragraph being placed, on its page
+	lastBox    *Para
 
 	// FieldValue, when set, gives the shown value of fields (PAGE in a
 	// header); see hdrftr.go.
@@ -239,7 +252,9 @@ func (e *Engine) Layout() {
 			}
 			pl := e.para(b, e.textWidth(), nil)
 			sp := e.spacing(pl, body, bi)
+			pl, ahead := e.wrapLayout(pl, sp) // wrap.go
 			e.placePara(pl, sp, next)
+			e.dropOrphanFloats(ahead)
 			if b.Sect != nil && e.sec+1 < len(e.secs) {
 				e.breaks[b] = e.secs[e.sec+1].Break
 				e.startSection(e.sec + 1)
@@ -249,6 +264,7 @@ func (e *Engine) Layout() {
 		}
 	}
 	e.placeEndnotes()
+	e.columnRules()
 	e.finishPage()
 	for p := range e.cache {
 		if !e.used[p] {
@@ -288,6 +304,21 @@ type colState struct {
 	maxY float64   // the lowest y reached in the columns before i
 }
 
+// columnRules draws the lines between the columns filled so far on the
+// page (the section's "Line between"), from the columns' top to the
+// bottom of the longest; it runs when the columns end on the page.
+func (e *Engine) columnRules() {
+	if e.page == nil || e.sec >= len(e.secs) || !e.secs[e.sec].Columns.Separator || len(e.cols.x) < 2 {
+		return
+	}
+	bottom := max(e.cols.maxY, e.y)
+	left := math.Abs(e.setup.MarginLeft)
+	for i := 0; i < e.cols.i && i+1 < len(e.cols.x); i++ {
+		x := left + (e.cols.x[i]+e.cols.w[i]+e.cols.x[i+1])/2
+		e.page.Rules = append(e.page.Rules, Rect{x, e.cols.top, x + 0.5, bottom})
+	}
+}
+
 // useSection takes the page setup and columns of section e.sec.
 func (e *Engine) useSection() {
 	s := e.secs[e.sec]
@@ -322,11 +353,14 @@ func (e *Engine) startSection(k int) {
 			return
 		}
 		y := max(e.y, e.cols.maxY)
+		e.columnRules()
 		e.sec = k
 		e.useSection()
 		e.y, e.cols.top, e.cols.maxY = y, y, y
 		return
 	}
+	e.columnRules() // the old section's, before its columns are left
+	e.cols.i, e.cols.maxY = 0, 0
 	e.finishPage() // the footnotes go with the old page's geometry
 	next := e.pageNum + 1
 	if s.PageNumRestart {
@@ -393,6 +427,7 @@ func (e *Engine) areaBottom() float64 {
 }
 
 func (e *Engine) newPage(hard bool) {
+	e.columnRules()
 	e.finishPage()
 	e.pageNum++
 	e.page = &Page{Index: len(e.Pages), Width: e.setup.Width, Height: e.setup.Height,
@@ -411,10 +446,11 @@ func (e *Engine) newPage(hard bool) {
 func (e *Engine) para(p *model.Paragraph, width float64, t *model.Table) *Para {
 	e.used[p] = true
 	label := e.labels[p]
-	if c := e.cache[p]; c != nil && c.width == width && c.label == label && c.table == t {
+	if c := e.cache[p]; c != nil && c.width == width && c.label == label && c.table == t && c.runKey == e.cellRunKey {
 		return c
 	}
 	c := e.layoutPara(p, width, label, t)
+	c.runKey = e.cellRunKey
 	e.cache[p] = c
 	e.LastRelaid++
 	return c
@@ -425,6 +461,11 @@ func (e *Engine) para(p *model.Paragraph, width float64, t *model.Table) *Para {
 type paraSpacing struct {
 	before, after float64
 	top, bottom   *model.Border
+	// left and right are the side borders (nil: none); joinUp and
+	// joinDown are set when the paragraph above or below has the same
+	// borders, so the sides run on through the space between them.
+	left, right      *model.Border
+	joinUp, joinDown bool
 	// shadeUp and shadeDown are set when the paragraph above or below has
 	// the same shading and indents: the shading then fills the space
 	// between them, drawing the group as one block, as Word does.
@@ -463,6 +504,15 @@ func (e *Engine) spacing(pl *Para, blocks []model.Block, i int) paraSpacing {
 	if b := bs[model.EdgeBottom]; b != nil && b.Width > 0 && !same(next) {
 		sp.bottom = b
 	}
+	if b := bs[model.EdgeLeft]; b != nil && b.Width > 0 {
+		sp.left = b
+	}
+	if b := bs[model.EdgeRight]; b != nil && b.Width > 0 {
+		sp.right = b
+	}
+	if sp.left != nil || sp.right != nil {
+		sp.joinUp, sp.joinDown = same(prev), same(next)
+	}
 	if pl.Shading.A > 0 {
 		me := e.Doc.ResolvePara(pl.P)
 		sameShade := func(q *model.Paragraph) bool {
@@ -495,13 +545,59 @@ func sameBorders(a, b [4]*model.Border) bool {
 }
 
 // borderFill is a paragraph's top or bottom border b with its top at y,
-// across the paragraph's indents in a text column from x, w wide.
-func borderFill(pl *Para, b *model.Border, x, w, y float64) Fill {
-	c, ok := colors.ParseHex(b.Color)
-	if !ok {
-		c = ruleColor
+// across the paragraph's indents in a text column from x, w wide, out
+// to the side borders' outer edges.
+func borderFill(pl *Para, sp paraSpacing, b *model.Border, x, w, y float64) Fill {
+	x0, x1 := sideX(pl, sp, x, w)
+	return Fill{Rect{x0, y, x1, y + b.Width}, borderColor(b)}
+}
+
+// borderColor is a border's color (automatic: the rule color).
+func borderColor(b *model.Border) color.NRGBA {
+	if c, ok := colors.ParseHex(b.Color); ok {
+		return c
 	}
-	return Fill{Rect{x + pl.Left, y, x + w - pl.Right, y + b.Width}, c}
+	return ruleColor
+}
+
+// sideX returns the outer edges of a paragraph's box in a text column
+// from x, w wide: its indents, widened by side borders and their space
+// from the text.
+func sideX(pl *Para, sp paraSpacing, x, w float64) (float64, float64) {
+	x0, x1 := x+pl.Left, x+w-pl.Right
+	if b := sp.left; b != nil {
+		x0 -= b.Space + b.Width
+	}
+	if b := sp.right; b != nil {
+		x1 += b.Space + b.Width
+	}
+	return x0, x1
+}
+
+// shadeX returns the left and right edges of a paragraph's shading: its
+// indents, out to the inner edges of its side borders, as Word shades.
+func shadeX(pl *Para, sp paraSpacing, x, w float64) (float64, float64) {
+	x0, x1 := sideX(pl, sp, x, w)
+	if b := sp.left; b != nil {
+		x0 += b.Width
+	}
+	if b := sp.right; b != nil {
+		x1 -= b.Width
+	}
+	return x0, x1
+}
+
+// sideFills are a paragraph's left and right borders from top to bot.
+func sideFills(pl *Para, sp paraSpacing, x, w, top, bot float64) []Fill {
+	var out []Fill
+	x0, x1 := sideX(pl, sp, x, w)
+	if b := sp.left; b != nil {
+		out = append(out, Fill{Rect{x0, top, x0 + b.Width, bot}, borderColor(b)})
+	}
+	if b := sp.right; b != nil {
+		out = append(out, Fill{Rect{x1 - b.Width, top, x1, bot}, borderColor(b)})
+	}
+	return out
 }
 
 // paraStyle returns a paragraph's style ID, the default style for none.
@@ -542,6 +638,10 @@ func (e *Engine) place(pl Placed) {
 		pl.colX = pl.X - pl.Box.Left
 	}
 	pg.Lines = append(pg.Lines, pl)
+	if pl.Box != nil && changedLine(pl.Box.P, pl.Line) {
+		x := e.textLeft() - word.LayoutChangeBarGap
+		pg.Rules = append(pg.Rules, Rect{x, pl.Y, x + word.LayoutChangeBarWidth, pl.Y + pl.Line.Height})
+	}
 	e.paraLines[pl.Para] = append(e.paraLines[pl.Para], ref)
 	e.order = append(e.order, ref)
 	e.empty = false
@@ -595,16 +695,19 @@ func (e *Engine) placePara(pl *Para, sp paraSpacing, nextFirst float64) {
 	}
 	e.y += before
 	gapTop, gapPage := e.y-before, e.page // the space above, shaded with sp.shadeUp
+	boxTop := -1.0                        // where the top border starts, for the sides
 	if b := sp.top; b != nil {
 		if !e.empty && e.y+topB+lines[0].Height > bottom+0.01 {
 			e.nextColumn()
 		}
-		e.page.Fills = append(e.page.Fills, borderFill(pl, b, e.textLeft(), e.textWidth(), e.y))
+		e.page.Fills = append(e.page.Fills, borderFill(pl, sp, b, e.textLeft(), e.textWidth(), e.y))
+		boxTop, gapPage = e.y, e.page
 		e.y += topB
 	}
 	widow := pp.WidowControl.Bool(false) && len(lines) > 1
 	for k, l := range lines {
-		e.y = e.clearFloats(e.y, l.Height)
+		lx0, lx1 := e.textLeft()+l.Left, e.textLeft()+l.Right
+		e.y = e.clearFloats(e.y, l.Height, lx0, lx1)
 		bottom = e.textBottom() - e.footNeed(l)
 		if !e.empty {
 			breakHere := e.y+l.Height > bottom+0.01
@@ -618,7 +721,7 @@ func (e *Engine) placePara(pl *Para, sp paraSpacing, nextFirst float64) {
 			}
 			if breakHere {
 				e.nextColumn()
-				e.y = e.clearFloats(e.y, l.Height)
+				e.y = e.clearFloats(e.y, l.Height, lx0, lx1)
 			}
 		}
 		e.place(Placed{Line: l, Para: idx, Box: pl, X: e.textLeft(), Y: e.y, W: e.textWidth()})
@@ -627,18 +730,42 @@ func (e *Engine) placePara(pl *Para, sp paraSpacing, nextFirst float64) {
 			if k == 0 && sp.shadeUp && sp.top == nil && e.page == gapPage && top >= gapTop {
 				top = gapTop
 			}
-			if k == len(lines)-1 && sp.shadeDown && sp.bottom == nil && !l.PageBreak {
+			if k == len(lines)-1 && sp.shadeDown && sp.bottom == nil && !l.PageBreak && !l.ColumnBreak {
 				bot = min(bot+after, e.textBottom())
 			}
-			e.page.Fills = append(e.page.Fills, Fill{Rect{e.textLeft() + pl.Left, top, e.textLeft() + e.textWidth() - pl.Right, bot}, pl.Shading})
+			x0, x1 := shadeX(pl, sp, e.textLeft(), e.textWidth())
+			e.page.Fills = append(e.page.Fills, Fill{Rect{x0, top, x1, bot}, pl.Shading})
+		}
+		if sp.left != nil || sp.right != nil {
+			top, bot := e.y, e.y+l.Height
+			if k == 0 && e.page == gapPage {
+				switch {
+				case boxTop >= 0:
+					top = boxTop
+				case sp.joinUp && top >= gapTop:
+					top = gapTop
+				}
+			}
+			if k == len(lines)-1 && !l.PageBreak && !l.ColumnBreak {
+				switch {
+				case sp.bottom != nil:
+					bot += botB
+				case sp.joinDown:
+					bot = min(bot+after, e.textBottom())
+				}
+			}
+			e.page.Fills = append(e.page.Fills, sideFills(pl, sp, e.textLeft(), e.textWidth(), top, bot)...)
 		}
 		e.y += l.Height
-		if l.PageBreak {
+		switch {
+		case l.PageBreak:
 			e.newPage(true)
+		case l.ColumnBreak:
+			e.nextColumn() // the next page after the last column, as in Word
 		}
 	}
 	if b := sp.bottom; b != nil {
-		e.page.Fills = append(e.page.Fills, borderFill(pl, b, e.textLeft(), e.textWidth(), e.y+b.Space))
+		e.page.Fills = append(e.page.Fills, borderFill(pl, sp, b, e.textLeft(), e.textWidth(), e.y+b.Space))
 		e.y += botB
 	}
 	e.y += after
@@ -650,7 +777,8 @@ const cellMargin = 5.4 // Word's default left/right cell margin
 
 type cellBox struct {
 	cell    *model.TableCell
-	x, w    float64 // relative to the table's left edge
+	look    model.CellLook // from the table's style
+	x, w    float64        // relative to the table's left edge
 	rowSpan int
 	cont    bool // continues a vertical merge from above
 	flow    *flow
@@ -685,8 +813,12 @@ func (e *Engine) layoutFlow(blocks []model.Block, width float64, t *model.Table)
 			}
 			sp := e.spacing(pl, blocks, i)
 			y += sp.before
+			boxTop := y - sp.before // the sides start here when joined to the paragraph above
+			if !sp.joinUp {
+				boxTop = y
+			}
 			if b := sp.top; b != nil {
-				f.fills = append(f.fills, borderFill(pl, b, 0, width, y))
+				f.fills = append(f.fills, borderFill(pl, sp, b, 0, width, y))
 				y += b.Width + b.Space
 			}
 			for k, l := range pl.Lines {
@@ -699,13 +831,21 @@ func (e *Engine) layoutFlow(blocks []model.Block, width float64, t *model.Table)
 					if k == len(pl.Lines)-1 && sp.shadeDown && sp.bottom == nil {
 						bot += sp.after
 					}
-					f.fills = append(f.fills, Fill{Rect{pl.Left, top, width - pl.Right, bot}, pl.Shading})
+					x0, x1 := shadeX(pl, sp, 0, width)
+					f.fills = append(f.fills, Fill{Rect{x0, top, x1, bot}, pl.Shading})
 				}
 				y += l.Height
 			}
 			if b := sp.bottom; b != nil {
-				f.fills = append(f.fills, borderFill(pl, b, 0, width, y+b.Space))
+				f.fills = append(f.fills, borderFill(pl, sp, b, 0, width, y+b.Space))
 				y += b.Space + b.Width
+			}
+			if sp.left != nil || sp.right != nil {
+				bot := y
+				if sp.joinDown {
+					bot += sp.after
+				}
+				f.fills = append(f.fills, sideFills(pl, sp, 0, width, boxTop, bot)...)
 			}
 			y += sp.after
 		case *model.Table:
@@ -773,13 +913,16 @@ func (e *Engine) layoutTable(t *model.Table, avail float64) ([]*rowBox, float64)
 
 	rows := make([]*rowBox, len(t.Rows))
 	starts := map[int]*cellBox{} // grid column -> open vertical merge
+	looker := e.Doc.TableLooker(t)
+	saved, savedKey := e.cellRun, e.cellRunKey
+	defer func() { e.cellRun, e.cellRunKey = saved, savedKey }()
 	for r, row := range t.Rows {
 		rb := &rowBox{}
 		rows[r] = rb
 		g := 0
 		for _, c := range row.Cells {
 			span := max(c.Span, 1)
-			cb := &cellBox{cell: c, x: gridX(g), w: gridX(g+span) - gridX(g), rowSpan: 1}
+			cb := &cellBox{cell: c, x: gridX(g), w: gridX(g+span) - gridX(g), rowSpan: 1, look: looker(r, g, g+span-1)}
 			if c.Width > 0 && len(t.Columns) == 0 {
 				cb.w = c.Width
 			}
@@ -789,6 +932,11 @@ func (e *Engine) layoutTable(t *model.Table, avail float64) ([]*rowBox, float64)
 					st.rowSpan++
 				}
 			} else {
+				e.cellRun, e.cellRunKey = nil, ""
+				if cb.look.Run != (model.RunProps{}) {
+					rp := cb.look.Run
+					e.cellRun, e.cellRunKey = &rp, fmt.Sprintf("%s/%x", t.Style, cb.look.Regions)
+				}
 				cb.flow = e.layoutFlow(c.Blocks, max(cb.w-2*cellMargin, 6), t)
 				if c.VMerge == 1 {
 					starts[g] = cb
@@ -842,7 +990,11 @@ func (e *Engine) emitRow(rows []*rowBox, r int, x0, y float64, lines *[]Placed, 
 			for k := r; k < min(r+cb.rowSpan, len(rows)); k++ {
 				h += rows[k].height
 			}
-			if c, ok := colors.ParseHex(cb.cell.Shading); ok && cb.cell.Shading != "auto" {
+			shade := cb.cell.Shading
+			if shade == "" {
+				shade = cb.look.Shading // the table style's
+			}
+			if c, ok := colors.ParseHex(shade); ok && shade != "auto" {
 				*fills = append(*fills, Fill{Rect{x, y, x + cb.w, y + h}, c})
 			}
 			off := 0.0
@@ -864,10 +1016,16 @@ func (e *Engine) emitRow(rows []*rowBox, r int, x0, y float64, lines *[]Placed, 
 				*rules = append(*rules, Rect{rr.X0 + x + cellMargin, rr.Y0 + y + off, rr.X1 + x + cellMargin, rr.Y1 + y + off})
 			}
 		}
-		// The table's borders are hairline rules; a cell's own borders
-		// are filled in their width and color, centered on its edges.
+		// The table's borders are hairline rules; a cell's own borders,
+		// or else its table style's, are filled in their width and
+		// color, centered on its edges.
 		bottom := y + rb.height
-		bs := &cb.cell.Borders
+		bs := cb.cell.Borders
+		for i, b := range bs {
+			if b == nil {
+				bs[i] = cb.look.Borders[i]
+			}
+		}
 		half := func(i int) float64 {
 			if bs[i] != nil {
 				return bs[i].Width / 2
@@ -969,7 +1127,7 @@ func (e *Engine) placeRows(t *model.Table, rows []*rowBox, r0, r1 int, x0 float6
 	}
 	bottom := e.textBottom()
 	if !e.empty && e.y+h > bottom+0.01 && cantSplit && h <= bottom-e.textTop() {
-		e.nextColumn()
+		e.tableBreak(t, rows, r0, x0)
 	}
 	for s := 0.0; ; {
 		bottom = e.textBottom()
@@ -999,7 +1157,7 @@ func (e *Engine) placeRows(t *model.Table, rows []*rowBox, r0, r1 int, x0 float6
 			next = cut
 			if cut <= s+0.01 {
 				if !e.empty {
-					e.nextColumn() // nothing fits here: start in the next column or page
+					e.tableBreak(t, rows, r0, x0) // nothing fits here: start in the next column or page
 					continue
 				}
 				// A line taller than a page: as Word does, place it here
@@ -1055,14 +1213,66 @@ func (e *Engine) placeRows(t *model.Table, rows []*rowBox, r0, r1 int, x0 float6
 			// The split row is closed at the page bottom and reopened at the
 			// top of the next page.
 			pg.Rules = append(pg.Rules, Rect{left, cut + dy, xr + 0.5, cut + dy + 0.5})
-			e.nextColumn()
+			e.tableBreak(t, rows, r0, x0)
 			dx := e.textLeft() + x0 - left
 			e.page.Rules = append(e.page.Rules, Rect{left + dx, e.y, xr + dx + 0.5, e.y + 0.5})
 		} else {
-			e.nextColumn()
+			e.tableBreak(t, rows, r0, x0)
 		}
 		s = next
 	}
+}
+
+// headerRows is the number of rows at the top of t marked to repeat
+// (TableRow.Header), as Word counts them: those before the first row
+// that isn't.
+func headerRows(t *model.Table) int {
+	n := 0
+	for n < len(t.Rows) && t.Rows[n].Header {
+		n++
+	}
+	return n
+}
+
+// tableBreak moves table t on to the next column or page while its rows
+// from r0 are placed, and repeats its header rows at the top there, as
+// Word does, unless the header rows are among those being placed (they
+// haven't been shown yet) or are too tall to leave room for the rest.
+// x0 is the table's offset from the text column's left edge.
+func (e *Engine) tableBreak(t *model.Table, rows []*rowBox, r0 int, x0 float64) {
+	e.nextColumn()
+	nh := headerRows(t)
+	if nh == 0 || r0 < nh || nh > len(rows) {
+		return
+	}
+	hh := 0.0
+	for r := range nh {
+		hh += rows[r].height
+	}
+	if hh >= (e.textBottom()-e.textTop())/2 {
+		return
+	}
+	var lines []Placed
+	var fills []Fill
+	var rules []Rect
+	left, y := e.textLeft()+x0, 0.0
+	for r := range nh {
+		e.emitRow(rows, r, left, y, &lines, &fills, &rules, t.Borders)
+		y += rows[r].height
+	}
+	pg := e.page
+	for _, f := range fills {
+		pg.Fills = append(pg.Fills, Fill{shiftY(f.R, e.y), f.C})
+	}
+	for _, r := range rules {
+		pg.Rules = append(pg.Rules, shiftY(r, e.y))
+	}
+	for _, pl := range lines {
+		pl.Y += e.y
+		pg.Repeats = append(pg.Repeats, pl)
+	}
+	e.y += hh
+	e.empty = false
 }
 
 // nextAfterTall returns where the band after a page clipped at cut (the

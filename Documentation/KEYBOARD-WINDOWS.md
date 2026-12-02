@@ -293,6 +293,9 @@ In a table, Tab in the last cell adds a row.
 | Ctrl+F9 | Field dialog |
 | Ctrl+K | Insert or edit a link (page) |
 | Ctrl+Alt+M | New comment (page) |
+| Ctrl+Alt+F | Insert a footnote and type its text (page) |
+| Ctrl+Alt+D | Insert an endnote and type its text (page) |
+| Ctrl+Shift+E | Track Changes on / off (page) |
 
 - Find bar: Enter in Find is the next match and Shift+Enter the previous
   one; Enter in Replace replaces one; Enter in the page box goes to the

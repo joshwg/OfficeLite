@@ -15,13 +15,19 @@ import (
 type ItemKind int8
 
 const (
-	ItemText      ItemKind = iota
-	ItemTab                // a tab; W is the space up to the stop
-	ItemBreak              // a line break (Shift+Enter)
-	ItemPageBreak          // a page break
-	ItemObject             // an opaque run: picture, field...
-	ItemLabel              // a list number or bullet (not part of the text)
+	ItemText        ItemKind = iota
+	ItemTab                  // a tab; W is the space up to the stop
+	ItemBreak                // a line break (Shift+Enter)
+	ItemPageBreak            // a page break
+	ItemObject               // an opaque run: picture, field...
+	ItemLabel                // a list number or bullet (not part of the text)
+	ItemColumnBreak          // a column break
 )
+
+// isBreak reports whether k ends its line: a line, page or column break.
+func (k ItemKind) isBreak() bool {
+	return k == ItemBreak || k == ItemPageBreak || k == ItemColumnBreak
+}
 
 // Item is a piece of a line: a word (with its trailing spaces), a tab, a
 // break or an object.
@@ -62,6 +68,7 @@ type Line struct {
 	Width       float64 // right edge of the text (no trailing spaces)
 	Asc, Desc   float64 // tallest ascent and descent on the line
 	PageBreak   bool    // ends with a page break
+	ColumnBreak bool    // ends with a column break
 	HardBreak   bool    // ends with a line break
 	Last        bool    // last line of the paragraph
 }
@@ -78,8 +85,11 @@ type Para struct {
 
 	width float64
 	label string
-	mark  *TextStyle   // the paragraph mark's style (for ¶)
-	table *model.Table // the table the paragraph is in, or nil
+	// runKey names the table style formatting the paragraph was laid
+	// out with (Engine.cellRunKey).
+	runKey string
+	mark   *TextStyle   // the paragraph mark's style (for ¶)
+	table  *model.Table // the table the paragraph is in, or nil
 }
 
 // tabber finds tab stops: custom stops, the hanging indent's implicit stop
@@ -114,7 +124,7 @@ func (e *Engine) atoms(p *model.Paragraph) []Item {
 	off := 0
 	for ri := range p.Runs {
 		r := &p.Runs[ri]
-		rp := e.Doc.ResolveRun(p, r)
+		rp := e.Doc.ResolveRunIn(p, r, e.cellRun)
 		if isLink(r.Span) && r.Style == "" {
 			// A hyperlink without a character style looks like Word's.
 			if r.Props.Color == "" {
@@ -123,6 +133,9 @@ func (e *Engine) atoms(p *model.Paragraph) []Item {
 			if r.Props.Underline == model.UnderlineUnset {
 				rp.Underline = model.UnderlineSingle
 			}
+		}
+		if r.Rev != nil {
+			markRevision(&rp, r.Rev)
 		}
 		st := e.style(rp)
 		n := model.RunLen(r)
@@ -156,10 +169,13 @@ func (e *Engine) atoms(p *model.Paragraph) []Item {
 			it.Asc, it.Desc, it.wAsc, it.wDesc = m.ascent, m.desc, m.wasc, m.wdesc
 			out = append(out, it)
 			off += n
-		case model.RunBreak, model.RunPageBreak:
+		case model.RunBreak, model.RunPageBreak, model.RunColumnBreak:
 			k := ItemBreak
-			if r.Kind == model.RunPageBreak {
+			switch r.Kind {
+			case model.RunPageBreak:
 				k = ItemPageBreak
+			case model.RunColumnBreak:
+				k = ItemColumnBreak
 			}
 			out = append(out, Item{Kind: k, Off: off, N: 1, St: st, brk: true, Adv: []float32{0}})
 			off += n
@@ -358,7 +374,7 @@ func (e *Engine) layoutPara(p *model.Paragraph, width float64, label string, t *
 		}
 	}
 	markRun := model.Run{Props: p.Mark}
-	markStyle := e.style(e.Doc.ResolveRun(p, &markRun))
+	markStyle := e.style(e.Doc.ResolveRunIn(p, &markRun, e.cellRun))
 	out.mark = markStyle
 	mark := e.m.measure(markStyle, "")
 
@@ -372,9 +388,20 @@ func (e *Engine) layoutPara(p *model.Paragraph, width float64, label string, t *
 	rightEdge := max(width-right, left+1)
 	atoms := e.atoms(p)
 
+	// While the paragraph is laid out beside floating objects (e.wrap,
+	// see wrap.go) each line is narrowed to the side of them with room;
+	// lineTop is where the line starts below the paragraph's top and
+	// lineH how tall it is taken to be (the line before's height).
+	lineTop, lineH := 0.0, mark.ascent+mark.desc
+	edges := func(l *Line) {
+		if e.wrap != nil {
+			l.Left, l.Right, lineTop = e.wrap.edges(lineTop, lineH, left, rightEdge)
+		}
+	}
 	var lines []*Line
 	cur := &Line{Left: left, Right: rightEdge}
-	x := left + first
+	edges(cur)
+	x := cur.Left + first
 	if label != "" && lvl != nil {
 		ls := markStyle
 		if lvl.Font != "" {
@@ -401,9 +428,11 @@ func (e *Engine) layoutPara(p *model.Paragraph, width float64, label string, t *
 		cur.Last = last
 		e.finishLine(cur, lineStart, pp, mark, tabs)
 		lines = append(lines, cur)
+		lineTop, lineH = lineTop+cur.Height, cur.Height
 		end := cur.End
 		cur = &Line{Left: left, Right: rightEdge, Start: end, End: end}
-		x = left
+		edges(cur)
+		x = cur.Left
 		lineStart = x
 	}
 	place := func(it Item) {
@@ -428,10 +457,11 @@ func (e *Engine) layoutPara(p *model.Paragraph, width float64, label string, t *
 		word := atoms[i:j]
 		i = j
 		switch a := word[0]; a.Kind {
-		case ItemBreak, ItemPageBreak:
+		case ItemBreak, ItemPageBreak, ItemColumnBreak:
 			place(a)
 			cur.HardBreak = a.Kind == ItemBreak
 			cur.PageBreak = a.Kind == ItemPageBreak
+			cur.ColumnBreak = a.Kind == ItemColumnBreak
 			finish(false)
 			continue
 		case ItemTab:
@@ -447,7 +477,7 @@ func (e *Engine) layoutPara(p *model.Paragraph, width float64, label string, t *
 				// stop; finishLine places it exactly.
 				end := i
 				seg := 0.0
-				for end < len(atoms) && atoms[end].Kind != ItemTab && atoms[end].Kind != ItemBreak && atoms[end].Kind != ItemPageBreak {
+				for end < len(atoms) && atoms[end].Kind != ItemTab && !atoms[end].Kind.isBreak() {
 					seg += atoms[end].W
 					end++
 				}
@@ -471,10 +501,10 @@ func (e *Engine) layoutPara(p *model.Paragraph, width float64, label string, t *
 			w += a.W
 		}
 		w -= word[len(word)-1].trail
-		if len(cur.Items) > 0 && x+w > rightEdge+0.01 {
+		if len(cur.Items) > 0 && x+w > cur.Right+0.01 {
 			finish(false)
 		}
-		if x+w <= rightEdge+0.01 {
+		if x+w <= cur.Right+0.01 {
 			for _, a := range word {
 				place(a)
 			}
@@ -484,7 +514,7 @@ func (e *Engine) layoutPara(p *model.Paragraph, width float64, label string, t *
 		for _, a := range word {
 			for a.N > 0 {
 				k, used := 0, 0.0
-				for k < a.N && (x+used+float64(a.Adv[k]) <= rightEdge+0.01 || k == 0 && len(cur.Items) == 0) {
+				for k < a.N && (x+used+float64(a.Adv[k]) <= cur.Right+0.01 || k == 0 && len(cur.Items) == 0) {
 					used += float64(a.Adv[k])
 					k++
 				}
@@ -501,7 +531,7 @@ func (e *Engine) layoutPara(p *model.Paragraph, width float64, label string, t *
 			}
 		}
 	}
-	if len(cur.Items) > 0 || len(lines) == 0 || lines[len(lines)-1].HardBreak || lines[len(lines)-1].PageBreak {
+	if len(cur.Items) > 0 || len(lines) == 0 || lines[len(lines)-1].HardBreak || lines[len(lines)-1].PageBreak || lines[len(lines)-1].ColumnBreak {
 		if len(lines) > 0 && len(cur.Items) == 0 {
 			cur.Start, cur.End = lines[len(lines)-1].End, lines[len(lines)-1].End
 		}
@@ -571,7 +601,7 @@ func (e *Engine) finishLine(l *Line, start float64, pp model.ParaProps, mark *me
 			// Right, center and decimal stops align the text up to the
 			// next tab against the stop.
 			seg, dec := 0.0, -1.0
-			for m := k + 1; m < len(items) && items[m].Kind != ItemTab && items[m].Kind != ItemBreak && items[m].Kind != ItemPageBreak; m++ {
+			for m := k + 1; m < len(items) && items[m].Kind != ItemTab && !items[m].Kind.isBreak(); m++ {
 				if dec < 0 && it.tab.Decimal {
 					if d := decimalAt(items[m : m+1]); d >= 0 {
 						dec = seg + d
@@ -612,7 +642,7 @@ func (e *Engine) finishLine(l *Line, start float64, pp model.ParaProps, mark *me
 	case model.AlignRight:
 		shift = free
 	case model.AlignJustify:
-		if !l.Last && !l.HardBreak && !l.PageBreak && free > 0 {
+		if !l.Last && !l.HardBreak && !l.PageBreak && !l.ColumnBreak && free > 0 {
 			first := 0
 			for k := range items {
 				if items[k].Kind == ItemTab {
@@ -663,7 +693,7 @@ func (e *Engine) finishLine(l *Line, start float64, pp model.ParaProps, mark *me
 	// on a line of one font.
 	asc, desc, wasc, wdesc := 0.0, 0.0, 0.0, 0.0
 	for k := range items {
-		if it := &items[k]; !it.St.Hidden && it.Kind != ItemBreak && it.Kind != ItemPageBreak {
+		if it := &items[k]; !it.St.Hidden && !it.Kind.isBreak() {
 			asc, desc = max(asc, it.Asc), max(desc, it.Desc)
 			wasc, wdesc = max(wasc, it.wAsc), max(wdesc, it.wDesc)
 		}

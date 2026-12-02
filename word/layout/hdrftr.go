@@ -435,70 +435,9 @@ func (e *Engine) EditView(i int, footer bool, doc *model.Document) *Engine {
 	} else {
 		i = 0
 	}
-	doc.Page = bandSetup(e.setup)
-	ed := New(doc, e.m.shaper)
-	ed.showCodes = e.showCodes
-	ed.FieldValue = func(instr string) (string, bool) { return e.PageFieldValue(i, instr) }
-	ed.Layout()
-	var lines []Placed
-	var fills []Fill
-	var rules []Rect
-	remap := map[LineRef]LineRef{}
-	h, y0 := 0.0, 0.0
-	for pi, pg := range ed.Pages {
-		for li, pl := range pg.Lines {
-			pl.Y += y0
-			remap[LineRef{pi, li}] = LineRef{i, len(lines)}
-			lines = append(lines, pl)
-			h = max(h, pl.Y+pl.Line.Height)
-		}
-		for _, f := range pg.Fills {
-			f.R.Y0, f.R.Y1 = f.R.Y0+y0, f.R.Y1+y0
-			fills = append(fills, f)
-		}
-		for _, r := range pg.Rules {
-			r.Y0, r.Y1 = r.Y0+y0, r.Y1+y0
-			rules = append(rules, r)
-			h = max(h, r.Y1)
-		}
-		if len(pg.Lines) > 0 {
-			l := pg.Lines[len(pg.Lines)-1] // pg.Lines keeps the page-local Y
-			y0 += l.Y + l.Line.Height
-		}
-	}
-	off := e.bandOffset(footer, h)
-	for k := range lines {
-		lines[k].Y += off
-	}
-	for k := range fills {
-		fills[k].R.Y0 += off
-		fills[k].R.Y1 += off
-	}
-	for k := range rules {
-		rules[k].Y0 += off
-		rules[k].Y1 += off
-	}
-	pages := make([]*Page, max(len(e.Pages), 1))
-	for k := range pages {
-		pages[k] = &Page{Index: k}
-		if k < len(e.Pages) {
-			pg := e.Pages[k]
-			*pages[k] = Page{Index: k, Width: pg.Width, Height: pg.Height, Top: pg.Top, X: pg.X, BodyTop: pg.BodyTop, BodyBottom: pg.BodyBottom,
-				Section: pg.Section, First: pg.First, Number: pg.Number}
-		}
-	}
-	pages[i].Lines, pages[i].Fills, pages[i].Rules = lines, fills, rules
-	for p := range ed.paraLines {
-		for k, ref := range ed.paraLines[p] {
-			ed.paraLines[p][k] = remap[ref]
-		}
-	}
-	for k, ref := range ed.order {
-		ed.order[k] = remap[ref]
-	}
-	ed.Pages = pages
-	ed.Height, ed.Width = e.Height, e.Width
-	return ed
+	return e.storyView(doc, bandSetup(e.setup), i, func(h float64) []StoryPiece {
+		return []StoryPiece{whole(i, 0, e.bandOffset(footer, h), Rect{})}
+	})
 }
 
 var (

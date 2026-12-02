@@ -31,8 +31,12 @@ type reader struct {
 	doc   *model.Document
 	wd    []byte
 	table []byte
-	data  []byte
-	fib   *fib
+	// revision marks: the authors' table (SttbfRMark) and the revisions
+	// made so far, by kind, author and date (revisions.go)
+	rmAuthors []string
+	revs      map[[3]uint32]*model.Revision
+	data      []byte
+	fib       *fib
 
 	prcs    [][]byte // RgPrc grpprls
 	pieces  []piece
@@ -126,6 +130,9 @@ func Read(data []byte) (doc *model.Document, err error) {
 	r.readNotes()
 	r.readComments()
 	r.readHeaders()
+	if dop := r.fib.blob(r.table, fcDop); len(dop) > 5 {
+		r.doc.TrackChanges = dop[5]&dopRevMarking != 0
+	}
 	r.readShapes()
 	r.subdocWarnings()
 	r.buildBody()

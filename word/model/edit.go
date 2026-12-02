@@ -156,7 +156,7 @@ func normalize(p *Paragraph) {
 			continue
 		}
 		if n := len(out); n > 0 && r.Kind == RunText && out[n-1].Kind == RunText &&
-			r.Opaque == nil && out[n-1].Opaque == nil && r.Span == out[n-1].Span && r.Style == out[n-1].Style && r.Props == out[n-1].Props {
+			r.Opaque == nil && out[n-1].Opaque == nil && r.Span == out[n-1].Span && r.Style == out[n-1].Style && r.Props == out[n-1].Props && SameRev(r.Rev, out[n-1].Rev) {
 			out[n-1].Text += r.Text
 			continue
 		}
@@ -340,12 +340,15 @@ type Editor struct {
 	Pending *Run
 	// Version increases with every change to the document.
 	Version int
+	// Author is who tracked changes are recorded as made by.
+	Author string
 
 	locs  []ParaLoc
 	undo  []*step
 	redo  []*step
-	typed *step  // the typing step that further typing extends
-	label string // names the steps made now; see Op
+	typed *step     // the typing step that further typing extends
+	label string    // names the steps made now; see Op
+	ins   *Revision // the insertion an edit is making while changes are tracked
 	dirty map[*Paragraph]bool
 	all   bool
 }
@@ -428,7 +431,7 @@ func (e *Editor) edit(kind string, from, to int, docLevel bool, f func()) {
 	sel := e.Sel
 	if kind == "typing" && e.typed != nil && len(e.undo) > 0 && e.undo[len(e.undo)-1] == e.typed &&
 		from >= e.typed.start && to < e.typed.start+e.typed.afterLen && !docLevel {
-		f()
+		e.tracked(f)
 		e.typed.afterLen += len(*body) - oldLen
 		e.finish(e.typed.start, e.typed.afterLen)
 		return
@@ -439,7 +442,7 @@ func (e *Editor) edit(kind string, from, to int, docLevel bool, f func()) {
 		s.styles, s.lists = &st, copyLists(e.Doc.Lists)
 		e.all = true
 	}
-	f()
+	e.tracked(f)
 	s.afterLen = to + 1 - from + len(*body) - oldLen
 	e.undo = append(e.undo, s)
 	e.redo = nil
@@ -449,6 +452,17 @@ func (e *Editor) edit(kind string, from, to int, docLevel bool, f func()) {
 	}
 	e.trimUndo()
 	e.finish(from, s.afterLen)
+}
+
+// tracked runs f with e.ins set to a new insertion when changes are
+// tracked, so what f inserts is marked and what it deletes is kept as
+// deleted text.
+func (e *Editor) tracked(f func()) {
+	if e.Doc.TrackChanges {
+		e.ins = e.newRev(RevInsert)
+		defer func() { e.ins = nil }()
+	}
+	f()
 }
 
 // trimUndo drops the oldest undo steps past word.UndoHistory, clearing
@@ -707,7 +721,7 @@ func (e *Editor) Move(dir int, word, extend bool) {
 // characters, 2 punctuation, 3 tabs/breaks/objects.
 func charClass(r rune) int {
 	switch {
-	case r == '\t' || r == '\n' || r == '\f' || r == '￼':
+	case r == '\t' || r == '\n' || r == '\f' || r == ColumnBreakChar || r == '￼':
 		return 3
 	case unicode.IsSpace(r):
 		return 0
@@ -809,7 +823,7 @@ func (e *Editor) SelectParagraph(i int) {
 func (e *Editor) caretRun(p Pos) Run {
 	if e.Pending != nil {
 		r := *e.Pending
-		r.Kind, r.Text, r.Opaque, r.Span = RunText, "", nil, nil
+		r.Kind, r.Text, r.Opaque, r.Span, r.Rev = RunText, "", nil, nil, nil
 		return r
 	}
 	para := e.locs[p.Para].P
@@ -891,7 +905,7 @@ func (e *Editor) InsertText(s string) {
 			for k := range runs {
 				n += RunLen(&runs[k])
 			}
-			insertRuns(e.locs[p.Para].P, p.Off, runs...)
+			e.insertRuns(e.locs[p.Para].P, p.Off, runs...)
 			p.Off += n
 		}
 		e.Sel = Selection{p, p}
@@ -922,7 +936,7 @@ func (e *Editor) InsertSpecial(kind RunKind) {
 		r := e.caretRun(e.Sel.Caret)
 		p := e.deleteSelection()
 		r.Kind = kind
-		insertRuns(e.locs[p.Para].P, p.Off, r)
+		e.insertRuns(e.locs[p.Para].P, p.Off, r)
 		p.Off++
 		e.Sel = Selection{p, p}
 	})
@@ -1022,6 +1036,10 @@ func (e *Editor) Backspace() {
 		e.DeleteSelection()
 		return
 	}
+	if e.Doc.TrackChanges {
+		e.trackedBackspace()
+		return
+	}
 	p := e.Sel.Caret
 	loc := e.locs[p.Para]
 	k := p.Off - 1
@@ -1052,6 +1070,10 @@ func (e *Editor) Backspace() {
 func (e *Editor) Delete() {
 	if !e.Sel.Empty() {
 		e.DeleteSelection()
+		return
+	}
+	if e.Doc.TrackChanges {
+		e.trackedDelete()
 		return
 	}
 	p := e.Sel.Caret
@@ -1140,12 +1162,15 @@ func (e *Editor) DeleteSelection() {
 }
 
 // deleteSelection removes the selection's content and returns where it
-// started. Within one container paragraphs are joined; across table cells
+// started (with changes tracked, marks it deleted and returns its end). Within one container paragraphs are joined; across table cells
 // the covered text is cleared and the table structure kept, as in Word.
 func (e *Editor) deleteSelection() Pos {
 	s, t := e.Sel.Ordered()
 	if s == t {
 		return s
+	}
+	if e.ins != nil {
+		return e.markDeleted(s, t) // changes tracked: the text stays, marked
 	}
 	// Split the range into runs of consecutive paragraphs that share a
 	// container (the body, or one table cell).
@@ -1227,7 +1252,7 @@ func (e *Editor) Copy() *Fragment {
 func (f *Fragment) Text() string {
 	var parts []string
 	for _, p := range f.Paras {
-		parts = append(parts, strings.NewReplacer("\n", "\r\n", "\f", "\r\n", "￼", "").Replace(p.Text()))
+		parts = append(parts, strings.NewReplacer("\n", "\r\n", "\f", "\r\n", string(ColumnBreakChar), "\r\n", "￼", "").Replace(p.Text()))
 	}
 	return strings.Join(parts, "\r\n")
 }
@@ -1264,7 +1289,7 @@ func (e *Editor) pasteAt(p Pos, f *Fragment) Pos {
 			// fragment twice must not make two references to one note.
 			runs[k].Opaque = copyOpaque(runs[k].Opaque)
 		}
-		insertRuns(dst, p.Off, runs...)
+		e.insertRuns(dst, p.Off, runs...)
 		for k := range runs {
 			p.Off += RunLen(&runs[k])
 		}
@@ -1694,7 +1719,7 @@ func (d *Document) Stats() (paras, words, chars int) {
 		}
 		words += len(strings.Fields(t))
 		for _, r := range t {
-			if r != '\n' && r != '\f' && r != '￼' {
+			if r != '\n' && r != '\f' && r != ColumnBreakChar && r != '￼' {
 				chars++
 			}
 		}

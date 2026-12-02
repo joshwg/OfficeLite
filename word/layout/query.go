@@ -56,7 +56,7 @@ func xAt(pl *Placed, off int) float64 {
 		}
 	}
 	last := &l.Items[len(l.Items)-1]
-	if last.Kind == ItemBreak || last.Kind == ItemPageBreak {
+	if last.Kind.isBreak() {
 		return last.X
 	}
 	return last.X + last.W
@@ -94,11 +94,11 @@ func offAt(pl *Placed, x float64) int {
 // endsInSpace reports whether a line ends in a space or a break, before
 // which the caret stops at the line's end.
 func endsInSpace(l *Line) bool {
-	if l.HardBreak || l.PageBreak || len(l.Items) == 0 {
+	if l.HardBreak || l.PageBreak || l.ColumnBreak || len(l.Items) == 0 {
 		return true
 	}
 	last := &l.Items[len(l.Items)-1]
-	return last.spaces > 0 || last.Kind == ItemBreak || last.Kind == ItemPageBreak
+	return last.spaces > 0 || last.Kind.isBreak()
 }
 
 // offAtEOL returns the caret offset nearest to x (relative to pl.X) on a
@@ -124,7 +124,7 @@ func offAtEOL(pl *Placed, x float64) (int, bool) {
 			try(it.Off+k, at)
 			at += float64(it.Adv[k])
 		}
-		if i == len(l.Items)-1 && it.Kind != ItemBreak && it.Kind != ItemPageBreak {
+		if i == len(l.Items)-1 && !it.Kind.isBreak() {
 			try(it.Off+it.N, at)
 		}
 	}

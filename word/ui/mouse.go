@@ -513,6 +513,16 @@ func (d *window) openContextMenu(pos image.Point) {
 		add(gui.MenuItem{Label: "Link…", Shortcut: "Ctrl+K", Tip: "Make the selection a link to a web page or e-mail address."},
 			func() { d.insertChosen(insLink) })
 	}
+	if rev, ok := ed.RevisionAt(ed.Sel.Caret); ok {
+		// Word's commands for the tracked change under the pointer.
+		what := "Insertion"
+		if rev.Kind == model.RevDelete {
+			what = "Deletion"
+		}
+		sep()
+		add(gui.MenuItem{Label: "Accept " + what, Tip: "Keep this change."}, func() { ed.AcceptChanges(false) })
+		add(gui.MenuItem{Label: "Reject " + what, Tip: "Undo this change."}, func() { ed.RejectChanges(false) })
+	}
 	if !d.hf.on {
 		sep()
 		add(gui.MenuItem{Label: "New Comment", Shortcut: "Ctrl+Alt+M", Tip: "Add a note about the selection in the Comments pane."},

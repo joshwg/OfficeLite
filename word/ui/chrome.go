@@ -23,7 +23,9 @@ const (
 	menuHome
 	menuInsert
 	menuLayout
+	menuReview // review.go
 	menuView
+	menuTable // the contextual Table tab, shown in a table (tablelayout.go)
 )
 
 // Home menu items (indexes into its Items).
@@ -52,7 +54,7 @@ const (
 // enabled states taken from the editor.
 func (d *window) menus() []gui.Menu {
 	sel := !d.ed.Sel.Empty()
-	return []gui.Menu{
+	menus := []gui.Menu{
 		menuFile: {Label: "File", Primary: true},
 		menuHome: {Label: "Home", Tab: true, Selected: d.tab == tabHome, Items: append([]gui.MenuItem{
 			{Label: gui.HistoryLabel("Undo", d.ed.UndoLabels()), Shortcut: "Ctrl+Z", Disabled: !d.ed.CanUndo(), Tip: "Undo your last action."},
@@ -76,6 +78,7 @@ func (d *window) menus() []gui.Menu {
 		}, d.homeExtraItems()...)},
 		menuInsert: {Label: "Insert", Items: d.insertMenu()},
 		menuLayout: d.layoutMenu(),
+		menuReview: d.reviewMenu(),
 		menuView: {Label: "View", Items: []gui.MenuItem{
 			{Label: "Zoom In", Shortcut: "Ctrl++", Tip: "Make the page bigger on screen."},
 			{Label: "Zoom Out", Shortcut: "Ctrl+-", Tip: "Make the page smaller on screen."},
@@ -84,6 +87,7 @@ func (d *window) menus() []gui.Menu {
 			{Label: "Field Codes", Shortcut: "Alt+F9", Checked: d.showCodes, Tip: "Show field codes ({ PAGE }) instead of their results."},
 		}},
 	}
+	return append(menus, d.tableMenus()...)
 }
 
 // menuChosen runs the menu item ev names, or switches to the ribbon tab
@@ -95,10 +99,12 @@ func (d *window) menuChosen(ev gui.MenuEvent) {
 			d.tab = tabHome
 		case menuLayout:
 			d.tab = tabLayout
+		case menuTable:
+			d.tab = tabTable
 		}
 		return
 	}
-	if d.opening() && (ev.Menu == menuHome || ev.Menu == menuInsert || ev.Menu == menuLayout) {
+	if d.opening() && (ev.Menu == menuHome || ev.Menu == menuInsert || ev.Menu == menuLayout || ev.Menu == menuReview || ev.Menu == menuTable) {
 		return // editing commands wait for the document (ui.go)
 	}
 	switch ev.Menu {
@@ -140,6 +146,10 @@ func (d *window) menuChosen(ev gui.MenuEvent) {
 		d.insertChosen(ev.Item)
 	case menuLayout:
 		d.layoutChosen(ev.Item) // pagelayout.go
+	case menuReview:
+		d.reviewChosen(ev.Item) // review.go
+	case menuTable:
+		d.tableChosen(ev.Item) // tablelayout.go
 	case menuView:
 		switch ev.Item {
 		case 0:

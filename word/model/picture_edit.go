@@ -24,9 +24,10 @@ func (e *Editor) PictureObjAt(p Pos) *Run {
 	return nil
 }
 
-// isPictureObj reports whether o shows a picture, inline or floating.
+// isPictureObj reports whether o shows a picture, inline or floating, or
+// is a floating shape or text box, which are sized and moved the same way.
 func isPictureObj(o *Opaque) bool {
-	return o != nil && (o.Picture != nil || o.Float != nil && o.Float.Picture != nil)
+	return o != nil && (o.Picture != nil || o.Float != nil)
 }
 
 // SelectedPictureObj returns the run of the picture, inline or floating,

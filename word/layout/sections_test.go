@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -220,5 +221,69 @@ func TestSectionNextColumn(t *testing.T) {
 	}
 	if e := build(1); len(e.Pages) != 2 {
 		t.Errorf("one column: %d pages, want the break to start a new page", len(e.Pages))
+	}
+}
+
+// A column break moves the text after it to the next column of the same
+// page, and to a new page from the last column; Show/Hide ¶ labels it
+// "Column Break".
+func TestColumnBreak(t *testing.T) {
+	setup := model.PageSetup{Width: 612, Height: 792, MarginTop: 72, MarginBottom: 72, MarginLeft: 72, MarginRight: 72}
+	build := func(cols int) *Engine {
+		d := docOf(&model.Paragraph{Runs: []model.Run{{Text: "One"}, {Kind: model.RunColumnBreak}, {Text: "Two"}}})
+		d.Page, d.Columns = setup, model.Columns{Count: cols, Space: 36}
+		return layoutDoc(d)
+	}
+	e := build(2)
+	if len(e.Pages) != 1 || len(e.Pages[0].Lines) != 2 {
+		t.Fatalf("two columns: %d pages", len(e.Pages))
+	}
+	ls := e.Pages[0].Lines
+	if ls[1].X <= ls[0].X || ls[1].Y != ls[0].Y {
+		t.Errorf("two columns: second line at %v,%v, first at %v,%v", ls[1].X, ls[1].Y, ls[0].X, ls[0].Y)
+	}
+	if !ls[0].Line.ColumnBreak || ls[0].Line.PageBreak {
+		t.Errorf("first line: column break %v, page break %v", ls[0].Line.ColumnBreak, ls[0].Line.PageBreak)
+	}
+	found := false
+	for _, m := range e.Marks(e.Pages[0].Lines, nil) {
+		found = found || m.Kind == MarkColumnBreak
+	}
+	if !found {
+		t.Error("no Column Break mark")
+	}
+	if e := build(1); len(e.Pages) != 2 {
+		t.Errorf("one column: %d pages, want the break to start a new page", len(e.Pages))
+	}
+}
+
+// With "Line between" a line is drawn between two filled columns, from
+// their top to the bottom of the longer; with one column used, none.
+func TestColumnSeparator(t *testing.T) {
+	build := func(text string) *Engine {
+		d := docOf(para(text))
+		d.Columns = model.Columns{Count: 2, Space: 36, Separator: true}
+		return layoutDoc(d)
+	}
+	vertical := func(e *Engine) []Rect {
+		var out []Rect
+		for _, r := range e.Pages[0].Rules {
+			if r.Y1-r.Y0 > r.X1-r.X0 {
+				out = append(out, r)
+			}
+		}
+		return out
+	}
+	e := build(strings.Repeat(lorem+" ", 30))
+	rs := vertical(e)
+	if len(rs) != 1 {
+		t.Fatalf("%d lines between the columns", len(rs))
+	}
+	mid := 72 + (612-144)/2.0
+	if r := rs[0]; math.Abs(r.X0-mid) > 0.5 || r.Y0 > 73 || r.Y1 < 600 {
+		t.Errorf("line %+v, want at x %v down the page", r, mid)
+	}
+	if rs := vertical(build("Short")); len(rs) != 0 {
+		t.Errorf("one column used: %d lines", len(rs))
 	}
 }

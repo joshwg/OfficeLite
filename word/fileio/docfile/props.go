@@ -30,6 +30,11 @@ type chpInfo struct {
 	ole2    bool
 	fData   bool
 	rmDel   bool
+	rmIns   bool
+	ibst    uint16 // revision authors (SttbfRMark indexes) and dates
+	ibstDel uint16
+	dttm    uint32
+	dttmDel uint32
 	grpprl  []byte
 }
 
@@ -123,6 +128,16 @@ func (r *reader) decodeChp(c *chpInfo, g []byte) {
 			c.fData = u8(a) != 0
 		case sprmCFRMarkDel:
 			c.rmDel = u8(a) != 0
+		case sprmCFRMarkIns:
+			c.rmIns = u8(a) != 0
+		case sprmCIbstRMark:
+			c.ibst = u16(a)
+		case sprmCIbstRMarkDel:
+			c.ibstDel = u16(a)
+		case sprmCDttmRMark:
+			c.dttm = u32(a)
+		case sprmCDttmRMarkDel:
+			c.dttmDel = u32(a)
 		}
 	})
 }
@@ -217,6 +232,7 @@ type papInfo struct {
 }
 
 func (r *reader) decodePap(p *papInfo, g []byte) {
+	var newBrc [4]bool // edges given a Brc, which wins over the Brc80
 	eachSprm(g, func(op uint16, a []byte) {
 		pp := &p.props
 		switch op {
@@ -266,6 +282,13 @@ func (r *reader) decodePap(p *papInfo, g []byte) {
 			pp.Shading = shdColor(a)
 		case sprmPShd80:
 			pp.Shading = shd80Color(u16(a))
+		case sprmPBrcTop80, sprmPBrcLeft80, sprmPBrcBottom80, sprmPBrcRight80:
+			if edge := int(op - sprmPBrcTop80); pp.Borders[edge] == nil || !newBrc[edge] {
+				pp.Borders[edge] = brc80Border(a)
+			}
+		case sprmPBrcTop, sprmPBrcLeft, sprmPBrcBottom, sprmPBrcRight:
+			edge := int(op - sprmPBrcTop)
+			pp.Borders[edge], newBrc[edge] = brcBorder(a), true
 		case sprmPChgTabsPapx, sprmPChgTabs:
 			pp.Tabs = mergeTabChanges(pp.Tabs, decodeTabs(op, a))
 		case sprmPIlvl:

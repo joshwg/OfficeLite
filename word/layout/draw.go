@@ -96,6 +96,11 @@ func (e *Engine) DrawPage(ops *op.Ops, pg *Page, o DrawOptions) {
 			e.drawLine(ops, pl, s)
 		}
 	}
+	for i := range pg.Repeats {
+		if pl := &pg.Repeats[i]; visible(pl) {
+			e.drawLine(ops, pl, s)
+		}
+	}
 	if o.ShowMarks {
 		e.drawMarks(ops, e.Marks(pg.Lines, pg.TableRows), y0, y1, s)
 	}

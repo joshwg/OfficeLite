@@ -41,6 +41,8 @@ const (
 	homePageNumber
 	homeRemoveHeader
 	homeRemoveFooter
+	_
+	homeBorders
 )
 
 // homeExtraItems builds the Home menu items after Modify Style, in the
@@ -68,6 +70,8 @@ func (d *window) homeExtraItems() []gui.MenuItem {
 		{Label: "Page Number (in Footer)", Tip: "Put the page number in the footer."},
 		{Label: "Remove Header", Tip: "Delete the header."},
 		{Label: "Remove Footer", Tip: "Delete the footer."},
+		{Separator: true},
+		{Label: "Borders and Shading…", Tip: "Put borders and shading around the selected paragraphs or table cells."},
 	}
 }
 
@@ -102,6 +106,8 @@ func (d *window) homeExtra(item int) {
 		d.hfInsertField(model.FieldPage)
 	case homeRemoveHeader, homeRemoveFooter:
 		d.removeHF(item == homeRemoveFooter)
+	case homeBorders:
+		d.openBorders() // bordersdlg.go
 	}
 }
 
@@ -273,6 +279,18 @@ func (d *window) handleEscape() bool {
 		d.hf.nums.open = false
 	case d.margins.open:
 		d.margins.open = false
+	case d.paper.open:
+		d.paper.open = false
+	case d.cols.open:
+		d.cols.open = false
+	case d.split.open:
+		d.split.open = false
+	case d.psetup.open:
+		d.psetup.open = false
+	case d.tprops.open:
+		d.tprops.open = false
+	case d.bdr.open:
+		d.bdr.open = false
 	case d.painter.armed:
 		d.painterOff()
 	case d.find.open:
@@ -287,7 +305,7 @@ func (d *window) handleEscape() bool {
 
 // extraModal reports whether one of these features' dialogs is open.
 func (d *window) extraModal() bool {
-	return d.pasteSpec.open || d.newStyle.open || d.hf.nums.open || d.pic.open || d.margins.open
+	return d.pasteSpec.open || d.newStyle.open || d.hf.nums.open || d.pic.open || d.margins.open || d.paper.open || d.cols.open || d.split.open || d.psetup.open || d.tprops.open || d.bdr.open
 }
 
 // extraDialogs draws these features' dialogs.
@@ -306,6 +324,24 @@ func (d *window) extraDialogs(gtx layout.Context) {
 	}
 	if d.margins.open {
 		d.margins.layout(gtx, d) // pagelayout.go
+	}
+	if d.paper.open {
+		d.paper.layout(gtx, d) // pagesetup.go
+	}
+	if d.cols.open {
+		d.cols.layout(gtx, d) // pagesetup.go
+	}
+	if d.split.open {
+		d.split.layout(gtx, d) // tablelayout.go
+	}
+	if d.psetup.open {
+		d.psetup.layout(gtx, d) // pagesetupdlg.go
+	}
+	if d.tprops.open {
+		d.tprops.layout(gtx, d) // tableprops.go
+	}
+	if d.bdr.open {
+		d.bdr.layout(gtx, d) // bordersdlg.go
 	}
 }
 

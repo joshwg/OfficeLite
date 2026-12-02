@@ -94,7 +94,7 @@ func (e *Engine) addFloat(f *model.Floating, pl *Placed, it *Item) {
 	b := &FloatBox{F: f, R: Rect{x, y, x + f.W, y + f.H}, Anchor: model.Pos{Para: pl.Para, Off: it.Off}, BaseX: x0, BaseY: y0}
 	if f.IsTextBox() {
 		in := f.Inset
-		fl := e.layoutFlow(f.Blocks, max(f.W-in[0]-in[2], 6), nil)
+		fl := e.layoutFlow(f.Blocks, textBoxWidth(f), nil)
 		for _, l := range fl.lines {
 			l.X += x + in[0]
 			l.Y += y + in[1]
@@ -118,29 +118,6 @@ func wraps(f *model.Floating) bool {
 		return true
 	}
 	return false
-}
-
-// clearFloats returns where a line h high at y goes so it doesn't run
-// into an object wrapped top-and-bottom on the page: below the object.
-func (e *Engine) clearFloats(y, h float64) float64 {
-	if e.page == nil {
-		return y
-	}
-	x0, x1 := e.textLeft(), e.textLeft()+e.textWidth()
-	for moved := true; moved; {
-		moved = false
-		for _, b := range e.page.Floats {
-			r := b.R
-			d := b.F.Distance
-			if !wraps(b.F) || r.X1+d[2] <= x0 || r.X0-d[0] >= x1 {
-				continue
-			}
-			if y+h > r.Y0-d[1] && y < r.Y1+d[3] {
-				y, moved = r.Y1+d[3], true
-			}
-		}
-	}
-	return y
 }
 
 // pt is a point in page coordinates.
@@ -280,7 +257,8 @@ func fillRect(ops *op.Ops, r Rect, c color.NRGBA, s float64) {
 
 func f32Pt(x, y, s float64) f32.Point { return f32.Pt(float32(x*s), float32(y*s)) }
 
-// FloatAt returns the floating picture at page point (x, y) on page pg:
+// FloatAt returns the floating picture, shape or text box at page point
+// (x, y) on page pg:
 // of those in front of the text the last drawn, else of those behind it.
 func (e *Engine) FloatAt(page int, x, y float64) (*FloatBox, bool) {
 	if page < 0 || page >= len(e.Pages) {
@@ -290,7 +268,7 @@ func (e *Engine) FloatAt(page int, x, y float64) (*FloatBox, bool) {
 	for _, behind := range []bool{false, true} {
 		for i := len(fl) - 1; i >= 0; i-- {
 			b := fl[i]
-			if b.F.Picture == nil || (b.F.Wrap == model.WrapBehind) != behind {
+			if (b.F.Wrap == model.WrapBehind) != behind {
 				continue
 			}
 			if x >= b.R.X0 && x <= b.R.X1 && y >= b.R.Y0 && y <= b.R.Y1 {

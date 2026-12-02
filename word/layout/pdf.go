@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"slices"
 	"strings"
 
 	"gioui.org/font"
@@ -34,7 +35,7 @@ func (e *Engine) ExportPDF(d *pdf.Document) {
 		p := d.AddPage(pdf.Size{W: pg.Width, H: pg.Height})
 		x.p = p
 		x.floats(pg, true)
-		x.body(pg.Lines, pg.Fills, pg.Rules)
+		x.body(append(slices.Clip(pg.Lines), pg.Repeats...), pg.Fills, pg.Rules)
 		for _, b := range append([]*Band{pg.Header, pg.Footer}, pg.Notes...) {
 			if b != nil {
 				x.body(b.Lines, b.Fills, b.Rules)

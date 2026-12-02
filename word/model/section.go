@@ -324,10 +324,130 @@ func (e *Editor) SelectedSections() (first, last int) {
 // Document.Sections) as one undoable step; indexes past the document's
 // sections are ignored.
 func (e *Editor) SetMargins(first, last int, m Margins) {
-	e.ChangeSections("Margins", func() {
+	e.ChangePages("Margins", first, last, func(s *Section) { s.Page.SetMargins(m) })
+}
+
+// PaperSize is one of the paper sizes Word's Layout > Size gallery
+// offers, portrait (Width ≤ Height), in points.
+type PaperSize struct {
+	Name          string
+	Width, Height float64
+}
+
+// PaperSizes are Word's common paper sizes, Letter (its US default) first.
+var PaperSizes = []PaperSize{
+	{"Letter", 612, 792},
+	{"Legal", 612, 1008},
+	{"Executive", 522, 756},
+	{"Tabloid", 792, 1224},
+	{"A3", 841.9, 1190.55},
+	{"A4", 595.3, 841.9},
+	{"A5", 419.55, 595.3},
+	{"B5 (JIS)", 515.9, 728.5},
+}
+
+// Size is the page's size as portrait: the shorter side as the width.
+func (p PageSetup) Size() (w, h float64) {
+	return min(p.Width, p.Height), max(p.Width, p.Height)
+}
+
+// SameSize reports whether the page is w × h (portrait, points) either
+// way round, to within a point (sizes are stored in twips, and A sizes
+// are metric).
+func (p PageSetup) SameSize(w, h float64) bool {
+	pw, ph := p.Size()
+	near := func(a, b float64) bool { return a-b < 1 && b-a < 1 }
+	return near(pw, min(w, h)) && near(ph, max(w, h))
+}
+
+// SetSize makes the page w × h (portrait, points), keeping its
+// orientation: a landscape page gets the longer side across.
+func (p *PageSetup) SetSize(w, h float64) {
+	w, h = min(w, h), max(w, h)
+	if p.Landscape {
+		w, h = h, w
+	}
+	p.Width, p.Height = w, h
+}
+
+// SetLandscape turns the page to landscape (or portrait). As in Word, a
+// turned page swaps its width and height and turns its margins with it:
+// the top and left margins trade places, as do the bottom and right, so
+// turning it back restores them.
+func (p *PageSetup) SetLandscape(on bool) {
+	if p.Landscape == on {
+		return
+	}
+	p.Landscape = on
+	if (p.Width > p.Height) != on {
+		p.Width, p.Height = p.Height, p.Width
+	}
+	p.MarginTop, p.MarginLeft = p.MarginLeft, p.MarginTop
+	p.MarginBottom, p.MarginRight = p.MarginRight, p.MarginBottom
+}
+
+// ColumnPreset is one of the layouts Word's Layout > Columns gallery
+// offers.
+type ColumnPreset struct {
+	Name string
+	// N is the number of columns; Narrow, when set, is which column (0
+	// first, 1 last) is half as wide as the other, of two (Word's Left and
+	// Right).
+	N      int
+	Narrow int
+}
+
+// ColumnPresets are Word's Columns gallery: One, Two, Three, Left (a
+// narrow column on the left) and Right.
+var ColumnPresets = []ColumnPreset{
+	{"One", 1, -1}, {"Two", 2, -1}, {"Three", 3, -1}, {"Left", 2, 0}, {"Right", 2, 1},
+}
+
+// Columns returns the preset's layout for a text area width wide: equal
+// columns, or for Left and Right one column half as wide as the other,
+// with Word's 0.5" between.
+func (c ColumnPreset) Columns(width float64) Columns {
+	if c.Narrow < 0 {
+		if c.N <= 1 {
+			return Columns{}
+		}
+		return Columns{Count: c.N, Space: 36}
+	}
+	narrow := (width - 36) / 3
+	ws := []float64{narrow, 2 * narrow}
+	if c.Narrow == 1 {
+		ws[0], ws[1] = ws[1], ws[0]
+	}
+	return Columns{Count: 2, Space: 36, Widths: ws, Spaces: []float64{36, 0}}
+}
+
+// Is reports whether columns c (in a text area width wide) are the
+// preset's layout.
+func (c ColumnPreset) Is(cols Columns) bool {
+	if cols.N() != max(c.N, 1) {
+		return false
+	}
+	if c.Narrow < 0 {
+		return len(cols.Widths) == 0
+	}
+	if len(cols.Widths) != 2 {
+		return false
+	}
+	a, b := cols.Widths[0], cols.Widths[1]
+	if c.Narrow == 1 {
+		a, b = b, a
+	}
+	return a < b*0.75 // the narrow one is clearly narrower
+}
+
+// ChangePages runs f on the page setup of sections first to last
+// (indexes into Document.Sections; those past the end are ignored) as one
+// undoable step named label.
+func (e *Editor) ChangePages(label string, first, last int, f func(s *Section)) {
+	e.ChangeSections(label, func() {
 		secs := e.Doc.Sections()
 		for i := max(first, 0); i <= last && i < len(secs); i++ {
-			secs[i].Page.SetMargins(m)
+			f(secs[i])
 		}
 	})
 }

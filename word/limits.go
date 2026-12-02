@@ -138,6 +138,18 @@ const (
 	// text is shaped with: 2²⁴, far wider than any line, so the shaper
 	// never wraps it (line breaking is the layout engine's job).
 	LayoutUnwrappedWidth = 1 << 24
+	// LayoutMinWrapWidth is the narrowest space, in points, beside an
+	// object with square or tight wrapping that text goes into: 0.5 inch;
+	// with less on both sides a line goes below the object.
+	LayoutMinWrapWidth = 36
+	// LayoutMaxWrapTries bounds how many times a line is moved further
+	// down past floating objects while finding its place.
+	LayoutMaxWrapTries = 64
+	// LayoutChangeBarGap is how far left of the text, in points, the bar
+	// marking a line with tracked changes is drawn, and
+	// LayoutChangeBarWidth its width.
+	LayoutChangeBarGap   = 12
+	LayoutChangeBarWidth = 0.75
 )
 
 // Editor window timings (word/ui).
@@ -169,4 +181,21 @@ const (
 	// UIMinTextArea is the narrowest (and shortest) text area, in points,
 	// the margins Layout > Margins sets may leave on a page: 0.5 inch.
 	UIMinTextArea = 36
+	// UIFloatEdgeGrab is how near, in screen pixels at 100% zoom, a press
+	// must be to a text box's edge to select the box (to move it) rather
+	// than edit its text.
+	UIFloatEdgeGrab = 5.0
+	// ShapeCascade is how far, in points, Insert ▸ Shapes moves a new
+	// shape or text box right and down for each one already anchored in
+	// its paragraph.
+	ShapeCascade = 18.0
+	// UIMaxPaperSide is the longest page side, in points, More Paper
+	// Sizes takes: 22 inches, Word's limit.
+	UIMaxPaperSide = 1584
+	// UIMinColumnWidth is the narrowest text column, in points, Layout >
+	// Columns makes: 0.5 inch, as Word.
+	UIMinColumnWidth = 36
+	// UIMaxColumnSpace is the widest space between columns, in points,
+	// More Columns takes: 22 inches, the widest page.
+	UIMaxColumnSpace = 1584
 )

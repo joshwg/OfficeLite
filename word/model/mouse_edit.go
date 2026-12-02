@@ -51,7 +51,7 @@ func (e *Editor) MoveText(dst Pos, copy bool) bool {
 		if !copy {
 			n := len(e.locs)
 			e.deleteSelection()
-			if t.Less(dst) {
+			if t.Less(dst) && e.ins == nil { // tracked, the text stays
 				// The text before dst is gone: paragraphs after the
 				// selection move up, and on its last line dst moves left.
 				np := dst.Para - (n - len(e.locs))

@@ -313,6 +313,9 @@ In a table, Tab in the last cell adds a row.
 | Cmd+F9 | Field dialog |
 | Cmd+K | Insert or edit a link (page) |
 | Cmd+Option+M | New comment (page) |
+| Cmd+Option+F | Insert a footnote and type its text (page) |
+| Cmd+Option+D | Insert an endnote and type its text (page) |
+| Cmd+Shift+E | Track Changes on / off (page) |
 
 - Find bar: Enter in Find is the next match and Shift+Enter the previous
   one; Enter in Replace replaces one; Enter in the page box goes to the

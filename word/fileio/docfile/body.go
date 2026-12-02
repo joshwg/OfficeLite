@@ -382,12 +382,9 @@ func (r *reader) runs(start, end int, paraStyle string) []model.Run {
 		}
 		c := r.text[cp]
 		chp := r.chpAt(cp)
-		if chp.rmDel {
-			r.warn("Tracked changes are shown accepted (deleted text is hidden).")
-			continue
-		}
 		props, cs := r.runProps(chp, paraStyle)
-		run := model.Run{Props: props, Style: cs}
+		rev := r.revOf(chp)
+		run := model.Run{Props: props, Style: cs, Rev: rev}
 		if note := r.noteAt[cp]; note != nil && c != 0x02 {
 			// A custom mark (an asterisk...) is the reference's own text,
 			// with no special character in front of it.
@@ -400,8 +397,11 @@ func (r *reader) runs(start, end int, paraStyle string) []model.Run {
 		case c == 0x09:
 			run.Kind = model.RunTab
 			add(run)
-		case c == 0x0B || c == 0x0E:
+		case c == 0x0B:
 			run.Kind = model.RunBreak
+			add(run)
+		case c == 0x0E:
+			run.Kind = model.RunColumnBreak
 			add(run)
 		case c == 0x0C:
 			run.Kind = model.RunPageBreak
@@ -448,11 +448,12 @@ func (r *reader) runs(start, end int, paraStyle string) []model.Run {
 			case 0x1F:
 				c = 0x00AD
 			}
-			if len(buf) > 0 && (cur.Props != props || cur.Style != cs) {
+			if len(buf) > 0 && (cur.Props != props || cur.Style != cs || !model.SameRev(cur.Rev, rev)) {
 				flushText()
 			}
 			if len(buf) == 0 {
-				if n := len(out); n > 0 && out[n-1].Kind == model.RunText && out[n-1].Props == props && out[n-1].Style == cs {
+				if n := len(out); n > 0 && out[n-1].Kind == model.RunText && out[n-1].Props == props && out[n-1].Style == cs &&
+					model.SameRev(out[n-1].Rev, rev) {
 					cur = out[n-1]
 					out = out[:n-1]
 					buf = utf16.Encode([]rune(cur.Text))
@@ -701,6 +702,7 @@ func (r *reader) finishTable(ts *tableState) {
 		var centers []int
 		var tcs [][]byte
 		var shd []string
+		var setBrc [][]byte // sprmTSetBrc operands, applied over the TC80 borders
 		eachSprm(rt.tap, func(op uint16, a []byte) {
 			switch op {
 			case sprmTDefTable:
@@ -775,6 +777,8 @@ func (r *reader) finishTable(ts *tableState) {
 						row.Cells[i].VMerge = vmerge(a[1])
 					}
 				}
+			case sprmTSetBrc:
+				setBrc = append(setBrc, a)
 			case sprmTVertAlign:
 				if len(a) >= 3 {
 					for i := int(a[0]); i < int(a[1]) && i < len(row.Cells); i++ {
@@ -785,6 +789,20 @@ func (r *reader) finishTable(ts *tableState) {
 		})
 		if ri == 0 && len(centers) > 0 {
 			t.Indent = twips(centers[0]) // the table's left edge
+		}
+		// The cells' own borders: the TC80 entries', then exact colors.
+		for i, c := range row.Cells {
+			if i >= len(tcs) {
+				break
+			}
+			for k := range 4 {
+				if b := tcs[i][4+4*k:]; b[1] != 0 && b[1] != 0xFF {
+					c.Borders[k] = brc80Border(b)
+				}
+			}
+		}
+		for _, a := range setBrc {
+			applySetBrc(row.Cells, a)
 		}
 		// Cell geometry and TC flags; horizontally merged cells fold into the first.
 		var cells []*model.TableCell

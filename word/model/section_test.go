@@ -295,3 +295,40 @@ func TestSetMargins(t *testing.T) {
 		t.Errorf("redo: %+v", d.Sections()[1].Page.Margins())
 	}
 }
+
+// TestPageSetupTurnsAndSizes turns a page to landscape and back (its
+// margins turn with it), resizes it keeping its orientation, and checks
+// the column presets.
+func TestPageSetupTurnsAndSizes(t *testing.T) {
+	pg := LetterPage()
+	pg.SetMargins(Margins{Top: 10, Bottom: 20, Left: 30, Right: 40})
+	pg.SetLandscape(true)
+	if !pg.Landscape || pg.Width != 792 || pg.Height != 612 {
+		t.Fatalf("landscape: %+v", pg)
+	}
+	if m := pg.Margins(); m != (Margins{Top: 30, Bottom: 40, Left: 10, Right: 20}) {
+		t.Errorf("landscape margins %+v", m)
+	}
+	pg.SetSize(595.3, 841.9) // A4, given portrait
+	if pg.Width != 841.9 || pg.Height != 595.3 || !pg.SameSize(595, 842) || pg.SameSize(612, 792) {
+		t.Errorf("A4 landscape: %v × %v", pg.Width, pg.Height)
+	}
+	pg.SetLandscape(false)
+	if pg.Landscape || pg.Width != 595.3 || pg.Margins() != (Margins{Top: 10, Bottom: 20, Left: 30, Right: 40}) {
+		t.Errorf("back to portrait: %+v", pg)
+	}
+
+	for _, c := range ColumnPresets {
+		cols := c.Columns(468)
+		if !c.Is(cols) {
+			t.Errorf("%s: %+v isn't the preset", c.Name, cols)
+		}
+		if _, w := cols.Layout(468); len(w) != max(c.N, 1) {
+			t.Errorf("%s: %d columns", c.Name, len(w))
+		}
+	}
+	left := ColumnPresets[3].Columns(468)
+	if _, w := left.Layout(468); w[0] >= w[1] || ColumnPresets[4].Is(left) || ColumnPresets[1].Is(left) {
+		t.Errorf("Left: widths %v", w)
+	}
+}

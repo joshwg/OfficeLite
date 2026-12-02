@@ -45,7 +45,7 @@ func main() {
 	h := flag.Int("h", 860, "window height in pixels (-window)")
 	backstage := flag.String("backstage", "", "File page to show (-window)")
 	menu := flag.Int("menu", -1, "menu to open (-window)")
-	dialog := flag.String("dialog", "", "dialog to show: style or close (-window)")
+	dialog := flag.String("dialog", "", "dialog or ribbon to show: style, close, layout, margins, paper, columns... (-window; see ui.Preview)")
 	marks := flag.Bool("marks", false, "show formatting marks (Show/Hide ¶)")
 	flag.Parse()
 

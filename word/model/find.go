@@ -122,14 +122,23 @@ func MatchIndex(ms []Match, p Pos, back bool) int {
 
 // replaceAt replaces [a, b) of paragraph p with text in the formatting of
 // the first replaced character. Invisible markers in the range stay (after
-// the new text).
-func replaceAt(p *Paragraph, a, b int, text string) {
+// the new text). It returns where the new text starts: with changes
+// tracked, after the old text, which stays marked deleted.
+func (e *Editor) replaceAt(p *Paragraph, a, b int, text string) int {
 	var fmtRun Run
 	if i := p.RunAt(a); i >= 0 {
 		r := p.Runs[i]
 		fmtRun = Run{Style: r.Style, Props: r.Props, Span: r.Span}
 	} else {
 		fmtRun = Run{Props: p.Mark}
+	}
+	if e.ins != nil { // changes tracked: the old text stays, marked deleted
+		b -= markRange(p, a, b, e.newRev(RevDelete))
+		if text != "" {
+			fmtRun.Text = text
+			e.insertRuns(p, b, fmtRun)
+		}
+		return b
 	}
 	for k := b - 1; k >= a; k-- {
 		if !invisible(p, k) {
@@ -145,6 +154,7 @@ func replaceAt(p *Paragraph, a, b int, text string) {
 		fmtRun.Text = text
 		insertRuns(p, a, fmtRun)
 	}
+	return a
 }
 
 // Replace replaces one match with text (one undoable step) and selects
@@ -157,9 +167,8 @@ func (e *Editor) Replace(m Match, text string) {
 	}
 	top := e.locs[m.A.Para].Top
 	e.edit("replace", top, top, false, func() {
-		replaceAt(e.locs[m.A.Para].P, m.A.Off, m.B.Off, text)
-		end := Pos{m.A.Para, m.A.Off + len([]rune(text))}
-		e.Sel = Selection{m.A, end}
+		at := Pos{m.A.Para, e.replaceAt(e.locs[m.A.Para].P, m.A.Off, m.B.Off, text)}
+		e.Sel = Selection{at, Pos{at.Para, at.Off + len([]rune(text))}}
 	})
 }
 
@@ -175,7 +184,7 @@ func (e *Editor) ReplaceAll(q, text string, o FindOptions) int {
 	e.edit("replace", from, to, false, func() {
 		for k := len(ms) - 1; k >= 0; k-- { // last first: offsets stay valid
 			m := ms[k]
-			replaceAt(e.locs[m.A.Para].P, m.A.Off, m.B.Off, text)
+			e.replaceAt(e.locs[m.A.Para].P, m.A.Off, m.B.Off, text)
 		}
 		c := e.Sel.Caret
 		e.Sel = Selection{c, c}

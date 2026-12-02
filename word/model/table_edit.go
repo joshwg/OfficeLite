@@ -136,7 +136,7 @@ func (e *Editor) textWidth(loc ParaLoc) float64 {
 // borders around every cell, as Word's "Table Grid" draws it.
 func NewTable(rows, cols int, width float64) *Table {
 	rows, cols = min(max(rows, 1), word.MaxTableRows), min(max(cols, 1), word.MaxTableSize)
-	t := &Table{Borders: true}
+	t := &Table{Borders: true, Look: LookDefault}
 	cw := width / float64(cols)
 	for range cols {
 		t.Columns = append(t.Columns, cw)

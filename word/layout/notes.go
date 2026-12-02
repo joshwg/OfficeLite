@@ -30,6 +30,7 @@ func (e *Engine) prepareNotes() {
 		delete(e.cache, p)
 	}
 	e.notes = noteState{sep: e.notes.sep}
+	clear(e.notePlaces)
 	if e.notes.sep == nil {
 		e.notes.sep = &model.Paragraph{Props: model.ParaProps{SpaceBefore: model.F(0), SpaceAfter: model.F(0), Line: 1, LineRule: model.LineAuto}}
 	}
@@ -104,6 +105,7 @@ func (e *Engine) finishPage() {
 	for _, n := range e.notes.foot {
 		f := e.noteFlow(n, w)
 		addFlow(b, f, left, y)
+		e.placeNote(n, w, whole(pg.Index, left, y, Rect{left, y, left + w, y + f.height}))
 		y += f.height
 	}
 	b.Bottom = y
@@ -179,6 +181,7 @@ func (e *Engine) placeEndnotes() {
 	// y range [lo, hi) went (the first piece also keeps what hangs above).
 	type piece struct {
 		b                 *Band
+		page              int
 		left, base, start float64
 		lo, hi            float64
 	}
@@ -202,7 +205,7 @@ func (e *Engine) placeEndnotes() {
 				} else {
 					pieces[len(pieces)-1].hi = pl.Y
 				}
-				pieces = append(pieces, piece{b, e.textLeft(), base, start, lo, math.Inf(1)})
+				pieces = append(pieces, piece{b, e.page.Index, e.textLeft(), base, start, lo, math.Inf(1)})
 			}
 			pl.X += e.textLeft()
 			pl.Y += base - start
@@ -211,7 +214,17 @@ func (e *Engine) placeEndnotes() {
 			e.empty = false
 		}
 		if len(pieces) == 0 {
-			pieces = append(pieces, piece{b, e.textLeft(), base, start, math.Inf(-1), math.Inf(1)})
+			pieces = append(pieces, piece{b, e.page.Index, e.textLeft(), base, start, math.Inf(-1), math.Inf(1)})
+		}
+		// Where each piece went, for editing the note (story.go).
+		for k, p := range pieces {
+			top := p.base
+			bottom := p.base + f.height - p.start
+			if k+1 < len(pieces) {
+				bottom = p.base + pieces[k+1].start - p.start
+			}
+			e.placeNote(n, e.textWidth(), StoryPiece{Page: p.page, Lo: p.lo, Hi: p.hi, DX: p.left, DY: p.base - p.start,
+				R: Rect{p.left, top, p.left + e.textWidth(), bottom}})
 		}
 		// Fills and rules go with the piece they lie in.
 		for _, p := range pieces {

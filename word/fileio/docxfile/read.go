@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"officelite/common/opc"
 	"officelite/word/model"
@@ -18,7 +19,7 @@ import (
 // Warnings shown to the user for content WordLite reads but doesn't show.
 const (
 	warnComments = "Some comment marks don't match a comment; they are kept when saving as .docx."
-	warnTracked  = "Tracked changes aren't shown: insertions appear as normal text and deletions are hidden."
+	warnTracked  = "Some tracked changes (formatting, paragraph marks, table rows or moves) aren't shown, though they are kept."
 	warnPictures = "Charts, SmartArt, equations and pictures in formats WordLite can't draw (such as EMF) are shown as placeholders."
 	warnFields   = "Fields (page numbers, tables of contents...) show their last result and aren't updated."
 )
@@ -378,6 +379,20 @@ func (r *reader) para(pn *node) *model.Paragraph {
 	return p
 }
 
+// revisionOf reads the author and date of a w:ins or w:del (or move) as
+// a revision of kind k.
+func revisionOf(k *node, kind model.RevKind) *model.Revision {
+	rev := &model.Revision{Kind: kind, Author: k.attr("w:author")}
+	d := k.attr("w:date")
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02T15:04"} {
+		if t, err := time.Parse(layout, d); err == nil {
+			rev.Date = t.UTC()
+			break
+		}
+	}
+	return rev
+}
+
 // token is one inline element: a w:r (possibly split into several model
 // runs) or another element shown as one opaque run.
 type token struct {
@@ -447,19 +462,31 @@ func (r *reader) inline(kids []*node, span *model.Span) []token {
 			}
 			run.Text = text.String()
 			single(k, run)
-		case "w:sdt", "w:smartTag", "w:customXml", "w:ins", "w:moveTo", "w:dir", "w:bdo":
-			if k.name == "w:ins" || k.name == "w:moveTo" {
-				r.warn(warnTracked)
+		case "w:ins", "w:moveTo", "w:del", "w:moveFrom":
+			// A tracked change: its runs, marked as inserted or deleted
+			// (a move as an insertion where it went and a deletion where
+			// it came from).
+			kind := model.RevInsert
+			if k.name == "w:del" || k.name == "w:moveFrom" {
+				kind = model.RevDelete
 			}
+			rev := revisionOf(k, kind)
+			toks := r.inline(k.kids, span)
+			for i := range toks {
+				for j := range toks[i].runs {
+					if toks[i].runs[j].Rev == nil {
+						toks[i].runs[j].Rev = rev
+					}
+				}
+			}
+			out = append(out, toks...)
+		case "w:sdt", "w:smartTag", "w:customXml", "w:dir", "w:bdo":
 			kids, ws := r.wrapper(k, span)
 			if len(kids) == 0 {
 				single(k, model.Run{Kind: model.RunOpaque, Opaque: opaque(k.raw())})
 				continue
 			}
 			out = append(out, r.inline(kids, ws)...)
-		case "w:del", "w:moveFrom":
-			r.warn(warnTracked)
-			single(k, model.Run{Kind: model.RunOpaque, Opaque: opaque(k.raw())})
 		case "m:oMath", "m:oMathPara":
 			r.warn(warnPictures)
 			text := k.allText("m:t")
@@ -492,6 +519,8 @@ func runText(ir model.Run) string {
 		return "\n"
 	case model.RunPageBreak:
 		return "\f"
+	case model.RunColumnBreak:
+		return string(model.ColumnBreakChar)
 	}
 	return ir.Text
 }
@@ -594,7 +623,7 @@ func (r *reader) runToken(rn *node, span *model.Span) token {
 	for _, k := range rn.kids {
 		switch k.name {
 		case "w:rPr":
-		case "w:t":
+		case "w:t", "w:delText": // deleted text is marked by the w:del around it
 			text.WriteString(k.text)
 		case "w:noBreakHyphen":
 			text.WriteString("‑")
@@ -605,9 +634,12 @@ func (r *reader) runToken(rn *node, span *model.Span) token {
 			add(model.Run{Kind: model.RunTab})
 		case "w:br":
 			flush()
-			if k.attr("w:type") == "page" {
+			switch k.attr("w:type") {
+			case "page":
 				add(model.Run{Kind: model.RunPageBreak})
-			} else {
+			case "column":
+				add(model.Run{Kind: model.RunColumnBreak})
+			default:
 				add(model.Run{Kind: model.RunBreak})
 			}
 		case "w:cr":
@@ -758,8 +790,6 @@ func (r *reader) describe(k *node, run *model.Run) {
 		run.Text = "\t"
 	case "w:ruby":
 		run.Text = k.child("w:rubyBase").allText("w:t")
-	case "w:delText":
-		r.warn(warnTracked)
 	}
 }
 
@@ -944,7 +974,7 @@ func (r *reader) table(tn *node) *model.Table {
 	var tp tblProps
 	if pr := tn.child("w:tblPr"); pr != nil {
 		tp = parseTblPr(pr.kids, &r.doc.Styles)
-		t.Style, t.Align, t.Indent, t.Borders = tp.style, tp.align, tp.indent, tp.borders
+		t.Style, t.Align, t.Indent, t.Borders, t.Look = tp.style, tp.align, tp.indent, tp.borders, tp.look
 		t.DocxXML = rawKids(pr)
 	}
 	for _, g := range tn.child("w:tblGrid").childList() {
@@ -1074,7 +1104,8 @@ type tblProps struct {
 	align      model.Align
 	indent     float64
 	borders    bool
-	fixedWidth bool // a preferred width other than auto
+	fixedWidth bool   // a preferred width other than auto
+	look       uint16 // Table Style Options (tblLook)
 }
 
 // parseTblPr reads a <w:tblPr>; borders come from the table or, if it has
@@ -1104,6 +1135,8 @@ func parseTblPr(kids []*node, ss *model.StyleSheet) tblProps {
 		case "w:tblBorders":
 			explicit = true
 			tp.borders = hasBorders(k)
+		case "w:tblLook":
+			tp.look = parseTblLook(k)
 		}
 	}
 	if !explicit {
@@ -1135,6 +1168,16 @@ func styleBorders(id string, ss *model.StyleSheet) bool {
 			} else {
 				return false
 			}
+		}
+		if st.Table != nil && st.DocxXML == "" { // a style WordLite added
+			if reg := st.Table.Regions[model.RegionWhole]; reg != nil {
+				for _, b := range reg.Borders {
+					if b != nil && b.Width > 0 {
+						return true
+					}
+				}
+			}
+			return false
 		}
 		for _, k := range parseFragment(st.DocxXML) {
 			if k.name == "w:tblPr" {
@@ -1321,6 +1364,9 @@ func parseStyles(root *node, th *theme) model.StyleSheet {
 			st.Run.DocxXML = rawKids(rp)
 		}
 		st.DocxXML = rawKids(k, "w:pPr", "w:rPr")
+		if st.Type == model.TableStyle {
+			parseTableStyle(st, k, th) // tablestyle.go
+		}
 		ss.Styles = append(ss.Styles, st)
 	}
 	return ss

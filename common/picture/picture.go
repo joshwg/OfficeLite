@@ -92,8 +92,11 @@ func New(data []byte, name string) (*Picture, float64, float64, error) {
 }
 
 // NaturalSize is the picture's size in points at 96 dpi, or false when
-// its data isn't an image Go can read.
+// there is none (a shape) or its data isn't an image Go can read.
 func (p *Picture) NaturalSize() (float64, float64, bool) {
+	if p == nil { // a shape: no image
+		return 0, 0, false
+	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(p.Data))
 	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
 		return 0, 0, false

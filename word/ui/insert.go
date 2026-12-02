@@ -40,6 +40,12 @@ const (
 	insTableDialog
 	_
 	insPicture
+	insTextBox
+	insShape // the first of the model.ShapeKinds items
+	_
+	_
+	_
+	insShapeLast
 	insLink
 	insRemoveLink
 	insSymbol
@@ -48,6 +54,8 @@ const (
 	_
 	insComment
 	insShowComments
+	insFootnote
+	insEndnote
 	_
 	insPageBreak
 	insLineBreak
@@ -77,6 +85,12 @@ func (d *window) insertMenu() []gui.MenuItem {
 		insTableDialog: {Label: "Insert Table…", Tip: "Insert a table with the number of rows and columns you type."},
 		{Separator: true},
 		insPicture:    {Label: "Picture…", Tip: "Insert a picture from a file."},
+		insTextBox:    {Label: "Text Box", Disabled: d.hf.on, Tip: "Insert a box of text that floats beside the paragraph, the text wrapping around it."},
+		insShape:      shapeItem(0, d.hf.on),
+		insShape + 1:  shapeItem(1, d.hf.on),
+		insShape + 2:  shapeItem(2, d.hf.on),
+		insShape + 3:  shapeItem(3, d.hf.on),
+		insShapeLast:  shapeItem(4, d.hf.on),
 		insLink:       {Label: link, Shortcut: "Ctrl+K", Tip: "Link the selection to a web page or e-mail address."},
 		insRemoveLink: {Label: "Remove Link", Disabled: !inLink, Tip: "Keep the text but remove the link."},
 		insSymbol:     {Label: "Symbol…", Tip: "Insert a symbol or special character."},
@@ -85,6 +99,8 @@ func (d *window) insertMenu() []gui.MenuItem {
 		{Separator: true},
 		insComment:      {Label: "New Comment", Shortcut: "Ctrl+Alt+M", Disabled: d.hf.on, Tip: "Add a note about the selection in the Comments pane."},
 		insShowComments: {Label: "Show Comments", Checked: d.cm.open, Tip: "Show or hide the Comments pane."},
+		insFootnote:     {Label: "Footnote", Shortcut: "Ctrl+Alt+F", Disabled: d.hf.on, Tip: "Add a note at the bottom of the page, numbered at the caret."},
+		insEndnote:      {Label: "Endnote", Shortcut: "Ctrl+Alt+D", Disabled: d.hf.on, Tip: "Add a note at the end of the document, numbered at the caret."},
 		{Separator: true},
 		insPageBreak: {Label: "Page Break", Shortcut: "Ctrl+Enter", Tip: "Start the next page here."},
 		insLineBreak: {Label: "Line Break", Shortcut: "Shift+Enter", Tip: "Start a new line in the same paragraph."},
@@ -113,6 +129,10 @@ func (d *window) insertChosen(item int) {
 		d.ins.cols.SetText("5")
 	case insPicture:
 		d.choosePicture()
+	case insTextBox:
+		d.insertShape("")
+	case insShape, insShape + 1, insShape + 2, insShape + 3, insShapeLast:
+		d.insertShape(model.ShapeKinds[item-insShape].Preset)
 	case insLink:
 		d.openLinkDialog()
 	case insRemoveLink:
@@ -128,6 +148,8 @@ func (d *window) insertChosen(item int) {
 		d.newComment() // comments.go
 	case insShowComments:
 		d.toggleComments()
+	case insFootnote, insEndnote:
+		d.insertNote(item == insEndnote) // notes.go
 	case insPageBreak:
 		ed.InsertSpecial(model.RunPageBreak)
 	case insLineBreak:
@@ -146,6 +168,29 @@ func (d *window) insertChosen(item int) {
 		ed.DeleteTable()
 	case insSelectTable:
 		ed.SelectTable()
+	}
+}
+
+// shapeItem is the Insert menu item of model.ShapeKinds[i] (disabled
+// while a header, note or text box is edited).
+func shapeItem(i int, off bool) gui.MenuItem {
+	k := model.ShapeKinds[i]
+	return gui.MenuItem{Label: "Shape: " + k.Name, Disabled: off,
+		Tip: "Insert a " + strings.ToLower(k.Name) + " that floats beside the paragraph; drag it to move it."}
+}
+
+// insertShape inserts a shape of preset at the caret, or a text box
+// (preset "") and starts editing its text. Shapes go only in the body.
+func (d *window) insertShape(preset string) {
+	if d.hf.on {
+		d.notice = "Shapes and text boxes can only be inserted in the body of the document."
+		return
+	}
+	f := model.NewShape(preset)
+	d.ed.InsertShape(f)
+	d.edited()
+	if f.IsTextBox() {
+		d.enterTextBox(f) // notes.go
 	}
 }
 

@@ -211,7 +211,7 @@ func (e *Editor) InsertNote(endnote bool) *Note {
 		r.Kind, r.Text, r.Style, r.Span = RunOpaque, "", NoteRefStyle(&e.Doc.Styles, endnote), nil
 		r.Props.Vert = VertUnset
 		r.Opaque = &Opaque{Note: note}
-		insertRuns(e.locs[p.Para].P, p.Off, r)
+		e.insertRuns(e.locs[p.Para].P, p.Off, r)
 		p.Off++
 		e.Sel = Selection{p, p}
 		for _, q := range e.Doc.NumberNotes() {

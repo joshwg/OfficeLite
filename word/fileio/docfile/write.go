@@ -58,6 +58,8 @@ type writer struct {
 	mainLen  int   // ccpText
 	stories  storyLayout
 	noteRefs [2][]wnoteRef // footnote and endnote references
+	// rmAuthors is the revision authors' table (SttbfRMark)
+	rmAuthors []string
 }
 
 const textStart = 0x400
@@ -193,6 +195,9 @@ func encode(doc *model.Document, template bool) ([]byte, error) {
 		}
 	}
 	put(fcDop, dop(w.doc))
+	if len(w.rmAuthors) > 0 {
+		put(fcSttbfRMark, sttb(w.rmAuthors))
+	}
 	{ // Clx: one Unicode piece
 		var b []byte
 		b = append(b, 0x02)
@@ -578,11 +583,13 @@ func textUnits(s string, inTable bool) []uint16 {
 			out = append(out, 0x09)
 		case c == '\n' || c == '\v':
 			out = append(out, 0x0B)
-		case c == '\f':
+		case c == '\f' || c == model.ColumnBreakChar:
 			if inTable {
 				out = append(out, 0x0B)
-			} else {
+			} else if c == '\f' {
 				out = append(out, 0x0C)
+			} else {
+				out = append(out, 0x0E)
 			}
 		case c < 0x20 || c == 0xFFFC:
 			continue
@@ -599,6 +606,11 @@ func textUnits(s string, inTable bool) []uint16 {
 
 func (w *writer) run(r *model.Run, inTable bool) {
 	chpx := w.encChp(r.Props, r.Style)
+	if r.Rev != nil {
+		g := grpprl(chpx)
+		w.encRev(&g, r.Rev)
+		chpx = g
+	}
 	switch r.Kind {
 	case model.RunText:
 		w.chars(textUnits(r.Text, inTable), chpx)
@@ -611,6 +623,12 @@ func (w *writer) run(r *model.Run, inTable bool) {
 			w.chars([]uint16{0x0B}, chpx)
 		} else {
 			w.chars([]uint16{0x0C}, chpx)
+		}
+	case model.RunColumnBreak:
+		if inTable {
+			w.chars([]uint16{0x0B}, chpx)
+		} else {
+			w.chars([]uint16{0x0E}, chpx)
 		}
 	case model.RunOpaque:
 		w.opaque(r, chpx, inTable)
@@ -754,6 +772,30 @@ func (w *writer) writeBlob(b *opaqueBlob, style string) bool {
 	return true
 }
 
+// styledCells returns copies of row ri's cells with their table style's
+// borders and shading (look) on the edges and backgrounds they don't set
+// themselves, as .doc keeps no table style regions.
+func styledCells(cells []*model.TableCell, look func(r, g0, g1 int) model.CellLook, ri int) []*model.TableCell {
+	out := make([]*model.TableCell, len(cells))
+	g := 0
+	for i, c := range cells {
+		span := max(c.Span, 1)
+		l := look(ri, g, g+span-1)
+		cc := *c
+		for k, b := range cc.Borders {
+			if b == nil {
+				cc.Borders[k] = l.Borders[k]
+			}
+		}
+		if cc.Shading == "" {
+			cc.Shading = l.Shading
+		}
+		out[i] = &cc
+		g += span
+	}
+	return out
+}
+
 // table writes a table at nesting depth (1 for a table in the body) as
 // cell paragraphs plus a row-end mark per row. Nested tables are written
 // in their cells, their cells ending with sprmPFInnerTableCell and
@@ -764,7 +806,8 @@ func (w *writer) table(t *model.Table, depth int) {
 	if textWidth <= 0 {
 		textWidth = 9360
 	}
-	for _, row := range t.Rows {
+	looker := w.doc.TableLooker(t)
+	for ri, row := range t.Rows {
 		cells := row.Cells
 		if len(cells) > word.DocMaxRowCells {
 			w.warn("Table rows with more than " + strconv.Itoa(word.DocMaxRowCells) + " cells are cut to " + strconv.Itoa(word.DocMaxRowCells) + " cells.")
@@ -825,10 +868,11 @@ func (w *writer) table(t *model.Table, depth int) {
 				}
 			}
 		}
+		styled := styledCells(cells, looker, ri)
 		if depth == 1 {
-			w.endPara(0x07, nil, 0, w.tap(t, row, cells, centers, depth))
+			w.endPara(0x07, nil, 0, w.tap(t, row, styled, centers, depth))
 		} else {
-			w.endPara(0x0D, nil, 0, w.tap(t, row, cells, centers, depth))
+			w.endPara(0x0D, nil, 0, w.tap(t, row, styled, centers, depth))
 		}
 	}
 }
@@ -888,12 +932,19 @@ func (w *writer) tap(t *model.Table, row *model.TableRow, cells []*model.TableCe
 		op = binary.LittleEndian.AppendUint16(op, grf)
 		op = binary.LittleEndian.AppendUint16(op, uint16(centers[i+1]-centers[i]))
 		for k := 0; k < 4; k++ {
-			op = append(op, brc...)
+			if b := c.Borders[k]; b != nil {
+				op = append(op, encBrc80(b)...) // the cell's own border
+			} else {
+				op = append(op, brc...)
+			}
 		}
 	}
 	g.op(sprmTDefTable)
 	g = binary.LittleEndian.AppendUint16(g, uint16(len(op)+1))
 	g = append(g, op...)
+	for _, sb := range setBrcOps(cells) {
+		g.v(sprmTSetBrc, sb) // the exact colors
+	}
 	shaded := false
 	for _, c := range cells {
 		if c.Shading != "" {
@@ -1049,6 +1100,7 @@ func (w *writer) encPap(p model.ParaProps) []byte {
 			g.v(sprmPShd, encShd(p.Shading))
 		}
 	}
+	encParaBorders(&g, p.Borders)
 	if len(p.Tabs) > 0 {
 		g.v(sprmPChgTabsPapx, encTabs(p.Tabs))
 	}
@@ -1195,6 +1247,9 @@ func dop(doc *model.Document) []byte {
 	le.PutUint16(d[10:], uint16(tab))                    // dxaTab
 	le.PutUint16(d[14:], 360)                            // dxaHotZ
 	le.PutUint16(d[32:], 1)                              // nRevision
+	if doc.TrackChanges {
+		d[5] |= dopRevMarking
+	}
 	le.PutUint16(d[52:], uint16(max(ns.EndStart, 1))<<2) // nEdn
 	d[54] = 3                                            // epc: endnotes at the end of the document
 	for i, f := range pgnFormats {

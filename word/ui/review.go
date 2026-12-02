@@ -1,0 +1,104 @@
+// The Review menu, as Word's Review tab: Track Changes (Ctrl+Shift+E),
+// accepting and rejecting tracked changes, moving between them, and the
+// comment commands that are also on the Insert menu.
+
+package ui
+
+import (
+	"officelite/common/gui"
+	"officelite/word/model"
+)
+
+// Review menu items (indexes into its Items).
+const (
+	revTrack = iota
+	_
+	revAccept
+	revAcceptAll
+	revReject
+	revRejectAll
+	_
+	revPrev
+	revNext
+	_
+	revComment
+	revShowComments
+)
+
+// revCache remembers whether the edited story has tracked changes, for
+// the editor version it was found at (the menus are built every frame).
+type revCache struct {
+	ed      *model.Editor
+	version int
+	has     bool
+}
+
+// hasRevisions reports whether the edited story has tracked changes.
+func (d *window) hasRevisions() bool {
+	c := &d.revs
+	if c.ed != d.ed || c.version != d.ed.Version {
+		*c = revCache{d.ed, d.ed.Version, d.ed.HasRevisions()}
+	}
+	return c.has
+}
+
+// reviewMenu is the Review menu.
+func (d *window) reviewMenu() gui.Menu {
+	none := !d.hasRevisions()
+	return gui.Menu{Label: "Review", Items: []gui.MenuItem{
+		revTrack:        {Label: "Track Changes", Shortcut: "Ctrl+Shift+E", Checked: d.doc.TrackChanges, Tip: "Keep track of the changes made to this document."},
+		1:               {Separator: true},
+		revAccept:       {Label: "Accept", Disabled: none, Tip: "Keep the selected change (or the one at the cursor) and move to the next one."},
+		revAcceptAll:    {Label: "Accept All Changes", Disabled: none, Tip: "Keep every change in the document."},
+		revReject:       {Label: "Reject", Disabled: none, Tip: "Undo the selected change (or the one at the cursor) and move to the next one."},
+		revRejectAll:    {Label: "Reject All Changes", Disabled: none, Tip: "Undo every change in the document."},
+		6:               {Separator: true},
+		revPrev:         {Label: "Previous Change", Disabled: none, Tip: "Go to the previous tracked change."},
+		revNext:         {Label: "Next Change", Disabled: none, Tip: "Go to the next tracked change."},
+		9:               {Separator: true},
+		revComment:      {Label: "New Comment", Shortcut: "Ctrl+Alt+M", Disabled: d.hf.on, Tip: "Add a note about the selection in the Comments pane."},
+		revShowComments: {Label: "Show Comments", Checked: d.cm.open, Tip: "Show or hide the Comments pane."},
+	}}
+}
+
+// reviewChosen runs a Review menu item.
+func (d *window) reviewChosen(item int) {
+	switch item {
+	case revTrack:
+		d.toggleTrackChanges()
+	case revAccept, revReject:
+		if item == revAccept {
+			d.ed.AcceptChanges(false)
+		} else {
+			d.ed.RejectChanges(false)
+		}
+		d.ed.NextRevision(1) // Word's "and Move to Next"
+	case revAcceptAll:
+		d.ed.AcceptChanges(true)
+	case revRejectAll:
+		d.ed.RejectChanges(true)
+	case revPrev:
+		d.ed.NextRevision(-1)
+	case revNext:
+		d.ed.NextRevision(1)
+	case revComment:
+		d.newComment() // comments.go
+	case revShowComments:
+		d.toggleComments()
+	}
+}
+
+// toggleTrackChanges turns Track Changes on or off for the document (and
+// the header, note or text box being edited). The setting is saved with
+// the document, so turning it changes the document.
+func (d *window) toggleTrackChanges() {
+	on := !d.doc.TrackChanges
+	d.doc.TrackChanges = on
+	d.ed.Doc.TrackChanges = on
+	d.bodyEd().Version++
+	if on {
+		d.notice = "Track Changes is on"
+	} else {
+		d.notice = "Track Changes is off"
+	}
+}

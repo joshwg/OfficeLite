@@ -266,13 +266,17 @@ const defaultShade = "D8D8D8"
 // ribbonHeight is the ribbon's height in dp, for tests.
 const ribbonHeight = int(gui.RibbonHeight)
 
-// toolbar draws the ribbon showing: the Layout ribbon (pagelayout.go) or
+// toolbar draws the ribbon showing: the Layout ribbon (pagelayout.go), the
+// Table ribbon (tablelayout.go) or
 // the Home ribbon, as Word's Home tab: Undo, Clipboard, Font, Paragraph,
 // Styles and Editing groups, whose controls show the selection's
 // formatting.
 func (d *window) toolbar(gtx layout.Context) layout.Dimensions {
-	if d.tab == tabLayout {
+	switch d.tab {
+	case tabLayout:
 		return d.layoutRibbon(gtx) // pagelayout.go
+	case tabTable:
+		return d.tableRibbon(gtx) // tablelayout.go
 	}
 	t := &d.tb
 	if !t.tipsSet {

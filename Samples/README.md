@@ -8,7 +8,10 @@ Samples are grouped by application and feature:
 - `excel-charts/` contains chart examples.
 - `excel-pivots/` contains PivotTable and PivotChart examples.
 - `excel-tests/` contains Numbers files used by spreadsheet import tests.
-- `word/` contains Word-compatible documents and related reference images.
+- `word/` contains Word-compatible documents and related reference images;
+  `Layout-Tables-Notes.docx` and `.doc` (page setup, table commands,
+  notes, text wrapping and tracked changes) are written by
+  `go run ./word/cmd/wordsample [-doc]`.
 - `word-tests/` contains Pages files and documents used by Word import tests.
 - `word-templates/` contains `.dotx` and `.dot` templates made from
   `word/Headers-Footers-and-Styles.docx`, used by the template tests.

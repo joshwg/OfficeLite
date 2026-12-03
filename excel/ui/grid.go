@@ -503,9 +503,12 @@ func (a *App) gridKeys(gtx layout.Context, st *sheetState) {
 				if closeErr := r.Close(); err == nil {
 					err = closeErr
 				}
-				if err != nil {
+				switch {
+				case err != nil:
 					a.errMsg = "Paste failed: " + err.Error()
-				} else {
+				case len(data) == 0:
+					// Nothing to paste (the browser's Paste box cancelled).
+				default:
 					a.paste(string(data))
 				}
 			}

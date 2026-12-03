@@ -147,6 +147,11 @@ button.eye svg { width: 18px; height: 18px; fill: none; stroke: currentColor; st
 .app-page { overflow: hidden; }
 .status { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; }
 .status.err { inset: auto 16px 16px; }
+.status.err.too-small { inset: 16px; text-align: center; }
+/* A file from the computer dragged over an app page (drop.js). */
+.drop-over::after { content: "Drop to open"; position: fixed; inset: 8px; z-index: 90; display: grid; place-items: center;
+  border: 3px dashed var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--accent-tint) 70%, transparent);
+  color: var(--accent-dark); font-size: 1.4rem; font-weight: 600; pointer-events: none; }
 
 /* The file dialog (serverfs.js) shown over WordLite and ExcelLite. */
 .fd-back { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px;
@@ -167,6 +172,7 @@ button.eye svg { width: 18px; height: 18px; fill: none; stroke: currentColor; st
 .fd-name input { width: 100%; }
 .fd-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .fd-buttons .local { margin-right: auto; }
+.paste-box textarea { width: 100%; font: inherit; resize: none; }
 .fd .err { margin: 0; }
 .fd .crumbs { margin: 0; }
 .fd-list .folder .name::before { content: "📁 "; }

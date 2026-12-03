@@ -7,12 +7,24 @@
 // type calls for. With ?local=ID it was opened by another tab for a file
 // from the user's computer, and asks that tab for the file's contents
 // (serverfs.js, openDataTab), which the client opens as the Open dialog
-// would. A separate file, not an inline script, so the
-// Content-Security-Policy can forbid inline scripts.
+// would. On a phone-sized screen (shorter side under data-min-screen CSS
+// pixels: web.AppMinScreenShortSide) it says so and doesn't start. A
+// separate file, not an inline script, so the Content-Security-Policy can
+// forbid inline scripts.
 (function () {
   "use strict";
   const app = document.currentScript.dataset.app;
+  const minScreen = Number(document.currentScript.dataset.minScreen) || 0;
   const status = document.getElementById("status");
+
+  // A phone's screen is too small for the apps.
+  if (Math.min(screen.width, screen.height) < minScreen) {
+    const name = app === "excel" ? "ExcelLite" : "WordLite";
+    status.textContent = name + " doesn't work on phones: it needs a bigger screen. Open it on a computer or a tablet.";
+    status.classList.add("err", "too-small");
+    status.id = "too-small"; // stays: the page has started all it will
+    return;
+  }
 
   // fail shows why the client didn't start.
   function fail(err) {

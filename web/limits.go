@@ -1,6 +1,6 @@
 // limits.go holds every limit and tunable of the web server in one
 // place: sessions, login throttling, credentials, storage quota, request
-// caps and HTTP timeouts. Each name says which area owns it (Session…,
+// caps, HTTP timeouts and the smallest screen the apps start on. Each name says which area owns it (Session…,
 // Login…, Password…, Username…, FileName…, File…, Folder…, HTTP…). The rules for
 // usernames and file names are in web/names.
 
@@ -114,6 +114,18 @@ const (
 	// (an upload, or a save from the app). It replaces HTTPReadTimeout
 	// for those requests: a big file on a slow connection takes minutes.
 	FileUploadTimeout = 10 * time.Minute
+)
+
+// ---- devices ----
+
+const (
+	// AppMinScreenShortSide is the shortest screen side (CSS pixels) on
+	// which the apps start (static/app.js): tablets — every iPad (744 and
+	// up), a foldable's inner screen — open them; phones (440 at most)
+	// get a message instead, as the apps aren't made for screens that
+	// small. It is the device's screen, not the window, so a narrow
+	// window on a computer still works.
+	AppMinScreenShortSide = 600
 )
 
 // ---- database ----

@@ -491,7 +491,9 @@ func (d *window) docKeys(gtx layout.Context) {
 			if closeErr := r.Close(); err == nil {
 				err = closeErr
 			}
-			if err == nil {
+			if err == nil && len(b) == 0 {
+				d.pastePlain = false // nothing to paste (the browser's Paste box cancelled)
+			} else if err == nil {
 				d.pasteData(string(b))
 			} else {
 				d.errMsg = "Paste failed: " + err.Error()

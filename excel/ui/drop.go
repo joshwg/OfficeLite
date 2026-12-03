@@ -8,7 +8,7 @@ package ui
 // open a drop does nothing; a cell being edited is entered first.
 func (a *App) takeDrops() {
 	ready := func() bool { return !a.modalOpen() && (!a.ed.active || a.commitEdit(0, 0)) }
-	if msg := a.drop.Take(ready, a.openFile, a.loading.Load); msg != "" {
+	if msg := a.drop.Take(ready, a.openFile, a.openReader, a.loading.Load); msg != "" {
 		a.errMsg = msg
 	}
 }

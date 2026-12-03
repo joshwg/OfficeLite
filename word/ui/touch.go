@@ -4,8 +4,9 @@
 // for a page still wider than the view.
 //
 //	tap               click: place the caret (a double tap selects a word)
-//	long press        select the word (on a picture: grab it), then drag
-//	                  to extend the selection (move or resize the picture)
+//	long press        select the word (on a picture: grab it; elsewhere
+//	                  place the caret), then drag to extend the selection
+//	                  (move or resize the picture)
 //	long press, lift  the context menu
 //	drag              scroll, and keep going after a quick flick
 //	pinch             zoom about the fingers
@@ -73,8 +74,11 @@ func (d *window) touchGestures(gtx layout.Context, evs []gui.TouchEvent) {
 		case gui.TouchHold:
 			d.fold.Close()
 			v.forceClicks = 2 // select the word, then extend by words
-			if d.objectAt(t.Pos) {
-				v.forceClicks = 1 // grab the picture
+			if d.objectAt(t.Pos) || !d.onText(t.Pos) {
+				// Grab the picture; or in a margin, the header or footer
+				// area or empty space, just place the caret (the menu's
+				// Paste goes there, not over a word).
+				v.forceClicks = 1
 			}
 			d.pointerEvent(gtx, mouseEvent(pointer.Press, t.Pos, pointer.ButtonPrimary))
 		case gui.TouchHoldDrag:
@@ -116,6 +120,29 @@ func (d *window) objectAt(p f32.Point) bool {
 	}
 	_, _, pic := d.ceng().PictureAt(page, x, y)
 	return pic
+}
+
+// onText reports whether p is on a line's text in the story being edited:
+// a long press there selects a word. Elsewhere — a margin, the header or
+// footer area while editing the body, past a line's end or below the
+// text — a long press only places the caret.
+func (d *window) onText(p f32.Point) bool {
+	page, x, y, ok := d.pointerPage(p)
+	if !ok {
+		return false
+	}
+	if _, inHF := d.eng.InHFArea(page, y); inHF != d.hf.on {
+		return false
+	}
+	eng := d.ceng()
+	a, b, eol := eng.LineBounds(d.viewPos(p), false)
+	start, ok1 := eng.CaretAtEOL(a, false)
+	end, ok2 := eng.CaretAtEOL(b, eol)
+	if !ok1 || !ok2 || start.Page != page {
+		return false
+	}
+	slack := start.H / 4 // line spacing above and below the glyphs
+	return x >= start.X-slack && x <= end.X+slack && y >= start.Y-slack && y <= start.Y+start.H+slack
 }
 
 // pinchZoom zooms by scale, keeping the document point under at (view

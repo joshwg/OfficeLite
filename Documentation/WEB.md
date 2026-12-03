@@ -95,6 +95,15 @@ browser allows a page to open a tab on its own, a small dialog asks you
 to click **Open in a new tab**. Such a document has no file name of its
 own, so **Save** asks where to save it.
 
+You can also **drag files from your computer onto a WordLite or ExcelLite
+tab** (an outline says *Drop to open*). The first opens in that tab while
+it holds an untouched new file, otherwise in a new tab of the right app —
+a workbook dropped on WordLite opens in ExcelLite; any further files each
+get a new tab (the browser may ask you to click **Open in a new tab** for
+each). Files that are neither a document nor a workbook, and folders, are
+named in the status line. A dropped file is a document from your computer
+like any other: it is not uploaded to the server.
+
 ## File and folder name rules
 
 Every document stored on the server follows these rules, and so does every

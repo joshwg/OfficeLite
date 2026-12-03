@@ -9,7 +9,7 @@ package ui
 // drop does nothing.
 func (d *window) takeDrops() {
 	ready := func() bool { return !d.modalOpen() }
-	if msg := d.drop.Take(ready, d.openFile, d.loading.Load); msg != "" {
+	if msg := d.drop.Take(ready, d.openFile, d.openReader, d.loading.Load); msg != "" {
 		d.errMsg = msg
 	}
 }

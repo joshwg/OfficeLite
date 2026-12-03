@@ -5,6 +5,7 @@ package gui
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -113,7 +114,7 @@ func TestFileDropTake(t *testing.T) {
 	open := func(p string) { opened = append(opened, p) }
 	busy := false
 	f.Add(csv, exe)
-	if msg := f.Take(func() bool { return false }, open, func() bool { return busy }); msg != "" || opened != nil {
+	if msg := f.Take(func() bool { return false }, open, nil, func() bool { return busy }); msg != "" || opened != nil {
 		t.Errorf("not ready: opened %q, message %q", opened, msg)
 	}
 	if f.Dropped() != nil {
@@ -121,14 +122,43 @@ func TestFileDropTake(t *testing.T) {
 	}
 	f.Add(csv, exe)
 	busy = true
-	if msg := f.Take(func() bool { return true }, open, func() bool { return busy }); msg != "" || len(opened) != 1 {
+	if msg := f.Take(func() bool { return true }, open, nil, func() bool { return busy }); msg != "" || len(opened) != 1 {
 		t.Errorf("loading: opened %q, message %q", opened, msg)
 	}
 	busy = false
-	if msg := f.Take(func() bool { return true }, open, func() bool { return busy }); msg != "OfficeLite can't open x.exe" {
+	if msg := f.Take(func() bool { return true }, open, nil, func() bool { return busy }); msg != "OfficeLite can't open x.exe" {
 		t.Errorf("after loading: message %q", msg)
 	}
-	if msg := f.Take(func() bool { return true }, open, func() bool { return busy }); msg != "" {
+	if msg := f.Take(func() bool { return true }, open, nil, func() bool { return busy }); msg != "" {
 		t.Errorf("message again: %q", msg)
+	}
+}
+
+// TestFileDropData: files dropped on a browser page go to read by name,
+// the first of them (the window holds one; OpenDataInTab has no tabs
+// outside the browser), and those that aren't a document or workbook,
+// or couldn't be read (a folder), are named in the message.
+func TestFileDropData(t *testing.T) {
+	var f FileDrop
+	var read []string
+	readFn := func(rc io.ReadCloser) {
+		data, err := io.ReadAll(rc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		read = append(read, rc.(interface{ Name() string }).Name()+"="+string(data))
+	}
+	f.addData(nil)
+	f.addData([]droppedData{{"a.csv", []byte("1,2\n")}, {"photo.png", []byte("\x89PNG\r\n")}, {"Folder", nil}, {"b.txt", []byte("hi")}})
+	never := func() bool { return false }
+	msg := f.Take(func() bool { return true }, func(string) { t.Error("opened a path") }, readFn, never)
+	if !slices.Equal(read, []string{"a.csv=1,2\n"}) {
+		t.Errorf("read %q", read)
+	}
+	if want := "OfficeLite can't open photo.png, Folder"; msg != want {
+		t.Errorf("message %q, want %q", msg, want)
+	}
+	if f.takeData() != nil {
+		t.Error("a taken drop stays queued")
 	}
 }

@@ -277,6 +277,8 @@ func (d *window) handleEscape() bool {
 		d.newStyle.open = false
 	case d.hf.nums.open: // before header editing, which it is over
 		d.hf.nums.open = false
+	case d.pic.open: // Layout or Format Picture, as Cancel
+		d.pic.open = false
 	case d.margins.open:
 		d.margins.open = false
 	case d.paper.open:

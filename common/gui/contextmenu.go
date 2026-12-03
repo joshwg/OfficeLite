@@ -20,13 +20,15 @@ import (
 // items, then call Layout every frame from the same coordinates the
 // position was given in. It draws above everything else, stays inside
 // the area Layout is given, and closes on a choice, a click elsewhere or
-// Esc.
+// Esc. A click elsewhere also does what it does with no menu open (a
+// ribbon tab opens, a button acts, the caret moves), rather than only
+// closing the menu.
 type ContextMenu struct {
 	open    bool
 	pos     image.Point
 	items   []MenuItem
 	btns    []widget.Clickable
-	catcher int // event tag covering the window while open
+	catcher int // event tag covering the window while open, passing presses on
 	body    int // event tag absorbing clicks between items
 	tips    tipper
 }
@@ -83,7 +85,9 @@ func (c *ContextMenu) Layout(gtx layout.Context, th *Theme) int {
 
 	rec := op.Record(gtx.Ops)
 	area := clip.Rect(image.Rect(-1<<15, -1<<15, 1<<15, 1<<15)).Push(gtx.Ops)
+	pass := pointer.PassOp{}.Push(gtx.Ops) // the press also reaches what is under it
 	event.Op(gtx.Ops, &c.catcher)
+	pass.Pop()
 	area.Pop()
 
 	width := gtx.Dp(220)

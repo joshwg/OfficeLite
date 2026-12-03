@@ -4,10 +4,13 @@
 package gui
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 
@@ -19,8 +22,10 @@ import (
 
 // FileDrop takes files dragged onto a window from Explorer, which Gio
 // doesn't pass on: on Windows the window accepts dropped files
-// (filedrop_windows.go); elsewhere nothing is ever dropped. Feed it every
-// window event and take the paths with Dropped during layout.
+// (filedrop_windows.go); in the browser the page hands it the files
+// dropped on it, by name and contents (filedrop_js.go); elsewhere nothing
+// is ever dropped. Feed it every window event and open what was dropped
+// with Take during layout.
 type FileDrop struct {
 	// Window is the window the files are dropped on: it is woken after a
 	// drop, and the drop target is set up on its thread. Nil in tests.
@@ -28,6 +33,7 @@ type FileDrop struct {
 
 	mu    sync.Mutex
 	paths []string
+	data  []droppedData // files dropped on a browser page, without paths
 	hwnd  uintptr //nolint:unused // read by the Windows implementation and tests
 	msg   string  // the last drop's message, waiting for a load to finish
 }
@@ -42,6 +48,14 @@ type DropWindow interface {
 // Event watches for the native window; call it with every window event.
 func (f *FileDrop) Event(e event.Event) { f.listen(e) }
 
+// droppedData is a file dropped on a browser page: the browser gives its
+// name and contents but no path. Nil data is one it couldn't read (a
+// folder).
+type droppedData struct {
+	name string
+	data []byte
+}
+
 // Add queues dropped paths and wakes the window.
 func (f *FileDrop) Add(paths ...string) {
 	if len(paths) == 0 {
@@ -50,8 +64,25 @@ func (f *FileDrop) Add(paths ...string) {
 	f.mu.Lock()
 	f.paths = append(f.paths, paths...)
 	f.mu.Unlock()
+	f.wake()
+}
+
+// addData queues files dropped on a browser page, all of one drop, and
+// wakes the window.
+func (f *FileDrop) addData(files []droppedData) {
+	if len(files) == 0 {
+		return
+	}
+	f.mu.Lock()
+	f.data = append(f.data, files...)
+	f.mu.Unlock()
+	f.wake()
+}
+
+// wake has the window lay out again, to take what was dropped.
+func (f *FileDrop) wake() {
 	if f.Window != nil {
-		// Not from the window procedure, which Add is called in.
+		// Not from the window procedure (or page event) that dropped.
 		go f.Window.Invalidate()
 	}
 }
@@ -65,14 +96,27 @@ func (f *FileDrop) Dropped() []string {
 	return p
 }
 
-// Take opens the files dropped since the last call (see OpenDropped)
-// when ready says the window can take them; while a dialog is open a drop
-// is ignored. It returns the message about files left out once busy (a
-// file loading into the window, which clears the status line) is over,
-// and "" otherwise.
-func (f *FileDrop) Take(ready func() bool, open func(path string), busy func() bool) (errMsg string) {
-	if paths := f.Dropped(); len(paths) > 0 && ready() {
-		if msg := OpenDropped(paths, open); msg != "" {
+// takeData takes the files dropped on a browser page since the last call.
+func (f *FileDrop) takeData() []droppedData {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d := f.data
+	f.data = nil
+	return d
+}
+
+// Take opens the files dropped since the last call when ready says the
+// window can take them; while a dialog is open a drop is ignored. Paths
+// go to open (see OpenDropped); files dropped on a browser page go to
+// read, as the Open dialog's file without a path (see openDroppedData).
+// It returns the message about files left out once busy (a file loading
+// into the window, which clears the status line) is over, and ""
+// otherwise.
+func (f *FileDrop) Take(ready func() bool, open func(path string), read func(rc io.ReadCloser), busy func() bool) (errMsg string) {
+	paths, data := f.Dropped(), f.takeData()
+	if len(paths)+len(data) > 0 && ready() {
+		msgs := []string{OpenDropped(paths, open), openDroppedData(data, read)}
+		if msg := strings.Join(slices.DeleteFunc(msgs, func(m string) bool { return m == "" }), "; "); msg != "" {
 			f.msg = msg
 		}
 	}
@@ -90,6 +134,52 @@ func (f *FileDrop) Take(ready func() bool, open func(path string), busy func() b
 // runs anything.
 func OpenDropped(paths []string, open func(path string)) (errMsg string) {
 	files, bad := sortDrop(paths)
+	errMsg = dropMessage(bad, len(files))
+	for _, p := range files[:min(len(files), limits.DropFiles)] {
+		open(p)
+	}
+	return errMsg
+}
+
+// openDroppedData opens files dropped on a browser page as File ▸ Open
+// ▸ Browse does, the first limits.DropFiles documents and workbooks of
+// them: the first goes to read (the window's openReader, which loads it
+// here while the window is pristine, else opens it in a new tab of the
+// right app); the rest each open in a new tab, as the window can hold
+// only one. It returns the message for the files left out ("" when
+// there are none).
+func openDroppedData(files []droppedData, read func(rc io.ReadCloser)) (errMsg string) {
+	type kindData struct {
+		droppedData
+		kind doctype.Kind
+	}
+	var ok []kindData
+	var bad []string
+	for _, d := range files {
+		kind := doctype.Unknown
+		if d.data != nil {
+			kind = doctype.Detect(d.name, d.data)
+		}
+		if kind == doctype.Unknown {
+			bad = append(bad, d.name)
+			continue
+		}
+		ok = append(ok, kindData{d, kind})
+	}
+	errMsg = dropMessage(bad, len(ok))
+	for i, d := range ok[:min(len(ok), limits.DropFiles)] {
+		if i == 0 {
+			read(namedFile{io.NopCloser(bytes.NewReader(d.data)), d.name})
+			continue
+		}
+		OpenDataInTab(d.data, d.kind)
+	}
+	return errMsg
+}
+
+// dropMessage is the message for a drop of n files OfficeLite opens and
+// bad, the names of those it can't: "" when every file opens.
+func dropMessage(bad []string, n int) string {
 	var msgs []string
 	if len(bad) > 0 {
 		names := bad
@@ -98,12 +188,8 @@ func OpenDropped(paths []string, open func(path string)) (errMsg string) {
 		}
 		msgs = append(msgs, "OfficeLite can't open "+strings.Join(names, ", "))
 	}
-	if len(files) > limits.DropFiles {
-		msgs = append(msgs, fmt.Sprintf("Opened the first %d of %d files dropped", limits.DropFiles, len(files)))
-		files = files[:limits.DropFiles]
-	}
-	for _, p := range files {
-		open(p)
+	if n > limits.DropFiles {
+		msgs = append(msgs, fmt.Sprintf("Opened the first %d of %d files dropped", limits.DropFiles, n))
 	}
 	return strings.Join(msgs, "; ")
 }

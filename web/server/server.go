@@ -73,6 +73,8 @@ func New(cfg Config) (*Server, error) {
 		"maxFileName":  func() int { return web.FileNameMaxLength },
 		"maxDepth":     func() int { return web.FolderMaxDepth },
 		"storableExts": func() string { return strings.Join(names.StorableExts, " ") },
+		// For static/app.js and static/phone.js.
+		"minScreen": func() int { return web.AppMinScreenShortSide },
 	}
 	for _, name := range pageNames {
 		t, err := template.New("").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/"+name+".html")

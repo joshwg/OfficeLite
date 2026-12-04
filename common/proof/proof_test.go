@@ -1,0 +1,184 @@
+package proof
+
+import (
+	"fmt"
+	"reflect"
+	"sync"
+	"testing"
+
+	"officelite/common/proof/spell"
+)
+
+func checker(t *testing.T, opts Options, user *spell.UserDict) *Checker {
+	t.Helper()
+	c, err := NewChecker(opts, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// flagged returns the words Check marks.
+func flagged(c *Checker, s string) []string {
+	var words []string
+	for _, is := range c.Check(s) {
+		words = append(words, is.Word)
+	}
+	return words
+}
+
+func TestCheck(t *testing.T) {
+	c := checker(t, DefaultOptions(), nil)
+	tests := []struct {
+		in   string
+		want []string
+	}{
+		{"", nil},
+		{"The quick brown fox jumps over the lazy dog.", nil},
+		{"Teh quick brwon fox.", []string{"Teh", "brwon"}},
+		{"It was'nt a well-known occurence, and/or a mistaek.", []string{"was'nt", "occurence", "mistaek"}},
+		{"“Don’t,” she said. ‘Why not?’ The dogs' bowls; James's hat.", nil},
+		// Left alone by default: capitals, digits, addresses, file names.
+		{"NASA XYZZY sent mp3 files via B2B to jo@exmaple.com, see https://exmaple.com/teh or reprot.docx.", nil},
+		{"The 1st, 2nd, 3rd, 11th, 22nd and 101st of 2024.", nil},
+		{"A picture \ufffc and x = y.", nil},
+		{"london and paris", []string{"london", "paris"}},
+		// Prefixes written with a hyphen are not words on their own.
+		{"A pre-existing, non-smoking, Un-American co-op; but pre and un alone, and pre-exsting.", []string{"pre", "un", "exsting"}},
+		// A quotation in single marks is not a possessive.
+		{"She called them 'my freinds' yesterday.", []string{"freinds"}},
+		// Other scripts, emoji and combining marks are left alone.
+		{"你好 Привет مرحبا नमस्ते #\ufe0f\u20e3 cafe\u0301 naïve", nil},
+		// Word's own hyphens join words too.
+		{"Wi\u2011Fi and pre\u2010existing", nil},
+		// A word the dictionary has only with its hyphen.
+		{"Wi-Fi, WI-FI and a Wi-Fi-enabled dropdown, but not Wi or Fi or wi-fi.", []string{"Wi", "Fi", "wi", "fi"}},
+	}
+	for _, tc := range tests {
+		if got := flagged(c, tc.in); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("Check(%q) marks %v, want %v", tc.in, got, tc.want)
+		}
+	}
+}
+
+// Ranges count characters and give back the word.
+func TestCheckRanges(t *testing.T) {
+	c := checker(t, DefaultOptions(), nil)
+	const s = "Café “naïve” wrod, and anohter \u2014 wörrd."
+	runes := []rune(s)
+	issues := c.Check(s)
+	var got []string
+	for _, is := range issues {
+		if is.Kind != Spelling {
+			t.Errorf("kind %v", is.Kind)
+		}
+		if text := string(runes[is.Start:is.End]); text != is.Word {
+			t.Errorf("range [%d,%d) is %q, Word is %q", is.Start, is.End, text, is.Word)
+		}
+		got = append(got, fmt.Sprintf("%s@%d", is.Word, is.Start))
+	}
+	if want := []string{"wrod@13", "anohter@23", "wörrd@33"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestOptions(t *testing.T) {
+	strict := checker(t, Options{Lang: EnglishUS}, nil)
+	if got, want := flagged(strict, "XYZZY mp33x at exmaple.com 22th 21st 2024 2ND the 1990s IPHONE ١٢٣"), []string{"XYZZY", "mp33x", "exmaple", "22th"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("with nothing ignored: %v, want %v", got, want)
+	}
+	if got := flagged(checker(t, Options{Lang: EnglishGB}, nil), "colour color organise organize"); !reflect.DeepEqual(got, []string{"color", "organize"}) {
+		t.Errorf("en-GB marks %v", got)
+	}
+	if got := flagged(checker(t, Options{Lang: EnglishGBOxford}, nil), "colour color organise organize"); !reflect.DeepEqual(got, []string{"color", "organise"}) {
+		t.Errorf("en-GB-oxendict marks %v", got)
+	}
+	if _, err := NewChecker(Options{Lang: "tlh"}, nil); err == nil {
+		t.Error("an unknown language was accepted")
+	}
+	for _, l := range Langs {
+		if _, err := NewChecker(Options{Lang: l.Lang}, nil); err != nil {
+			t.Errorf("%s: %v", l.Lang, err)
+		}
+	}
+}
+
+func TestIgnoreAndUserDict(t *testing.T) {
+	user, _ := spell.LoadUserDict("")
+	c := checker(t, DefaultOptions(), user)
+	const s = "Zorblax met zorblax and Frobni."
+	if got := flagged(c, s); len(got) != 3 {
+		t.Fatalf("marks %v", got)
+	}
+	c.IgnoreAll("zorblax") // with exactly these capitals
+	c.IgnoreAll("zorb’s")
+	if got := flagged(c, "zorb's zorb’s Zorb's"); !reflect.DeepEqual(got, []string{"Zorb's"}) {
+		t.Errorf("IgnoreAll with an apostrophe: %v", got)
+	}
+	if got := flagged(c, s); !reflect.DeepEqual(got, []string{"Zorblax", "Frobni"}) {
+		t.Errorf("after IgnoreAll: %v", got)
+	}
+	user.Add("Frobni")
+	if got := flagged(c, s); !reflect.DeepEqual(got, []string{"Zorblax"}) {
+		t.Errorf("after Add: %v", got)
+	}
+	// Another window's Checker shares the user dictionary, not the ignores.
+	if got := flagged(checker(t, DefaultOptions(), user), s); !reflect.DeepEqual(got, []string{"Zorblax", "zorblax"}) {
+		t.Errorf("second checker: %v", got)
+	}
+}
+
+func TestSuggest(t *testing.T) {
+	c := checker(t, DefaultOptions(), nil)
+	if got := c.Suggest("recieve"); len(got) == 0 || got[0] != "receive" || len(got) > 8 {
+		t.Errorf("Suggest(recieve) = %v", got)
+	}
+}
+
+func TestIsNumber(t *testing.T) {
+	for w, want := range map[string]bool{
+		"1": true, "2024": true, "1st": true, "2nd": true, "3rd": true, "4th": true, "11th": true, "12th": true,
+		"13th": true, "21st": true, "112th": true, "101st": true, "22th": false, "1nd": false, "11st": false,
+		"mp3": false, "3d": false, "1sts": false, "1ST": true, "2ND": true, "1990s": true, "90s": true, "1995s": false,
+		"5s": false, "١٢٣": true,
+	} {
+		if got := isNumber(w); got != want {
+			t.Errorf("isNumber(%q) = %v", w, got)
+		}
+	}
+}
+
+// Check, Suggest and IgnoreAll may run together (go test -race).
+func TestConcurrent(t *testing.T) {
+	user, _ := spell.LoadUserDict("")
+	c := checker(t, DefaultOptions(), user)
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range 50 {
+				c.Check("Teh quick brwon fox and zorblax.")
+				switch (i + j) % 10 {
+				case 0:
+					c.Suggest("brwon")
+				case 1:
+					c.IgnoreAll("zorblax")
+				case 2:
+					user.Add(fmt.Sprintf("word%d", j))
+				}
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func BenchmarkCheck(b *testing.B) {
+	c, _ := NewChecker(DefaultOptions(), nil)
+	const para = "The club met on Tuesday to review the budget for the coming year. After a long " +
+		"discussion, the members agreed that the first priority should be to repair the roof of the main " +
+		"hall before the winter. The treasurer said that there was enough money in the reserve fund."
+	for b.Loop() {
+		c.Check(para)
+	}
+}

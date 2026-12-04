@@ -284,6 +284,38 @@ const (
 	PictureMaxBucket = 8192
 )
 
+// ---- proof: spelling ----
+
+const (
+	// ProofMaxWordLen is the longest word, in characters, that the
+	// spelling checker looks at. Longer runs of letters (a pasted key, a
+	// long chemical name) are left alone: nothing useful can be suggested
+	// for them. The longest word in the English dictionary has 23.
+	ProofMaxWordLen = 40
+
+	// ProofSuggestMaxDistance is how many edits (a letter added, dropped
+	// or changed, or two neighbours swapped) a suggestion may be from the
+	// misspelled word. Words of three letters or fewer get one, words of
+	// eight or more one extra; a word that sounds like the misspelling
+	// may be further.
+	ProofSuggestMaxDistance = 2
+
+	// ProofMaxSuggestions is how many suggestions the checker offers for
+	// a word.
+	ProofMaxSuggestions = 8
+
+	// ProofDictMaxBytes caps the decompressed size of a dictionary file,
+	// so that a damaged one cannot exhaust memory. The English dictionary
+	// is under 2 MB.
+	ProofDictMaxBytes = 32 << 20
+
+	// ProofUserDictMaxBytes and ProofUserDictMaxWords cap the user's own
+	// dictionary file. A file past the size is not read; a full
+	// dictionary takes no more words.
+	ProofUserDictMaxBytes = 4 << 20
+	ProofUserDictMaxWords = 100_000
+)
+
 // ---- recent: the recent-files list ----
 
 // RecentFiles is how many files the recent-files list keeps.

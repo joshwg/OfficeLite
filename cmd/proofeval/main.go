@@ -1,0 +1,378 @@
+// Command proofeval measures the proofing engine: how well it corrects
+// known misspellings, how often it marks correct words, and how fast it
+// is. Run it before and after any change to common/proof and compare:
+//
+//	go run ./cmd/proofeval -fetch          # download the test sets (once)
+//	go run ./cmd/proofeval                 # print the scores
+//	go run ./cmd/proofeval -json new.json  # and save them
+//	go run ./cmd/proofeval -clean book.txt # false marks on clean text
+//	go run ./cmd/proofeval -aspell         # the same sets through aspell
+//	go run ./cmd/proofeval -sample 10      # a tenth of each set, quickly
+//
+// The misspelling lists are Roger Mitton's collection at Birkbeck: the
+// Birkbeck corpus (mostly handwritten, many of them far from the word),
+// Holbrook (schoolchildren's writing), the list aspell is tested with
+// (typing errors), and Wikipedia's list of common misspellings. Their
+// licences allow research use but not redistribution, so they are
+// downloaded into the user's cache directory and never added to the
+// repository.
+//
+// For each list it reports, over every misspelling whose correction is in
+// our dictionary:
+//
+//	flagged  the misspelling is marked (the rest are words themselves:
+//	         "there" for "their" can't be caught one word at a time)
+//	top 1    the first suggestion is the correction
+//	top 5    one of the first five is
+//	any      one of the suggestions is
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"officelite/common/proof"
+	"officelite/common/proof/text"
+)
+
+// sets are the misspelling lists, by file name on Roger Mitton's page.
+var sets = []struct{ name, file string }{
+	{"aspell", "aspell.dat"},
+	{"wikipedia", "wikipedia.dat"},
+	{"birkbeck", "missp.dat"},
+	{"holbrook", "holbrook-missp.dat"},
+}
+
+const setsURL = "https://www.dcs.bbk.ac.uk/~ROGER/"
+
+// Score is the result for one misspelling list.
+type Score struct {
+	Set        string  `json:"set"`
+	Pairs      int     `json:"pairs"`       // misspelling/correction pairs in the list
+	Usable     int     `json:"usable"`      // those whose correction our dictionary has
+	Flagged    float64 `json:"flagged_pct"` // of usable
+	Top1       float64 `json:"top1_pct"`    // of usable
+	Top5       float64 `json:"top5_pct"`
+	Any        float64 `json:"any_pct"`
+	SuggestP50 float64 `json:"suggest_ms_p50"`
+	SuggestP90 float64 `json:"suggest_ms_p90"`
+}
+
+// Clean is the result for one file of correct text.
+type Clean struct {
+	File      string   `json:"file"`
+	Words     int      `json:"words"`
+	Flagged   int      `json:"flagged"`
+	Per1000   float64  `json:"flagged_per_1000_words"`
+	WordsPerS float64  `json:"words_per_second"`
+	Commonest []string `json:"commonest_flagged"`
+}
+
+// Report is everything one run measured.
+type Report struct {
+	Engine  string  `json:"engine"`
+	Lang    string  `json:"lang"`
+	LoadMS  float64 `json:"load_ms"`
+	HeapMB  float64 `json:"heap_mb"`
+	Scores  []Score `json:"scores"`
+	Clean   []Clean `json:"clean,omitempty"`
+	GoOS    string  `json:"goos"`
+	GoArch  string  `json:"goarch"`
+	Version string  `json:"go_version"`
+}
+
+// engine is what is being measured: ours, or aspell for comparison.
+type engine interface {
+	correct(word string) bool
+	suggest(word string) []string
+}
+
+func main() {
+	log.SetFlags(0)
+	dir := flag.String("data", "", "directory of the test sets (default: the user cache directory)")
+	fetch := flag.Bool("fetch", false, "download the test sets and exit")
+	lang := flag.String("lang", string(proof.EnglishUS), "language to check")
+	jsonOut := flag.String("json", "", "also write the report to this file")
+	useAspell := flag.Bool("aspell", false, "measure the aspell command instead, for comparison")
+	misses := flag.Int("misses", 0, "print this many misspellings per set whose correction was not first")
+	only := flag.String("sets", "", "comma-separated sets to run (default: all)")
+	sample := flag.Int("sample", 1, "use every Nth pair of each set, for a quick run")
+	var clean []string
+	flag.Func("clean", "a file of correct text to count false marks in (may repeat)", func(s string) error {
+		clean = append(clean, s)
+		return nil
+	})
+	flag.Parse()
+	if *dir == "" {
+		cache, err := os.UserCacheDir()
+		if err != nil {
+			log.Fatal(err)
+		}
+		*dir = filepath.Join(cache, "officelite-proofeval")
+	}
+	if *fetch {
+		if err := download(*dir); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
+	rep := Report{Engine: "officelite", Lang: *lang, GoOS: runtime.GOOS, GoArch: runtime.GOARCH, Version: runtime.Version()}
+	var eng engine
+	before := heapMB()
+	start := time.Now()
+	opts := proof.DefaultOptions()
+	opts.Lang = proof.Lang(*lang)
+	checker, err := proof.NewChecker(opts, nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	ours := ourEngine{checker}
+	ours.suggest("warmup") // builds the by-length index
+	rep.LoadMS = ms(time.Since(start))
+	rep.HeapMB = heapMB() - before
+	eng = ours
+	if *useAspell {
+		rep.Engine = "aspell"
+		eng = aspell{lang: strings.ReplaceAll(*lang, "-", "_")}
+	}
+
+	fmt.Printf("engine %s, %s: load %.0f ms, heap %.1f MB\n\n", rep.Engine, rep.Lang, rep.LoadMS, rep.HeapMB)
+	fmt.Printf("%-10s %6s %6s %8s %6s %6s %6s %9s %9s\n", "set", "pairs", "usable", "flagged", "top 1", "top 5", "any", "p50 ms", "p90 ms")
+	for _, set := range sets {
+		if *only != "" && !slices.Contains(strings.Split(*only, ","), set.name) {
+			continue
+		}
+		pairs, err := readPairs(filepath.Join(*dir, set.file))
+		if err != nil {
+			log.Printf("%s: %v (run with -fetch first)", set.name, err)
+			continue
+		}
+		if *sample > 1 {
+			var some []pair
+			for i := 0; i < len(pairs); i += *sample {
+				some = append(some, pairs[i])
+			}
+			pairs = some
+		}
+		sc := score(set.name, pairs, eng, ours, *misses)
+		rep.Scores = append(rep.Scores, sc)
+		fmt.Printf("%-10s %6d %6d %7.1f%% %5.1f%% %5.1f%% %5.1f%% %9.2f %9.2f\n",
+			sc.Set, sc.Pairs, sc.Usable, sc.Flagged, sc.Top1, sc.Top5, sc.Any, sc.SuggestP50, sc.SuggestP90)
+	}
+	for _, file := range clean {
+		c, err := cleanText(file, checker)
+		if err != nil {
+			log.Print(err)
+			continue
+		}
+		rep.Clean = append(rep.Clean, c)
+		fmt.Printf("\n%s: %d words, %d marked (%.2f per 1,000), %.0f words/s\n  most marked: %s\n",
+			c.File, c.Words, c.Flagged, c.Per1000, c.WordsPerS, strings.Join(c.Commonest, " "))
+	}
+	if *jsonOut != "" {
+		data, _ := json.MarshalIndent(rep, "", "  ")
+		if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o644); err != nil {
+			log.Fatal(err)
+		}
+	}
+}
+
+type pair struct{ wrong, right string }
+
+// readPairs reads a list in Mitton's format: a correct word on a line
+// starting with $, then its misspellings, one per line. A _
+// stands for a space (a_lot).
+func readPairs(path string) ([]pair, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var pairs []pair
+	var right string
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		// Holbrook's lines carry a count after the misspelling.
+		line = strings.Fields(line)[0]
+		line = strings.ReplaceAll(line, "_", " ")
+		if w, ok := strings.CutPrefix(line, "$"); ok {
+			right = w
+		} else if right != "" && line != right {
+			pairs = append(pairs, pair{line, right})
+		}
+	}
+	return pairs, sc.Err()
+}
+
+func score(name string, pairs []pair, eng engine, dict ourEngine, misses int) Score {
+	sc := Score{Set: name, Pairs: len(pairs)}
+	var flagged, top1, top5, any int
+	var times []time.Duration
+	for _, p := range pairs {
+		// Only corrections our own dictionary has: the others measure
+		// the word list, not the engine, and the same pairs are used
+		// for every engine so the numbers compare.
+		if strings.Contains(p.wrong, " ") || !dict.correctPhrase(p.right) {
+			continue
+		}
+		sc.Usable++
+		if eng.correct(p.wrong) {
+			continue
+		}
+		flagged++
+		start := time.Now()
+		list := eng.suggest(p.wrong)
+		times = append(times, time.Since(start))
+		i := slices.IndexFunc(list, func(s string) bool { return strings.EqualFold(s, p.right) })
+		if i == 0 {
+			top1++
+		} else if misses > 0 {
+			misses--
+			fmt.Printf("    %s: want %s, got %v\n", p.wrong, p.right, list)
+		}
+		if i >= 0 && i < 5 {
+			top5++
+		}
+		if i >= 0 {
+			any++
+		}
+	}
+	pct := func(n int) float64 { return 100 * float64(n) / float64(max(sc.Usable, 1)) }
+	sc.Flagged, sc.Top1, sc.Top5, sc.Any = pct(flagged), pct(top1), pct(top5), pct(any)
+	sort.Slice(times, func(i, j int) bool { return times[i] < times[j] })
+	if len(times) > 0 {
+		sc.SuggestP50 = ms(times[len(times)/2])
+		sc.SuggestP90 = ms(times[len(times)*9/10])
+	}
+	return sc
+}
+
+// cleanText counts the words marked in a file of correct text.
+func cleanText(file string, c *proof.Checker) (Clean, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return Clean{}, err
+	}
+	out := Clean{File: filepath.Base(file)}
+	counts := map[string]int{}
+	start := time.Now()
+	for _, para := range strings.Split(string(data), "\n") {
+		out.Words += len(text.Words(para))
+		for _, is := range c.Check(para) {
+			out.Flagged++
+			counts[is.Word]++
+		}
+	}
+	// Check ran the tokeniser a second time; close enough for a rate.
+	out.WordsPerS = float64(out.Words) / time.Since(start).Seconds()
+	out.Per1000 = 1000 * float64(out.Flagged) / float64(max(out.Words, 1))
+	words := make([]string, 0, len(counts))
+	for w := range counts {
+		words = append(words, w)
+	}
+	sort.Slice(words, func(i, j int) bool {
+		if counts[words[i]] != counts[words[j]] {
+			return counts[words[i]] > counts[words[j]]
+		}
+		return words[i] < words[j]
+	})
+	for _, w := range words[:min(len(words), 40)] {
+		out.Commonest = append(out.Commonest, fmt.Sprintf("%s(%d)", w, counts[w]))
+	}
+	return out, nil
+}
+
+type ourEngine struct{ c *proof.Checker }
+
+func (e ourEngine) correct(word string) bool     { return len(e.c.Check(word)) == 0 }
+func (e ourEngine) suggest(word string) []string { return e.c.Suggest(word) }
+
+// correctPhrase reports whether every word of a correction is in the
+// dictionary.
+func (e ourEngine) correctPhrase(s string) bool { return len(e.c.Check(s)) == 0 }
+
+// aspell runs the aspell command once per word. It is slow (a process per
+// word) and its times are not comparable; its scores are.
+type aspell struct{ lang string }
+
+func (a aspell) run(word string) (ok bool, list []string) {
+	cmd := exec.Command("aspell", "-a", "--lang="+a.lang, "--sug-mode=normal")
+	cmd.Stdin = strings.NewReader(word + "\n")
+	out, err := cmd.Output()
+	if err != nil {
+		log.Fatalf("aspell: %v", err)
+	}
+	for _, line := range bytes.Split(out, []byte("\n")) {
+		switch {
+		case len(line) == 0 || line[0] == '@':
+		case line[0] == '*' || line[0] == '+' || line[0] == '-':
+			return true, nil
+		case line[0] == '#':
+			return false, nil
+		case line[0] == '&':
+			_, after, _ := strings.Cut(string(line), ": ")
+			return false, strings.Split(after, ", ")
+		}
+	}
+	return true, nil
+}
+
+func (a aspell) correct(word string) bool { ok, _ := a.run(word); return ok }
+func (a aspell) suggest(word string) []string {
+	_, list := a.run(word)
+	return list[:min(len(list), 8)]
+}
+
+func download(dir string) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	for _, set := range sets {
+		resp, err := http.Get(setsURL + set.file)
+		if err != nil {
+			return err
+		}
+		data, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil {
+			return err
+		}
+		if resp.StatusCode != http.StatusOK {
+			return fmt.Errorf("%s: %s", setsURL+set.file, resp.Status)
+		}
+		path := filepath.Join(dir, set.file)
+		if err := os.WriteFile(path, data, 0o644); err != nil {
+			return err
+		}
+		log.Printf("%s (%d bytes)", path, len(data))
+	}
+	return nil
+}
+
+func heapMB() float64 {
+	runtime.GC()
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	return float64(m.HeapAlloc) / (1 << 20)
+}
+
+func ms(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }

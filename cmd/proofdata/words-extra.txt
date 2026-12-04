@@ -1,0 +1,62 @@
+# Words added to every variant of the English dictionary: computing and
+# other recent words that people type in office documents and that SCOWL
+# size 60 does not have yet. One word per line, with the capitals it takes
+# (a lower-case word is also correct Capitalised and in CAPITALS). Keep
+# the list short and uncontroversial; a word belongs here only if marking
+# it would look like a mistake of ours. Lines starting with # are skipped.
+autocomplete
+autocompletes
+autocorrect
+autosave
+autosaves
+backend
+backends
+blockchain
+changelog
+changelogs
+checkboxes
+cisgender
+config
+configs
+COVID
+cybersecurity
+dialogs
+dropdown
+dropdowns
+ebook
+ebooks
+eBook
+eBooks
+freeform
+frontend
+frontends
+livestream
+livestreams
+onboarding
+passcode
+passcodes
+paywall
+paywalls
+resizable
+selectable
+spellcheck
+spellchecker
+strikethrough
+subfolder
+subfolders
+telehealth
+tooltip
+tooltips
+touchscreen
+touchscreens
+undoable
+unlink
+unlinked
+unlinking
+unlinks
+videoconference
+videoconferences
+webpage
+webpages
+Wi-Fi
+WiFi

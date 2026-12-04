@@ -88,5 +88,7 @@ See [EXCEL.md](./EXCEL.md), [WORD.md](./WORD.md), and
 [EXCEL-FUNCTIONS.md](./EXCEL-FUNCTIONS.md) for feature details, and
 [KEYBOARD.md](./KEYBOARD.md) for every key binding (Windows and Linux, macOS), and
 [WEB.md](./WEB.md) for the browser version (accounts, server storage and its
-file name rules). The
+file name rules).
+[PROOFING.md](./PROOFING.md) covers the spelling checker: what it checks, its
+dictionary and how its quality is measured. The
 [`Samples/`](../Samples/) directory groups workbooks and documents by topic.

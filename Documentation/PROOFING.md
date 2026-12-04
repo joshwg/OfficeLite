@@ -1,0 +1,186 @@
+# Proofing: spelling
+
+OfficeLite has a spelling checker of its own. It works offline: the
+dictionary is inside the program, nothing is sent anywhere, and there is no
+service behind it.
+
+This first part is the engine only (`common/proof`). No window uses it
+yet: the red underlines, the suggestions on right-click and the settings
+come next, in WordLite first and then in ExcelLite and the small text
+boxes. Grammar checking and text prediction are planned behind the same
+interface.
+
+- [What is checked](#what-is-checked)
+- [Suggestions](#suggestions)
+- [The dictionary](#the-dictionary)
+- [Using it from code](#using-it-from-code)
+- [How good it is](#how-good-it-is)
+- [Rebuilding the dictionary](#rebuilding-the-dictionary)
+- [Limitations](#limitations)
+
+## What is checked
+
+A word is a run of letters. An apostrophe inside it belongs to it (`don't`,
+`o'clock`, with `'` or `’`), and a hyphen ends it, so `well-known` is checked
+as two words. A word is correct when:
+
+- it is in the dictionary as written, with a capital first letter (`The`),
+  or in capitals (`THE`);
+- it is a name with its capital: `London` and `LONDON`, but not `london`;
+- it is a possessive of a correct word: `the dog's`, `the dogs'`, `James's`;
+- it has capitals of its own and is written with them or in capitals:
+  `iPhone` and `IPHONE`;
+- it is correct without its accents (`café`, `naïve`, `résumé`), because the
+  word lists spell these without them;
+- it is in the dictionary together with the word it is hyphenated to
+  (`Wi-Fi`), or is a prefix joined to a word by a hyphen (`pre-existing`,
+  `non-smoker`);
+- it is a single letter.
+
+Three kinds of word are left alone unless the option is turned off:
+
+| Option | Leaves alone | Default |
+|---|---|---|
+| Ignore words in UPPERCASE | `NASA`, `HTML` | on |
+| Ignore words with numbers | `B2B`, `mp3` | on |
+| Ignore internet and file addresses | `https://example.com`, `jo@example.com`, `report.docx`, `C:\Users`, `max_len` | on |
+
+Numbers, correct ordinals (`21st`, `113th`) and decades (`1990s`) are never
+marked, and neither are words in other scripts than the Latin one
+(Привет, 你好).
+
+There are three kinds of English:
+
+| Setting | Spelling |
+|---|---|
+| English (United States) | color, organize |
+| English (United Kingdom) | colour, organise |
+| English (United Kingdom, -ize spelling) | colour, organize |
+
+## Suggestions
+
+Suggestions are worked out when they are asked for (a right-click), not
+for every marked word, and take about 10 ms. Up to eight are offered, best
+first. A candidate is any dictionary word that is:
+
+- within two edits of the word (a letter added, dropped or changed, or two
+  neighbours swapped), three for words of eight letters or more, one for
+  words of three or fewer; or
+- pronounced like it, by a simplified Metaphone key: `physics` for
+  `fisiks`; or
+- two words that were run together: `a lot` for `alot`; or
+- one of the user's own words, within the same number of edits.
+
+They are ordered by how likely the slip is and how common the word is.
+Swapped neighbours (`teh`), a doubled or undoubled letter (`occured`) and
+one vowel for another (`seperate`) count as small slips. A wrong first
+letter counts as a large one, and so does a name when the word was typed
+without a capital. Suggestions take the capitals of the word they replace:
+`Teh` gives `The`.
+
+## The dictionary
+
+About 113,000 words, from the [SCOWL](http://wordlist.aspell.net/) word
+lists (size 60, the size of the standard Hunspell English dictionaries),
+plus a few dozen recent words of our own
+(`cmd/proofdata/words-extra.txt`: dropdown, tooltip, Wi-Fi). Each word is
+marked with the kinds of English it belongs to. Frequencies for ordering
+suggestions come from the Google Books Ngram counts, by way of the SymSpell
+frequency list. The sources and their licences are in
+[common/proof/spell/data/README.md](../common/proof/spell/data/README.md).
+
+The dictionary is embedded in the program: 389 KB compressed, about 3 MB
+of memory once loaded and used for suggestions, 30 ms to load on first use.
+The browser build uses the same file.
+
+The user's own words ("Add to Dictionary") are kept in a text file, one
+word per line. A word added in lower case is then correct with any
+capitals; a word added with capitals is correct only as written or in all
+capitals, like a name.
+
+## Using it from code
+
+```go
+user, _ := spell.LoadUserDict(path)        // "" keeps it in memory
+c, err := proof.NewChecker(proof.DefaultOptions(), user)
+
+for _, issue := range c.Check(paragraphText) {
+	// underline characters [issue.Start, issue.End)
+}
+suggestions := c.Suggest(issue.Word)       // on right-click
+c.IgnoreAll(issue.Word)                    // "Ignore All"
+user.Add(issue.Word)                       // "Add to Dictionary"
+```
+
+`Check` takes the plain text of one paragraph, cell or text box and counts
+positions in characters, as WordLite's document model does. A 50-word
+paragraph takes about 12 microseconds, so a whole document can be
+rechecked without being noticed. A `Checker` may be used from several
+goroutines. Sizes and caps are in `common/limits` (`Proof…`).
+
+## How good it is
+
+`cmd/proofeval` scores the engine on four public lists of real
+misspellings, each with the word that was meant. For every misspelling
+whose correction is in our dictionary it reports whether the correction is
+the first suggestion, among the first five, or offered at all:
+
+```sh
+go run ./cmd/proofeval -fetch          # download the lists (once)
+go run ./cmd/proofeval                 # print the scores
+go run ./cmd/proofeval -aspell         # the same lists through aspell
+go run ./cmd/proofeval -clean book.txt # words marked in correct text
+```
+
+The lists may be used for research but not redistributed, so they are
+downloaded to the user's cache directory and are not in the repository.
+
+Scores for English (United States), with GNU Aspell 0.60.8 on the same
+pairs for comparison:
+
+| List | Pairs scored | First suggestion | In first five | Aspell: first | Aspell: first five |
+|---|---|---|---|---|---|
+| Aspell's own test list (typing errors) | 523 | 66.9% | 84.9% | 59.1% | 81.3% |
+| Wikipedia common misspellings | 2,386 | 84.7% | 95.6% | 82.1% | 94.4% |
+| Birkbeck (mostly handwriting, many far from the word) | 34,899 | 44.1% | 60.3% | 39.2% | 55.6% |
+| Holbrook (schoolchildren's writing) | 1,636 | 27.0% | 43.8% | 22.7% | 40.1% |
+
+Holbrook scores are low for every checker that looks at one word at a
+time: a third of its misspellings are other real words (`there` for
+`their`), which only a check of the surrounding words can catch. That is
+planned with the grammar checker.
+
+On correct text the only words marked are ones no dictionary has. In *The
+Great Gatsby* (51,874 words) it marks 8.9 per thousand: the characters'
+names, British spellings checked as American, and dialect.
+
+The suggestion weights in `common/proof/spell/suggest.go` were set on
+these same lists, so the scores flatter them a little. Run `proofeval`
+before and after any change to the engine or the dictionary.
+
+## Rebuilding the dictionary
+
+```sh
+go run ./cmd/proofdata
+```
+
+downloads the SCOWL dictionaries and the frequency list, checks each
+against a SHA-256 recorded in the command, and writes
+`common/proof/spell/data/en.dict.gz`. The same sources give the same file,
+byte for byte. To move to a newer SCOWL release, change the addresses and
+checksums in `cmd/proofdata/main.go`, run it, run `proofeval`, and commit
+the new file. To add words of our own, edit
+`cmd/proofdata/words-extra.txt` and do the same.
+
+## Limitations
+
+- English only. The dictionary format and the `Lang` setting allow other
+  languages, but there is no word list for them yet.
+- One word at a time: a wrong word that is itself a word (`form` for
+  `from`) is not marked.
+- A word with accents is accepted whenever it is a word without them, so
+  a wrong accent is not caught.
+- Hyphenated words are checked part by part, so a wrong combination of
+  correct parts is not marked.
+- Suggestions are found by spelling and sound only, not by the words
+  around them.

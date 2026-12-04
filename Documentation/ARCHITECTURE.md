@@ -168,6 +168,8 @@ cmd/officelite/    the app: routes each file to an Excel or Word window;
                    its icon (officelite.png/.ico) and the Windows resource
                    linked into the .exe (rsrc_windows_amd64.syso)
 cmd/mkicon/        draws the icon (go generate ./cmd/officelite)
+cmd/proofdata/     builds the spelling dictionary from its sources
+cmd/proofeval/     scores the spelling checker on public misspelling lists
 common/            shared by Excel and Word
   colors/            color parsing and mixing
   doctype/           spreadsheet vs. document detection
@@ -185,6 +187,10 @@ common/            shared by Excel and Word
                      fields, object index, styles, text storages, tables
   textenc/           text decoding (BOMs, UTF-16, Windows-1252)
   opc/               OPC package part names (.docx/.xlsx relationships)
+  proof/             spelling checker (see PROOFING.md): Checker and Issue
+    text/              splits text into words; marks addresses, file names
+    spell/             dictionary, capital and apostrophe rules, suggestions,
+                       the user's dictionary; data/ holds the word list
 excel/
   model/             workbook/sheet/cell/style model, size limits, units;
                      charts and their live data (chart.go, chartdata.go)

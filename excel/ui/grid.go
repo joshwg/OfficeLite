@@ -486,6 +486,7 @@ func (a *App) gridKeys(gtx layout.Context, st *sheetState) {
 			// grid's own empty text, so 0 in the browser) can be trusted
 			// here.
 			if a.ed.active {
+				a.autoCompleteDrop() // an offer is not what was typed (autocomplete.go)
 				n := a.ed.cell.Len()
 				a.ed.cell.SetCaret(n, n)
 				a.ed.cell.Insert(e.Text)

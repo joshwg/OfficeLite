@@ -71,21 +71,103 @@ func TestAutoComplete(t *testing.T) {
 	h.press(key.NameReturn, 0)
 	h.expect("typed past the offer", map[string]string{"A8": "north x"})
 
-	// Not for a number or a formula, nor from one.
+	// Typed in full in other capitals: stored as the entry is written.
+	h.typeText("south")
+	if text, sel := entry(); text != "south" || sel != "" {
+		t.Errorf("after south: %q with %q selected", text, sel)
+	}
+	h.press(key.NameReturn, 0)
+	h.expect("typed in full", map[string]string{"A9": "South"})
+	h.press(key.NameUpArrow, 0)
+	h.press(key.NameDeleteForward, 0)
+	if got := h.cell("A9").Text; got != "" {
+		t.Fatalf("A9 after Delete: %q", got)
+	}
+
+	// Not for a number or a formula, nor from one: "1" is not the start
+	// of the text "1st quarter", "=" not the start of "=sum" typed as
+	// text, and "t" is not completed from a formula whose value is text.
+	h.enter("A9", "1st quarter")
+	h.enter("A10", "'=sum")
+	h.enter("A11", `="to"&"tal"`)
+	if got := h.cell("A11").Text; got != "total" {
+		t.Fatalf("the formula's value is %q", got)
+	}
 	h.typeText("1")
 	if text, sel := entry(); text != "1" || sel != "" {
 		t.Errorf("after 1: %q with %q selected", text, sel)
 	}
 	h.press(key.NameEscape, 0)
 	h.typeText("=")
-	if text, _ := entry(); text != "=" {
-		t.Errorf("after =: %q", text)
+	if text, sel := entry(); text != "=" || sel != "" {
+		t.Errorf("after =: %q with %q selected", text, sel)
+	}
+	h.press(key.NameEscape, 0)
+	h.typeText("t")
+	if text, sel := entry(); text != "t" || sel != "" {
+		t.Errorf("after t: %q with %q selected (from a formula?)", text, sel)
+	}
+	h.press(key.NameEscape, 0)
+	for _, ref := range []string{"A9", "A10", "A11"} {
+		r, c := refPos(ref)
+		a.selectRange(a.active, model.Range{R1: r, C1: c, R2: r, C2: c})
+		h.frame()
+		h.press(key.NameDeleteForward, 0)
+	}
+
+	// An entry below the cell counts too, and an arrow key takes the
+	// offer as Enter does.
+	h.enter("A10", "Quarterly")
+	r, c := refPos("A9")
+	a.selectRange(a.active, model.Range{R1: r, C1: c, R2: r, C2: c})
+	h.frame()
+	h.typeText("q")
+	if text, sel := entry(); text != "quarterly" || sel != "uarterly" {
+		t.Errorf("from the entry below: %q with %q selected", text, sel)
+	}
+	h.press(key.NameDownArrow, 0)
+	h.expect("taken by an arrow", map[string]string{"A9": "Quarterly"})
+	// Undo takes the entry out in one step.
+	h.press("Z", key.ModShortcut)
+	if got := h.cell("A9").Text; got != "" {
+		t.Errorf("after Undo A9 is %q", got)
+	}
+
+	// An accent or vowel sign that belongs to the letter typed is no
+	// place to start an offer.
+	h.enter("A9", "e\u0301clair")
+	h.enter("A11", "x")
+	r, c = refPos("A12")
+	a.selectRange(a.active, model.Range{R1: r, C1: c, R2: r, C2: c})
+	h.frame()
+	h.typeText("e")
+	if text, sel := entry(); text != "e" || sel != "" {
+		t.Errorf("before a combining accent: %q with %q selected", text, sel)
 	}
 	h.press(key.NameEscape, 0)
 
+	// Two characters typed before the editor has the focus: the second
+	// goes after the first, not after the offer.
+	r, c = refPos("A12")
+	a.selectRange(a.active, model.Range{R1: r, C1: c, R2: r, C2: c})
+	h.frame()
+	h.r.Queue(key.EditEvent{Text: "s"}, key.EditEvent{Text: "x"})
+	h.frame()
+	h.frame()
+	if text, _ := entry(); text != "sx" {
+		t.Errorf("two characters in one frame: %q", text)
+	}
+	h.press(key.NameEscape, 0)
+	for _, ref := range []string{"A9", "A10", "A11"} {
+		r, c := refPos(ref)
+		a.selectRange(a.active, model.Range{R1: r, C1: c, R2: r, C2: c})
+		h.frame()
+		h.press(key.NameDeleteForward, 0)
+	}
+
 	// Not across an empty cell: A11 is cut off from the block by A10.
 	h.enter("A9", "West")
-	r, c := refPos("A11")
+	r, c = refPos("A11")
 	a.selectRange(a.active, model.Range{R1: r, C1: c, R2: r, C2: c})
 	h.frame()
 	h.typeText("w")

@@ -55,6 +55,10 @@ const (
 	costSoundsStep   = 0.7
 	soundsEditWeight = 0.25
 
+	// soundsMaxEdit is the most a sound-alike candidate's edit cost may
+	// be, per letter of the longer of the two words.
+	soundsMaxEdit = 0.6
+
 	// suggestLongWord is the length from which a word may be one edit
 	// further from its suggestions than limits.ProofSuggestMaxDistance.
 	suggestLongWord = 8
@@ -154,7 +158,13 @@ func (s *Speller) Suggest(word string, max int) []string {
 			if text == word {
 				continue
 			}
-			cost := editCost(target, []rune(strings.ToLower(text)))
+			cand := []rune(strings.ToLower(text))
+			cost := editCost(target, cand)
+			if !near && cost > soundsMaxEdit*float64(longer(len(target), len(cand))) {
+				// Alike by its key but with hardly a letter in
+				// common: a coincidence, not a spelling by ear.
+				continue
+			}
 			if sounds >= 0 {
 				cost = min(cost, costSoundsAlike+costSoundsStep*float64(sounds)+soundsEditWeight*cost)
 			}
@@ -398,4 +408,12 @@ func nearKeys(a, b rune) bool {
 		return dc == 0 || dc == 1
 	}
 	return false
+}
+
+// longer is the larger of two lengths (Suggest has a parameter named max).
+func longer(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
 }

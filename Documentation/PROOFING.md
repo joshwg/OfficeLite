@@ -66,8 +66,8 @@ first. A candidate is any dictionary word that is:
 - within two edits of the word (a letter added, dropped or changed, or two
   neighbours swapped), three for words of eight letters or more, one for
   words of three or fewer; or
-- pronounced like it, by a simplified Metaphone key: `physics` for
-  `fisiks`; or
+- pronounced like it, by a simplified Metaphone key, and not too far
+  from it in letters: `physics` for `fisiks`; or
 - two words that were run together: `a lot` for `alot`; or
 - one of the user's own words, within the same number of edits.
 
@@ -143,7 +143,7 @@ pairs for comparison:
 | Aspell's own test list (typing errors) | 523 | 66.9% | 84.9% | 59.1% | 81.3% |
 | Wikipedia common misspellings | 2,386 | 84.7% | 95.6% | 82.1% | 94.4% |
 | Birkbeck (mostly handwriting, many far from the word) | 34,899 | 44.1% | 60.3% | 39.2% | 55.6% |
-| Holbrook (schoolchildren's writing) | 1,636 | 27.0% | 43.8% | 22.7% | 40.1% |
+| Holbrook (schoolchildren's writing) | 1,636 | 27.0% | 43.7% | 22.7% | 40.1% |
 
 Holbrook scores are low for every checker that looks at one word at a
 time: a third of its misspellings are other real words (`there` for

@@ -129,6 +129,11 @@ func TestSuggest(t *testing.T) {
 			t.Errorf("Suggest(%q) = %v, want %q among them", typed, got, want)
 		}
 	}
+	// Nonsense gets nothing, not a word that happens to share its
+	// consonant sounds.
+	if got := s.Suggest("qqxzvkj", 8); len(got) != 0 {
+		t.Errorf("Suggest(qqxzvkj) = %v", got)
+	}
 	if got := s.Suggest("teh", 3); len(got) != 3 {
 		t.Errorf("Suggest with max 3 gave %v", got)
 	}

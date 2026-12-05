@@ -110,6 +110,12 @@ const (
 	// list of 50 entries is a few KiB.
 	RecentMaxBytes = 64 << 10
 
+	// ProofingMaxBytes is the largest proofing file (the spelling
+	// settings and the words a user added to the dictionary, kept per
+	// user on the server) that may be stored: room for tens of
+	// thousands of words.
+	ProofingMaxBytes = 1 << 20
+
 	// FileUploadTimeout is how long a client has to send one document
 	// (an upload, or a save from the app). It replaces HTTPReadTimeout
 	// for those requests: a big file on a slow connection takes minutes.

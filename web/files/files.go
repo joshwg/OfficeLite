@@ -726,24 +726,49 @@ func (s *Store) HasFolder(username string) (bool, error) {
 // documents.
 const recentName = ".recent.json"
 
+// proofingName is the file in a user's folder holding their proofing
+// settings and the words they added to the dictionary (the apps' File →
+// Info → Proofing, and Add to Dictionary).
+const proofingName = ".proofing.json"
+
 // Recent returns username's recent-files list as stored by SetRecent, or
 // nil when there is none yet.
-func (s *Store) Recent(username string) ([]byte, error) {
+func (s *Store) Recent(username string) ([]byte, error) { return s.hidden(username, recentName) }
+
+// SetRecent stores data as username's recent-files list, whole or not
+// at all. It isn't counted against their quota (web.RecentMaxBytes caps
+// it).
+func (s *Store) SetRecent(username string, data []byte) error {
+	return s.setHidden(username, recentName, data)
+}
+
+// Proofing returns username's proofing settings and dictionary words as
+// stored by SetProofing, or nil when there are none yet.
+func (s *Store) Proofing(username string) ([]byte, error) { return s.hidden(username, proofingName) }
+
+// SetProofing stores data as username's proofing settings and dictionary
+// words, whole or not at all. It isn't counted against their quota
+// (web.ProofingMaxBytes caps it).
+func (s *Store) SetProofing(username string, data []byte) error {
+	return s.setHidden(username, proofingName, data)
+}
+
+// hidden reads one of the files the apps keep in a user's folder beside
+// their documents; nil when it isn't there yet.
+func (s *Store) hidden(username, name string) ([]byte, error) {
 	dir, err := s.Dir(username)
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(filepath.Join(dir, recentName))
+	data, err := os.ReadFile(filepath.Join(dir, name))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	return data, err
 }
 
-// SetRecent stores data as username's recent-files list, whole or not
-// at all. It isn't counted against their quota (web.RecentMaxBytes caps
-// it).
-func (s *Store) SetRecent(username string, data []byte) error {
+// setHidden writes one of those files, whole or not at all.
+func (s *Store) setHidden(username, name string, data []byte) error {
 	dir, unlock, err := s.lock(username)
 	if err != nil {
 		return err
@@ -752,7 +777,7 @@ func (s *Store) SetRecent(username string, data []byte) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	return writeAtomic(dir, recentName, func(tmp *os.File) error {
+	return writeAtomic(dir, name, func(tmp *os.File) error {
 		_, err := tmp.Write(data)
 		return err
 	})

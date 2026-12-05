@@ -444,3 +444,53 @@ func (f *fixture) postPage(t *testing.T, c *http.Client, path string, form url.V
 	}
 	return resp.StatusCode, string(b)
 }
+
+// TestProofingAPI checks the apps' spelling settings and dictionary
+// words: {} until stored, stored whole and per user, refused when not a
+// JSON object or too long, and not listed among the documents.
+func TestProofingAPI(t *testing.T) {
+	f := newFixture(t)
+	ann := f.browser(t)
+	if status, _ := f.call(t, ann, http.MethodGet, "/api/proofing", ""); status != http.StatusUnauthorized {
+		t.Fatalf("logged out: %d", status)
+	}
+	if status, _ := f.call(t, ann, http.MethodPut, "/api/proofing", "{}"); status != http.StatusUnauthorized {
+		t.Fatalf("logged out PUT: %d", status)
+	}
+	f.login(t, ann, "ann")
+	if status, body := f.call(t, ann, http.MethodGet, "/api/proofing", ""); status != http.StatusOK || body != "{}" {
+		t.Fatalf("nothing stored: %d %q", status, body)
+	}
+	const doc = `{"spelling":false,"language":"en-GB","words":["frobni","O'Zorb"]}`
+	if status, body := f.call(t, ann, http.MethodPut, "/api/proofing", doc); status != http.StatusNoContent {
+		t.Fatalf("PUT: %d %s", status, body)
+	}
+	if status, body := f.call(t, ann, http.MethodGet, "/api/proofing", ""); status != http.StatusOK || body != doc {
+		t.Errorf("read back: %d %q", status, body)
+	}
+	// Not a document: it takes no place in the listing.
+	if l := f.list(t, ann); len(l.Files) != 0 {
+		t.Errorf("listing has %+v", l.Files)
+	}
+
+	for _, bad := range []string{``, `[]`, `null`, `"words"`, `{"words":`} {
+		if status, _ := f.call(t, ann, http.MethodPut, "/api/proofing", bad); status != http.StatusBadRequest {
+			t.Errorf("PUT %q: %d", bad, status)
+		}
+	}
+	long := `{"words":["` + strings.Repeat("a", web.ProofingMaxBytes) + `"]}`
+	if status, _ := f.call(t, ann, http.MethodPut, "/api/proofing", long); status != http.StatusRequestEntityTooLarge {
+		t.Errorf("PUT of %d bytes: %d", len(long), status)
+	}
+	// The refused bodies left what was stored.
+	if _, body := f.call(t, ann, http.MethodGet, "/api/proofing", ""); body != doc {
+		t.Errorf("after refused PUTs: %q", body)
+	}
+
+	// Another user has their own.
+	root := f.browser(t)
+	f.login(t, root, "root")
+	if _, body := f.call(t, root, http.MethodGet, "/api/proofing", ""); body != "{}" {
+		t.Errorf("another user sees %q", body)
+	}
+}

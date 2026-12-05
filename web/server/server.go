@@ -120,6 +120,8 @@ func New(cfg Config) (*Server, error) {
 	m.HandleFunc("POST /api/move", s.user(s.apiMove))
 	m.HandleFunc("GET /api/recent", s.user(s.apiRecent))
 	m.HandleFunc("PUT /api/recent", s.user(s.apiSetRecent))
+	m.HandleFunc("GET /api/proofing", s.user(s.apiProofing))
+	m.HandleFunc("PUT /api/proofing", s.user(s.apiSetProofing))
 	m.HandleFunc("GET /account", s.user(s.accountPage))
 	m.HandleFunc("POST /account/password", s.user(s.changePassword))
 

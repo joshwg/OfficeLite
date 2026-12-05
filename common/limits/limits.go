@@ -313,6 +313,11 @@ const (
 	// is under 2 MB.
 	ProofDictMaxBytes = 32 << 20
 
+	// ProofRemoteMaxBytes is the most the browser build sends the web
+	// server as a user's settings and dictionary words; the server takes
+	// as much (web.ProofingMaxBytes). Past it no more words can be added.
+	ProofRemoteMaxBytes = 4 << 20
+
 	// ProofUserDictMaxBytes and ProofUserDictMaxWords cap the user's own
 	// dictionary file. A file past the size is not read; a full
 	// dictionary takes no more words.

@@ -45,9 +45,12 @@ var shared struct {
 	user     *spell.UserDict
 	checker  *Checker // nil until wanted, or while spelling is off
 	ignored  []string // IgnoreAll words, given to each new Checker
-	// touched: the user changed a setting or the dictionary in this
-	// process, so what a remote sends later must not replace it.
-	touched bool
+	// With a remote (remote.go): what it had at the last sync, the last
+	// sync's error, and a count Reload raises so that a sync begun before
+	// it is dropped.
+	base      base
+	remoteErr error
+	epoch     int
 	// gen grows whenever what Check would answer may have changed.
 	gen int
 }
@@ -86,7 +89,7 @@ func load() {
 	shared.user = user
 	if store != nil {
 		// They arrive a moment later; until then the defaults apply.
-		Async(fetchRemote)
+		Async(firstSync)
 	}
 }
 
@@ -114,7 +117,6 @@ func ApplySettings(s Settings) {
 	load()
 	shared.settings = s
 	shared.checker = nil
-	shared.touched = true
 	shared.gen++
 }
 
@@ -126,11 +128,11 @@ var saveMu sync.Mutex
 // other keys. A window calls it through Async after ApplySettings, so
 // that it never waits for the disk.
 func SaveSettings() error {
+	if store != nil {
+		return syncRemote()
+	}
 	saveMu.Lock()
 	defer saveMu.Unlock()
-	if store != nil {
-		return saveRemote()
-	}
 	s := CurrentSettings()
 	return autorecover.SaveSettings(map[string]any{
 		"proofSpelling":        s.Spelling,
@@ -202,9 +204,18 @@ func AddToDictionary(word string) error {
 	err := UserDictionary().Add(word) // in memory even if the save fails
 	Changed()
 	if err == nil && store != nil {
-		saveMu.Lock()
-		defer saveMu.Unlock()
-		return saveRemote()
+		return syncRemote()
+	}
+	return err
+}
+
+// RemoveFromDictionary removes a word from the user's dictionary and
+// saves it; like AddToDictionary, call it through Async.
+func RemoveFromDictionary(word string) error {
+	err := UserDictionary().Remove(word)
+	Changed()
+	if err == nil && store != nil {
+		return syncRemote()
 	}
 	return err
 }
@@ -221,7 +232,12 @@ func UserDictionary() *spell.UserDict {
 // DictionaryPlace says where added words are kept, to finish the sentence
 // "Words you add are kept ...".
 func DictionaryPlace() string {
+	shared.Lock()
+	failed := shared.remoteErr
+	shared.Unlock()
 	switch path := UserDictPath(); {
+	case store != nil && failed != nil:
+		return "on the server, for your account; the last save did not get through and will be tried again (" + failed.Error() + ")"
 	case store != nil:
 		return "on the server, for your account"
 	case path != "":
@@ -233,7 +249,6 @@ func DictionaryPlace() string {
 // Changed tells the windows that the user's dictionary was changed.
 func Changed() {
 	shared.Lock()
-	shared.touched = true
 	shared.gen++
 	shared.Unlock()
 }
@@ -245,6 +260,7 @@ func Reload() {
 	shared.Lock()
 	defer shared.Unlock()
 	shared.loaded, shared.checker, shared.user, shared.ignored = false, nil, nil, nil
-	shared.touched = false
+	shared.base, shared.remoteErr = base{}, nil
+	shared.epoch++
 	shared.gen++
 }

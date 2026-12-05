@@ -77,7 +77,8 @@ func await(p js.Value) (js.Value, error) {
 	})
 	defer then.Release()
 	catch := js.FuncOf(func(_ js.Value, args []js.Value) any {
-		ch <- result{err: errors.New(args[0].Call("toString").String())}
+		// The reason may be anything, null and undefined included.
+		ch <- result{err: errors.New(js.Global().Call("String", args[0]).String())}
 		return nil
 	})
 	defer catch.Release()

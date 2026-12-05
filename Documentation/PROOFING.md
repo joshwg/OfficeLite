@@ -84,6 +84,12 @@ are kept on the web server for your account (`GET` and `PUT
 /api/proofing`, one JSON object in `.proofing.json` in your folder there),
 so they are the same wherever you log in. They are fetched when the page
 starts, a moment after the first words are checked with the defaults.
+A page never writes its copy over the server's: it reads the server's,
+merges in what was changed on the page (the settings changed, the words
+added or removed) and writes that back, so pages open at once keep each
+other's changes, and a page that could not reach the server writes
+nothing until it can. File ▸ Info says so when the last save did not get
+through.
 
 ## What is checked
 

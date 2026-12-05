@@ -112,9 +112,10 @@ const (
 
 	// ProofingMaxBytes is the largest proofing file (the spelling
 	// settings and the words a user added to the dictionary, kept per
-	// user on the server) that may be stored: room for tens of
-	// thousands of words.
-	ProofingMaxBytes = 1 << 20
+	// user on the server) that may be stored: what the apps send at
+	// most (limits.ProofRemoteMaxBytes in common/limits), room for the
+	// 100,000 words a dictionary may have.
+	ProofingMaxBytes = 4 << 20
 
 	// FileUploadTimeout is how long a client has to send one document
 	// (an upload, or a save from the app). It replaces HTTPReadTimeout

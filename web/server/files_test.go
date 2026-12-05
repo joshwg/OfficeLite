@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"officelite/common/limits"
 	"officelite/web"
 	"officelite/web/store"
 )
@@ -477,6 +478,10 @@ func TestProofingAPI(t *testing.T) {
 		if status, _ := f.call(t, ann, http.MethodPut, "/api/proofing", bad); status != http.StatusBadRequest {
 			t.Errorf("PUT %q: %d", bad, status)
 		}
+	}
+	// The server takes at least what the apps may send.
+	if web.ProofingMaxBytes < limits.ProofRemoteMaxBytes {
+		t.Errorf("the server takes %d bytes, the apps send up to %d", web.ProofingMaxBytes, limits.ProofRemoteMaxBytes)
 	}
 	long := `{"words":["` + strings.Repeat("a", web.ProofingMaxBytes) + `"]}`
 	if status, _ := f.call(t, ann, http.MethodPut, "/api/proofing", long); status != http.StatusRequestEntityTooLarge {

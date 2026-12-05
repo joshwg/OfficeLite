@@ -68,8 +68,11 @@ apps they look like a folder named `/server`:
   tab that was in the background catches up when you come back to it).
 - The **spelling settings** (File → Info → Proofing) and the words you
   **add to the dictionary** are kept on the server for your account too,
-  so they follow you to every computer or phone. A tab that is already
-  open takes up changes made in another one when it is reloaded.
+  so they follow you to every computer or phone. Each tab merges its
+  changes into what the server has, so two open tabs do not undo each
+  other's; a tab shows another one's changes after its own next change,
+  or when it is reloaded. If the server can't be reached, a change stays
+  in effect for that tab and is sent with the next one that gets through.
 - **AutoSave is on by default** in the browser, so server documents save
   themselves a few seconds after each change. (On the desktop it stays off
   until you turn it on.)

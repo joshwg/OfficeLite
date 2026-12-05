@@ -116,6 +116,7 @@ func (d *window) layoutDoc(gtx layout.Context) layout.Dimensions {
 	}
 	d.reportIME(gtx)
 	d.relayout()
+	d.ghost.drawn = false // until this frame draws it (predict.go)
 	if v.ensureCaret {
 		v.ensureCaret = false
 		d.scrollToCaret()

@@ -18,7 +18,7 @@ func TestPrediction(t *testing.T) {
 	d := h.d
 	proof.Predictor = func(before string) string {
 		switch {
-		case strings.HasSuffix(before, "Thank you f"):
+		case strings.Contains(before, "Thank you f") && !strings.Contains(before, "for"):
 			return "or your"
 		case strings.HasSuffix(before, "for your"):
 			return " letter"
@@ -106,6 +106,49 @@ func TestPrediction(t *testing.T) {
 	if got := d.ghostShown(); got != "or your" {
 		t.Errorf("in a new last paragraph: %q", got)
 	}
+
+	// Shift+Tab and Ctrl+Right do not take it.
+	h.frame()
+	h.press(key.NameTab, key.ModShift)
+	h.press(key.NameRightArrow, key.ModShortcut)
+	if got := text(); got != "Thank you f" {
+		t.Errorf("after Shift+Tab and Ctrl+Right: %q", got)
+	}
+
+	// A prediction scrolled out of view is not taken: Tab types a tab.
+	h.press(key.NameDeleteBackward, 0)
+	h.typeText("f")
+	h.frame()
+	if !d.ghost.drawn {
+		t.Fatal("the prediction was not drawn before scrolling")
+	}
+	d.v.scrollY += 5000
+	h.frame()
+	if d.ghost.drawn {
+		t.Error("a prediction scrolled out of view counts as drawn")
+	}
+	h.press(key.NameTab, 0)
+	if got := text(); got != "Thank you f\t" {
+		t.Errorf("Tab with the prediction out of view: %q", got)
+	}
+	h.press(key.NameDeleteBackward, 0)
+
+	// Turned off elsewhere (File, Info, or another window): the one
+	// showing goes at once.
+	h.press(key.NameDeleteBackward, 0)
+	h.typeText("f")
+	h.frame()
+	off := proof.CurrentSettings()
+	off.Predict = false
+	proof.ApplySettings(off)
+	h.frame()
+	h.press(key.NameTab, 0)
+	if got := text(); got != "Thank you f\t" {
+		t.Errorf("Tab after predictions were turned off elsewhere: %q", got)
+	}
+	h.press(key.NameDeleteBackward, 0)
+	off.Predict = true
+	proof.ApplySettings(off)
 
 	// The Review menu turns it off for every window, and saves that.
 	if !d.reviewMenu().Items[revPredict].Checked {

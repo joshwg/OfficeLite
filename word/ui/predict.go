@@ -54,6 +54,10 @@ func (d *window) ghostShown() string {
 	if g.text == "" || d.modalOpen() {
 		return ""
 	}
+	if !proof.CurrentSettings().Predict {
+		g.text = "" // turned off, here or in another window
+		return ""
+	}
 	if g.ed != ed || g.version != ed.Version || g.at != ed.Sel.Caret || !ed.Sel.Empty() {
 		g.text = "" // gone for good: coming back to the place does not bring it back
 		return ""
@@ -68,7 +72,9 @@ func (d *window) drawGhost(gtx layout.Context, eng *wl.Engine, cpg *wl.Page, s f
 	if text == "" {
 		return
 	}
-	if c, ok := d.caret(); !ok || c.Page != cpg.Index {
+	// Only where the caret's line is in view: a prediction that cannot
+	// be seen cannot be taken.
+	if c, ok := d.caret(); !ok || c.Page != cpg.Index || !d.caretShown(d.v.size.Y) {
 		return
 	}
 	d.ghost.drawn = eng.DrawAfter(gtx.Ops, d.ed.Sel.Caret, d.caretEOL(), text, ghostColor, s)

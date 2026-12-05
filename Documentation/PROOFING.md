@@ -589,7 +589,11 @@ Words are offered in the spelling of the dictionary language chosen there
 (`organization` or `organisation`).
 
 A prediction shows only where there is room for it on the line, in a
-paragraph's last line, and not in the middle of a paragraph.
+paragraph's last line, and not in the middle of a paragraph. A
+right-aligned paragraph has no room after its last word, so none shows
+there. In a table cell, Tab takes a prediction that is showing and moves
+to the next cell when none is. A prediction that is not on screen (the
+window was scrolled) cannot be taken.
 
 ### In ExcelLite
 
@@ -601,6 +605,10 @@ Delete removes it, and Enter, Tab or an arrow key takes it, written as the
 entry it came from. Numbers and formulas are not completed, and nothing is
 offered from them. The same setting turns it off.
 
+It differs from Excel in two ways: the block of cells is the column's own
+(an empty cell ends it even when the columns beside it are filled), and
+an entry that starts with a figure (`1st quarter`) is not completed.
+
 The grey predictions of WordLite are not offered in a cell: an entry is
 taken whole by Enter, and a guess at the next word should not go into a
 cell unasked.
@@ -608,10 +616,10 @@ cell unasked.
 ### How it works
 
 `common/proof/ngram` counts; it does not understand. Its model
-(`data/en.ngram.gz`, 1.0 MB, embedded) holds 30,000 words, all of them in
+(`data/en.ngram.gz`, 0.9 MB, embedded) holds 30,000 words, all of them in
 the spelling dictionary, and how often each run of two to four of them
 that was common enough to keep turned up in 25 million words of prose:
-news articles from Wikinews and 249 books from Project Gutenberg
+news articles from Wikinews and 240 books from Project Gutenberg
 (`common/proof/ngram/data/README.md` has the sources and their licences).
 For each run of one to three words it keeps the few words that most often
 came next.
@@ -621,9 +629,19 @@ the longest run of words it knows that ends there, and works out each
 candidate word's share of what followed: its share after that run, as far
 as the model kept it, with the part the model did not keep shared out as
 the next shorter run says, down to how common each word is by itself. With
-part of a word typed, the share is taken among the words that start so. A
-word is offered when its share is at least `DefaultGate` (0.8); further
+part of a word typed, the share is taken among the words that start so,
+with the dictionary's other words that start so counted in as rare ones.
+A word is offered when its share is at least `DefaultGate` (0.8); further
 words follow while the share of the whole stays above it.
+
+The share is worked out from the model's own texts and is too hopeful
+about anyone else's: of the predictions it puts at 0.8 to 0.9, about 0.7
+are right on other text. The gate is set by what is measured below, not
+by taking the number at its word.
+
+A word with a capital letter is offered only if both kinds of text the
+model was built from have it, which keeps the names of one time or one
+story out: see `common/proof/ngram/data/README.md`.
 
 ```go
 text := proof.Predict(paragraphTextBeforeCaret) // "" most of the time
@@ -641,22 +659,23 @@ build the model:
 
 | Text | Keys saved | Shown per 100 words | Right |
 |---|---|---|---|
-| News and books kept out of the model (one text in twenty) | 6.5% | 14.6 | 79% |
-| Fund-raising and business letters | 4.1% | 10.5 | 74% |
-| Magazine journalism | 4.3% | 11.1 | 76% |
-| Government reports | 3.9% | 10.9 | 69% |
-| Web text: blogs, reviews, e-mail | 3.7% | 9.5 | 75% |
-| *The Great Gatsby* | 4.1% | 10.6 | 81% |
+| News and books kept out of the model (one text in twenty, 1.2 million words) | 4.5% | 10.8 | 79% |
+| Fund-raising and business letters | 4.1% | 10.6 | 74% |
+| Magazine journalism | 3.9% | 10.8 | 73% |
+| Government reports | 4.5% | 11.6 | 75% |
+| Web text: blogs, reviews, e-mail | 3.5% | 9.5 | 74% |
+| *The Great Gatsby* | 4.1% | 10.7 | 80% |
 | Learners' essays, corrected | 4.7% | 11.1 | 82% |
 
-So about three predictions in four are right, and taking them saves one
-key in twenty-five. That is what counting can do in a megabyte: a model
-four times the size saves about half as much again, with a slightly
-smaller share right, and one that understood the sentence would do better than either.
-Nearly all of it is finishing words; a whole next word is offered a few
+Each text is typed whole (`-limit 0`). So about three predictions in four
+are right, and taking them saves one key in twenty-five. That is what
+counting can do in a megabyte: a model four times the size saves about
+half as much again, with a share right some points lower, and one that
+understood the sentence would do better than either. Nearly all of it is
+finishing words: a whole next word after a space is offered five to ten
 times in ten thousand words. A prediction takes 3 to 6 microseconds, and
 the model 40 milliseconds to read when the first one is asked for. It adds
-1.0 MB to the program and to the browser's download (12.8 MB compressed,
+0.9 MB to the program and to the browser's download (12.7 MB compressed,
 from 11.8).
 
 The letters, journalism and government reports are samples of the Open
@@ -672,12 +691,13 @@ go run ./cmd/proofdata -ngram -heldout FILE   # also writes the texts kept out, 
 go run ./cmd/proofeval -predict -clean FILE
 ```
 
-The builder downloads the Wikinews dump and the books (about 140 MB, kept
+The builder downloads the Wikinews dump and the books (about 150 MB, kept
 in the user cache directory), checks each against a SHA-256 recorded in
 `cmd/proofdata`, and writes the model. The same texts give the same file,
 byte for byte. What is kept (`defaultShape` in `cmd/proofdata/ngram.go`)
 was chosen by building models from 0.5 to 4 MB and measuring each;
-`-shape` builds another size to compare.
+`-shape` builds another size to compare. Building takes about 20 seconds
+and 2 GB of memory.
 
 ## Limitations
 

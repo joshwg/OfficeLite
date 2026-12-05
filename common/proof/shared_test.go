@@ -235,3 +235,49 @@ func TestSharedSpellingOffBeforeGrammar(t *testing.T) {
 		t.Error("RuleOff of no name, or of a-an")
 	}
 }
+
+// TestPredict checks that predictions follow their setting and the
+// language chosen for spelling, and that the setting is saved.
+func TestPredict(t *testing.T) {
+	path := tempSettings(t)
+	const before = "the World Health Organi"
+	for lang, want := range map[Lang]string{EnglishUS: "zation", EnglishGB: "sation", EnglishGBOxford: "zation"} {
+		s := DefaultSettings()
+		s.Lang = lang
+		ApplySettings(s)
+		if got := Predict(before); got != want {
+			t.Errorf("%s: Predict(%q) = %q, want %q", lang, before, got, want)
+		}
+	}
+	if got := Predict("the quick brown "); got != "" {
+		t.Errorf("a prediction where nothing is likely: %q", got)
+	}
+	s := DefaultSettings()
+	if !s.Predict {
+		t.Fatal("predictions are off by default")
+	}
+	s.Predict = false
+	if err := SetSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	if got := Predict(before); got != "" {
+		t.Errorf("with predictions off: %q", got)
+	}
+	if data, _ := os.ReadFile(path); !strings.Contains(string(data), `"proofPredict": false`) {
+		t.Errorf("settings file: %s", data)
+	}
+	if Reload(); CurrentSettings().Predict || Predict(before) != "" {
+		t.Error("the setting was not read back")
+	}
+	// A window's test may stand in for the model, while predictions are on.
+	Predictor = func(string) string { return "x" }
+	defer func() { Predictor = nil }()
+	if got := Predict(before); got != "" {
+		t.Errorf("the stand-in spoke with predictions off: %q", got)
+	}
+	s.Predict = true
+	ApplySettings(s)
+	if got := Predict(before); got != "x" {
+		t.Errorf("the stand-in: %q", got)
+	}
+}

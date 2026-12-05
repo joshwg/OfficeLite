@@ -119,15 +119,8 @@ type Checker struct {
 
 // NewChecker returns a Checker. user is the user's dictionary, or nil.
 func NewChecker(opts Options, user *spell.UserDict) (*Checker, error) {
-	var variant spell.Variant
-	switch opts.Lang {
-	case EnglishUS:
-		variant = spell.US
-	case EnglishGB:
-		variant = spell.GBIse
-	case EnglishGBOxford:
-		variant = spell.GBIze
-	default:
+	variant, ok := variantOf(opts.Lang)
+	if !ok {
 		return nil, fmt.Errorf("proof: no dictionary for language %q", opts.Lang)
 	}
 	sp, err := spell.New(variant, user)

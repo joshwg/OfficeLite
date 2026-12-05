@@ -25,10 +25,13 @@ import (
 type Settings struct {
 	Spelling bool // mark misspelled words as they are typed
 	Options       // Grammar, in here, does the same for the grammar rules
+	Predict  bool // offer the words likely to come next as they are typed (predict.go)
 }
 
 // DefaultSettings are the settings of a new installation.
-func DefaultSettings() Settings { return Settings{Spelling: true, Options: DefaultOptions()} }
+func DefaultSettings() Settings {
+	return Settings{Spelling: true, Options: DefaultOptions(), Predict: true}
+}
 
 // UserDictPath is the file of the user's own words: dictionary.txt next
 // to settings.json, or "" where there is no settings file (the browser),
@@ -48,6 +51,7 @@ var shared struct {
 	settings Settings
 	user     *spell.UserDict
 	checker  *Checker // nil until wanted, or while spelling is off
+	allowed  []bool   // for Predict: the model's words that are right in the language; nil until wanted
 	ignored  []string // IgnoreAll words, given to each new Checker
 	// With a remote (remote.go): what it had at the last sync, the last
 	// sync's error, and a count Reload raises so that a sync begun before
@@ -77,6 +81,7 @@ func load() {
 	flag("proofIgnoreDigits", &s.IgnoreDigits)
 	flag("proofIgnoreAddresses", &s.IgnoreLiterals)
 	flag("proofGrammar", &s.Grammar)
+	flag("proofPredict", &s.Predict)
 	// Someone who turned spelling off before grammar checking existed
 	// wanted no underlines: grammar stays off for them until they turn
 	// it on.
@@ -131,6 +136,7 @@ func ApplySettings(s Settings) {
 	load()
 	shared.settings = s
 	shared.checker = nil
+	shared.allowed = nil
 	shared.gen++
 }
 
@@ -156,6 +162,7 @@ func SaveSettings() error {
 		"proofIgnoreAddresses": s.IgnoreLiterals,
 		"proofGrammar":         s.Grammar,
 		"proofRulesOff":        s.RulesOff,
+		"proofPredict":         s.Predict,
 	})
 }
 
@@ -318,7 +325,7 @@ func Changed() {
 func Reload() {
 	shared.Lock()
 	defer shared.Unlock()
-	shared.loaded, shared.checker, shared.user, shared.ignored = false, nil, nil, nil
+	shared.loaded, shared.checker, shared.allowed, shared.user, shared.ignored = false, nil, nil, nil, nil
 	shared.base, shared.remoteErr = base{}, nil
 	shared.epoch++
 	shared.gen++

@@ -18,7 +18,10 @@ import (
 func Predict(before string) string {
 	shared.Lock()
 	load()
-	on, allowed := shared.settings.Predict, shared.allowed
+	on, allowed, gen := shared.settings.Predict, shared.allowed, shared.gen
+	if shared.allowedGen != gen {
+		allowed = nil // the language or the user's words changed since
+	}
 	lang, user := shared.settings.Lang, shared.user
 	shared.Unlock()
 	if !on {
@@ -31,9 +34,13 @@ func Predict(before string) string {
 	if err != nil {
 		return ""
 	}
+	dict, err := spell.English()
+	if err != nil {
+		return ""
+	}
 	if allowed == nil {
-		// Once per language chosen: which of the model's words are
-		// right in it.
+		// Once per language chosen and per change of the user's
+		// dictionary: which of the model's words are right.
 		variant, ok := variantOf(lang)
 		if !ok {
 			return ""
@@ -44,12 +51,12 @@ func Predict(before string) string {
 		}
 		allowed = m.Allowed(sp.Correct)
 		shared.Lock()
-		if shared.settings.Lang == lang {
-			shared.allowed = allowed
+		if shared.gen == gen { // nothing changed meanwhile
+			shared.allowed, shared.allowedGen = allowed, gen
 		}
 		shared.Unlock()
 	}
-	return m.Predict(before, ngram.Options{Allowed: allowed})
+	return m.Predict(before, ngram.Options{Allowed: allowed, Others: dict.CountPrefix})
 }
 
 // Predictor, if set, predicts in place of the model while predictions

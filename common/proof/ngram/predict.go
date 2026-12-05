@@ -21,6 +21,12 @@ type Options struct {
 	// MinChars is the least number of characters worth offering, spaces
 	// aside: taking a prediction costs a key. 0 means DefaultMinChars.
 	MinChars int
+	// Others, if set, returns how many words there are that start with
+	// typed, in the model or not (the spelling dictionary's count). The
+	// model has only the commoner words: when one of its words is the
+	// only one of them that starts as typed, the rarer words that do so
+	// too are still what the writer may mean.
+	Others func(typed string) int
 	// Allowed, if set, says which words the writer may mean, by id (see
 	// Model.Allowed): those of the writer's spelling variant. The others
 	// are neither offered nor counted as what might have been meant, so
@@ -41,6 +47,9 @@ const (
 	// tailBytes is how much text before the caret Predict reads: more
 	// than MaxOrder words need.
 	tailBytes = 240
+	// otherCount is the count each word that the model lacks is taken
+	// to have: the builder leaves out words seen less often than this.
+	otherCount = 8
 	// doubt is added to the count of a run of words before the shares
 	// of what followed it are taken, so that a run seen a few times does
 	// not speak with certainty.
@@ -149,32 +158,40 @@ func (m *Model) Predict(before string, opt Options) string {
 		if l, changed := Lower(typed + "x"); changed && starts {
 			alt = l[:len(l)-1]
 		}
-		id, p, ok := m.best(ctx, typed, alt, opt.Allowed)
+		id, p, ok := m.best(ctx, typed, alt, opt)
 		if !ok {
 			return ""
 		}
 		share = p
 		word := m.words[id]
-		if len(word) == len(typed) {
+		// What is typed of it: as typed, or in small letters, which may
+		// be shorter in bytes (İs for is).
+		n := len(typed)
+		if !strings.HasPrefix(word, typed) {
+			n = len(alt)
+		}
+		if len(word) == n {
 			// The word is complete as typed: what comes after it?
 		} else {
 			if share < gate {
 				return ""
 			}
-			out.WriteString(word[len(typed):])
+			out.WriteString(word[n:])
 			words++
 		}
 		ctx = push(ctx, id)
 	}
 	for words < maxWords {
-		id, p, ok := m.best(ctx, "", "", opt.Allowed)
+		id, p, ok := m.best(ctx, "", "", opt)
 		if share *= p; !ok || share < gate {
 			break
 		}
 		word := m.words[id]
 		if out.Len() == 0 {
-			// The first thing offered: after a space, unless one is there.
-			if r, _ := utf8.DecodeLastRuneInString(before); before != "" && !unicode.IsSpace(r) {
+			// The first thing offered: after a space, unless one is
+			// there or none belongs (after an opening bracket or
+			// quotation mark).
+			if needsSpace(before) {
 				out.WriteByte(' ')
 			}
 			if starts && typed == "" {
@@ -196,6 +213,22 @@ func (m *Model) Predict(before string, opt Options) string {
 		return ""
 	}
 	return out.String()
+}
+
+// needsSpace reports whether a word put after before wants a space in
+// front of it.
+func needsSpace(before string) bool {
+	r, size := utf8.DecodeLastRuneInString(before)
+	switch {
+	case before == "", unicode.IsSpace(r), strings.ContainsRune("([{“‘", r):
+		return false
+	case r == '"' || r == '\'':
+		// A straight quotation mark opens after a space, a bracket or
+		// nothing, and closes after anything else.
+		p, _ := utf8.DecodeLastRuneInString(before[:len(before)-size])
+		return !(len(before) == size || unicode.IsSpace(p) || strings.ContainsRune("([{", p))
+	}
+	return true
 }
 
 func firstRune(s string) rune {
@@ -239,7 +272,8 @@ func (m *Model) wordID(word string, starts bool) uint16 {
 // next shorter run of the context says, and so on down to how common
 // each word is by itself. With some of the word typed, the chance is
 // taken among the words that start so.
-func (m *Model) best(ctx []uint16, typed, alt string, allowed []bool) (id uint16, share float64, ok bool) {
+func (m *Model) best(ctx []uint16, typed, alt string, opt Options) (id uint16, share float64, ok bool) {
+	allowed := opt.Allowed
 	fits := func(w uint16) bool {
 		if w < firstWord || allowed != nil && !allowed[w] {
 			return false
@@ -291,7 +325,9 @@ func (m *Model) best(ctx []uint16, typed, alt string, allowed []bool) (id uint16
 		}
 		var top uint16
 		sum, most := 0.0, -1.0
+		have := 0 // the model's words that start so, allowed or not
 		m.each(typed, alt, func(w uint16) {
+			have++
 			c := float64(Counts[one.code[w]])
 			if allowed != nil && !allowed[w] {
 				return
@@ -303,8 +339,19 @@ func (m *Model) best(ctx []uint16, typed, alt string, allowed []bool) (id uint16
 		if most >= 0 {
 			cands = append(cands, top)
 		}
-		// Words the model does not have may start so too.
-		fitting = min((sum+float64(Counts[one.code[Unknown]])*sum/m.total)/base, 1)
+		// Words the model does not have may start so too: those the
+		// caller knows of, each seen a few times, and for the rest a
+		// part of all the unknown words as large as such words' part of
+		// the known ones.
+		others := 0.0
+		if opt.Others != nil {
+			n := opt.Others(typed)
+			if alt != "" && alt != typed {
+				n += opt.Others(alt)
+			}
+			others = otherCount * float64(max(n-have, 0))
+		}
+		fitting = min((sum+others+float64(Counts[one.code[Unknown]])*sum/m.total)/base, 1)
 	} else {
 		fitting = 1
 	}

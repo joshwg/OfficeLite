@@ -249,6 +249,26 @@ func TestPredict(t *testing.T) {
 			t.Errorf("%s: Predict(%q) = %q, want %q", lang, before, got, want)
 		}
 	}
+	// The user's own words count as right: with the British spelling
+	// added to an American dictionary, the word could be either, and the
+	// filter worked out before the word was added is not used again.
+	us := DefaultSettings()
+	ApplySettings(us)
+	if got := Predict(before); got != "zation" {
+		t.Fatalf("American: %q", got)
+	}
+	if err := AddToDictionary("Organisation"); err != nil {
+		t.Fatal(err)
+	}
+	if got := Predict(before); got == "zation" {
+		t.Errorf("after adding Organisation to the dictionary: still %q", got)
+	}
+	if err := RemoveFromDictionary("Organisation"); err != nil {
+		t.Fatal(err)
+	}
+	if got := Predict(before); got != "zation" {
+		t.Errorf("after removing it again: %q", got)
+	}
 	if got := Predict("the quick brown "); got != "" {
 		t.Errorf("a prediction where nothing is likely: %q", got)
 	}

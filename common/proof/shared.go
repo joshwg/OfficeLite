@@ -51,8 +51,11 @@ var shared struct {
 	settings Settings
 	user     *spell.UserDict
 	checker  *Checker // nil until wanted, or while spelling is off
-	allowed  []bool   // for Predict: the model's words that are right in the language; nil until wanted
-	ignored  []string // IgnoreAll words, given to each new Checker
+	// For Predict: the model's words that are right in the language,
+	// and the gen they were worked out at; nil until wanted.
+	allowed    []bool
+	allowedGen int
+	ignored    []string // IgnoreAll words, given to each new Checker
 	// With a remote (remote.go): what it had at the last sync, the last
 	// sync's error, and a count Reload raises so that a sync begun before
 	// it is dropped.

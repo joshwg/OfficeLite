@@ -328,6 +328,31 @@ func TestPredict(t *testing.T) {
 	if got := m.Predict(long, Options{Gate: 0.4, MaxWords: 1}); got != "for" {
 		t.Errorf("after a long paragraph: %q", got)
 	}
+	// A capital whose small letter is shorter in bytes (İ, i): the rest
+	// of the word is cut by what matched.
+	if got := m.Predict("It is late. İ", Options{Gate: 0.01, MinChars: 1}); got != "" && !strings.HasPrefix("is", "i") {
+		t.Errorf("after İ: %q", got)
+	}
+	for _, s := range []string{"İs", "İ", "It was. İs", "İt", "ǅe"} {
+		m.Predict(s, Options{Gate: 0.01, MinChars: 1}) // must not panic
+	}
+	// The other words that start so, which the model lacks, count
+	// against the one it has.
+	// (Where nothing before it says more: after an unknown word.)
+	crowded := Options{Gate: 0.3, MaxWords: 1, Others: func(string) int { return 1000 }}
+	if got, alone := m.Predict("zebra rep", crowded), m.Predict("zebra rep", Options{Gate: 0.3, MaxWords: 1}); got != "" || alone != "ort" {
+		t.Errorf("\"rep\" among a thousand other words: %q, alone: %q", got, alone)
+	}
+	// A space goes before a next word, but not after an opening bracket
+	// or quotation mark.
+	for before, want := range map[string]bool{
+		"": false, "you ": false, "you": true, "you,": true, "you.": true, "(": false, "you (": false, "said, \"": false,
+		"said, “": false, "\"": false, "said \"no\"": true, "the '": false, "dogs'": true, "you)": true, "[": false,
+	} {
+		if got := needsSpace(before); got != want {
+			t.Errorf("needsSpace(%q) = %v", before, got)
+		}
+	}
 	// A "word" longer than what is read of the paragraph.
 	if got := m.Predict(strings.Repeat("hyphenated-", 60)+"word", Options{Gate: 0.01}); got != "" {
 		t.Errorf("after one very long word: %q", got)
@@ -412,7 +437,7 @@ func TestPredictAnything(t *testing.T) {
 	if m, err := English(); err == nil {
 		models = append(models, m)
 	}
-	pieces := []string{"the", "The", "Thank you", "a", "I", "é", "你", "\xff", "\x00", " ", "  ", "\n", ".", ". ", ",", "'", "’", "-", "--", "(", "$", "9", "3.5",
+	pieces := []string{"the", "The", "Thank you", "a", "I", "İ", "İs", "K", "é", "你", "\xff", "\x00", " ", "  ", "\n", ".", ". ", ",", "'", "’", "-", "--", "(", "$", "9", "3.5",
 		"B2B", "NASA", "x", "well-", "don'", "report", "U.S.", "!", "?", "\t", " ", "￼", "Mr. ", "e.g. "}
 	rng := rand.New(rand.NewPCG(1, 2))
 	for range 30000 {

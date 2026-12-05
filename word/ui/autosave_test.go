@@ -38,7 +38,12 @@ func (h *harness) startAutoSave(path string) *autosave.ManualClock {
 	d.startAutoSave()
 	clock := autosave.NewManualClock()
 	d.as.Saver.Clock = clock
-	h.t.Cleanup(d.as.Saver.Close)
+	// Close doesn't wait for a save being written: wait, before the
+	// test's directory is removed.
+	h.t.Cleanup(func() {
+		d.as.Saver.Close()
+		d.as.Saver.Wait()
+	})
 	h.frame()
 	return clock
 }

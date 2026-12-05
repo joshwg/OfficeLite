@@ -33,7 +33,12 @@ func (h *harness) startRecover(dir string) {
 	d.ar.saver.Dir = dir
 	d.ar.saver.Interval = func() time.Duration { return 5 * time.Millisecond }
 	d.ar.saver.Start()
-	h.t.Cleanup(d.ar.saver.Close)
+	// Close only queues the copy's removal: wait for it, and for a copy
+	// still being written, before the test's directory is removed.
+	h.t.Cleanup(func() {
+		d.ar.saver.Close()
+		d.ar.saver.Wait()
+	})
 }
 
 // waitRecover runs the window's posted calls (the timer's ticks) and

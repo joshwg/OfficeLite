@@ -594,6 +594,8 @@ func (d *window) previewMouse(what string) {
 	switch what {
 	case "spelling":
 		d.previewSpelling(caretPt)
+	case "prediction":
+		d.previewPrediction() // predict.go
 	case "context":
 		if tb != nil {
 			if a, _, ok := ed.CellBounds(tb.Rows[0].Cells[0]); ok {

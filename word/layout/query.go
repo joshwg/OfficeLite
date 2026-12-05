@@ -1,7 +1,10 @@
 package layout
 
 import (
+	"image/color"
 	"math"
+
+	"gioui.org/op"
 
 	"officelite/word/model"
 )
@@ -355,6 +358,37 @@ func (e *Engine) TextSpans(pg *Page, a, b model.Pos) []Span {
 		out = append(out, Span{X0: pl.X + x0, X1: pl.X + x1, Base: pl.Y + l.Baseline, Size: size})
 	}
 	return out
+}
+
+// DrawAfter draws text right after the caret position p, in the font of
+// the character before it and in colour col: text offered to the writer
+// that is not in the document (a prediction). It draws on the page p is
+// on, at the current origin, scaled by scale, and reports whether it drew:
+// it does not when there is no text before p on its line to take the font
+// from, or when the text would run past the line's right edge.
+func (e *Engine) DrawAfter(ops *op.Ops, p model.Pos, eol bool, text string, col color.NRGBA, scale float64) bool {
+	pl, ok := e.lineForEOL(p, eol)
+	if !ok || text == "" {
+		return false
+	}
+	l := pl.Line
+	var st *TextStyle
+	for k := range l.Items {
+		if it := &l.Items[k]; it.Kind == ItemText && it.St != nil && p.Off > it.Off && p.Off <= it.Off+it.N {
+			st = it.St
+		}
+	}
+	if st == nil || st.Hidden {
+		return false
+	}
+	ghost := *st
+	ghost.Color, ghost.Underline, ghost.Strike, ghost.Highlight = col, false, false, color.NRGBA{}
+	x := xAt(pl, p.Off)
+	if x+e.m.measure(&ghost, text).width > l.Right {
+		return false
+	}
+	e.drawText(ops, &ghost, text, (pl.X+x)*scale, (pl.Y+l.Baseline-ghost.Shift)*scale, scale, nil)
+	return true
 }
 
 // ParaCount is the number of paragraphs laid out.

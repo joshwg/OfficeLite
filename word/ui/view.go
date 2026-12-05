@@ -486,6 +486,9 @@ func (d *window) docKeys(gtx layout.Context) {
 			d.imeEdit(e.Range, e.Text)
 			d.v.hasGoal = false
 			d.edited()
+			if e.Text != "" {
+				d.predictTyped() // predict.go
+			}
 		case transfer.DataEvent:
 			r := e.Open()
 			b, err := io.ReadAll(r)
@@ -516,6 +519,12 @@ func (d *window) key(gtx layout.Context, e key.Event) {
 	ctrl := e.Modifiers.Contain(key.ModShortcut)
 	keepGoal := false
 	endEOL := false // the caret's new end-of-line affinity
+	// Tab and Right Arrow take the prediction showing after the caret.
+	if (e.Name == key.NameTab || e.Name == key.NameRightArrow) && !ctrl && !shift && d.takeGhost() {
+		d.v.hasGoal = false
+		d.edited()
+		return
+	}
 	switch e.Name {
 	case key.NameLeftArrow:
 		ed.Move(-1, ctrl, shift)

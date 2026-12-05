@@ -7,17 +7,19 @@ package gui
 import (
 	"image"
 	"log"
+	"strconv"
 
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/unit"
 
 	"officelite/common/proof"
+	"officelite/common/proof/grammar"
 )
 
 // proofingDrops are the Proofing settings' drop-downs, in row order.
 type proofingDrops struct {
-	spelling, lang, upper, digits, addresses DropDown
+	spelling, lang, upper, digits, addresses, grammar, rules DropDown
 }
 
 // ProofingRows are the Info page's Proofing settings.
@@ -64,6 +66,32 @@ func (b *Backstage) ProofingRows(th *Theme) []layout.Widget {
 		}
 	}
 	gap := layout.Spacer{Height: 6}.Layout
+	// The grammar rules turned off with "Don't Check This Rule":
+	// choosing one turns it on again.
+	var off []*grammar.Rule
+	for _, r := range grammar.Rules() {
+		if proof.RuleOff(r.Name) {
+			off = append(off, r)
+		}
+	}
+	offItems := make([]DropItem, len(off))
+	for i, r := range off {
+		offItems[i].Label = r.Title + ": " + r.About
+	}
+	offLabel := "None"
+	if len(off) > 0 {
+		offLabel = strconv.Itoa(len(off)) + " off: choose one to turn it on"
+	}
+	rulesRow := row("Grammar rules turned off", &b.proofing.rules, 300, offLabel, offItems, func(i int) {
+		name := off[i].Name
+		proof.SetRuleOff(name, false)
+		proof.Async(func() {
+			if err := proof.SaveSettings(); err != nil {
+				log.Printf("save Proofing settings: %v", err)
+			}
+		})
+	})
+	b.proofing.rules.ListWidth = 520
 	return []layout.Widget{
 		th.Heading("Proofing"),
 		row("Check spelling as you type", &b.proofing.spelling, 80, state(cur.Spelling), onOff,
@@ -80,7 +108,12 @@ func (b *Backstage) ProofingRows(th *Theme) []layout.Widget {
 		gap,
 		row("Ignore internet and file addresses", &b.proofing.addresses, 80, state(cur.IgnoreLiterals), onOff,
 			func(i int) { set(func(s *proof.Settings) { s.IgnoreLiterals = i == 1 }) }),
-		th.Paragraph("Misspelled words get a red wavy underline; right-click one for suggestions. "+
+		gap,
+		row("Check grammar as you type", &b.proofing.grammar, 80, state(cur.Grammar), onOff,
+			func(i int) { set(func(s *proof.Settings) { s.Grammar = i == 1 }) }),
+		gap,
+		rulesRow,
+		th.Paragraph("Misspelled words get a red wavy underline and grammar mistakes a blue double one; right-click one for corrections. "+
 			"Words you add are kept "+proof.DictionaryPlace()+".", MutedText),
 	}
 }

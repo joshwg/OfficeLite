@@ -207,15 +207,24 @@ func BenchmarkCheck(b *testing.B) {
 // corrections, and that a rule's find on a misspelled word is left out.
 func TestGrammarOption(t *testing.T) {
 	const s = "Their is a apple and a teh, i think. Its a zorblax."
-	plain := checker(t, DefaultOptions(), nil)
-	for _, is := range plain.Check(s) {
+	opts := DefaultOptions()
+	opts.Grammar = false
+	for _, is := range checker(t, opts, nil).Check(s) {
 		if is.Kind != Spelling {
-			t.Fatalf("grammar is off by default, but got %+v", is)
+			t.Fatalf("grammar is off, but got %+v", is)
 		}
 	}
-	opts := DefaultOptions()
-	opts.Grammar = true
-	c := checker(t, opts, nil)
+	opts = DefaultOptions()
+	// Without spelling, and with a rule turned off.
+	opts.NoSpelling, opts.RulesOff = true, "a-an,lowercase-i"
+	var only []string
+	for _, is := range checker(t, opts, nil).Check(s) {
+		only = append(only, is.Rule)
+	}
+	if !reflect.DeepEqual(only, []string{"their-there", "its-its"}) {
+		t.Errorf("grammar only, two rules off: %v", only)
+	}
+	c := checker(t, DefaultOptions(), nil)
 	var got []string
 	last := 0
 	runes := []rune(s)

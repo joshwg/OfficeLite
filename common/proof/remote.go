@@ -48,6 +48,8 @@ const (
 	keyUpper     = "ignoreUpper"
 	keyDigits    = "ignoreDigits"
 	keyAddresses = "ignoreAddresses"
+	keyGrammar   = "grammar"
+	keyRulesOff  = "rulesOff"
 	keyWords     = "words"
 )
 
@@ -71,6 +73,11 @@ func decodeStored(obj map[string]json.RawMessage, s Settings) (Settings, []strin
 	flag(keyUpper, &s.IgnoreUpper)
 	flag(keyDigits, &s.IgnoreDigits)
 	flag(keyAddresses, &s.IgnoreLiterals)
+	flag(keyGrammar, &s.Grammar)
+	var off string
+	if json.Unmarshal(obj[keyRulesOff], &off) == nil && obj[keyRulesOff] != nil {
+		s.RulesOff = cleanRules(off)
+	}
 	var lang string
 	if json.Unmarshal(obj[keyLanguage], &lang) == nil {
 		for _, l := range Langs {
@@ -142,6 +149,8 @@ func syncRemote() error {
 	set(keyUpper, local.IgnoreUpper != old.settings.IgnoreUpper, func() { merged.IgnoreUpper = local.IgnoreUpper }, local.IgnoreUpper)
 	set(keyDigits, local.IgnoreDigits != old.settings.IgnoreDigits, func() { merged.IgnoreDigits = local.IgnoreDigits }, local.IgnoreDigits)
 	set(keyAddresses, local.IgnoreLiterals != old.settings.IgnoreLiterals, func() { merged.IgnoreLiterals = local.IgnoreLiterals }, local.IgnoreLiterals)
+	set(keyGrammar, local.Grammar != old.settings.Grammar, func() { merged.Grammar = local.Grammar }, local.Grammar)
+	set(keyRulesOff, local.RulesOff != old.settings.RulesOff, func() { merged.RulesOff = local.RulesOff }, local.RulesOff)
 
 	// The words: the server's, plus those added here, less those removed
 	// here.
@@ -181,6 +190,8 @@ func syncRemote() error {
 	keep(now.IgnoreUpper != local.IgnoreUpper, func() { final.IgnoreUpper = now.IgnoreUpper })
 	keep(now.IgnoreDigits != local.IgnoreDigits, func() { final.IgnoreDigits = now.IgnoreDigits })
 	keep(now.IgnoreLiterals != local.IgnoreLiterals, func() { final.IgnoreLiterals = now.IgnoreLiterals })
+	keep(now.Grammar != local.Grammar, func() { final.Grammar = now.Grammar })
+	keep(now.RulesOff != local.RulesOff, func() { final.RulesOff = now.RulesOff })
 	was := map[string]struct{}{}
 	for _, w := range localWords {
 		was[w] = struct{}{}

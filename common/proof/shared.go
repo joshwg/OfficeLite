@@ -3,7 +3,8 @@
 // left alone, the user's dictionary and the words ignored for now. The
 // settings are kept in settings.json next to AutoRecover's and AutoSave's
 // (keys proofSpelling, proofLanguage, proofIgnoreUpper, proofIgnoreDigits,
-// proofIgnoreAddresses), and the user's dictionary in dictionary.txt in
+// proofIgnoreAddresses, proofGrammar, proofRulesOff), and the user's
+// dictionary in dictionary.txt in
 // the same directory. The browser build has neither file and keeps both
 // on the web server (remote.go).
 
@@ -11,16 +12,19 @@ package proof
 
 import (
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 
 	"officelite/common/autorecover"
+	"officelite/common/proof/grammar"
 	"officelite/common/proof/spell"
 )
 
 // Settings are the user's proofing settings.
 type Settings struct {
 	Spelling bool // mark misspelled words as they are typed
-	Options
+	Options       // Grammar, in here, does the same for the grammar rules
 }
 
 // DefaultSettings are the settings of a new installation.
@@ -72,6 +76,10 @@ func load() {
 	flag("proofIgnoreUpper", &s.IgnoreUpper)
 	flag("proofIgnoreDigits", &s.IgnoreDigits)
 	flag("proofIgnoreAddresses", &s.IgnoreLiterals)
+	flag("proofGrammar", &s.Grammar)
+	if v, ok := autorecover.Setting("proofRulesOff").(string); ok {
+		s.RulesOff = cleanRules(v)
+	}
 	if v, ok := autorecover.Setting("proofLanguage").(string); ok {
 		for _, l := range Langs {
 			if string(l.Lang) == v {
@@ -140,7 +148,39 @@ func SaveSettings() error {
 		"proofIgnoreUpper":     s.IgnoreUpper,
 		"proofIgnoreDigits":    s.IgnoreDigits,
 		"proofIgnoreAddresses": s.IgnoreLiterals,
+		"proofGrammar":         s.Grammar,
+		"proofRulesOff":        s.RulesOff,
 	})
+}
+
+// cleanRules is a list of rule names with commas between, as stored in
+// Options.RulesOff: the names that are rules, each once, in order.
+func cleanRules(list string) string {
+	var names []string
+	for _, r := range grammar.Rules() {
+		if slices.Contains(strings.Split(list, ","), r.Name) {
+			names = append(names, r.Name)
+		}
+	}
+	return strings.Join(names, ",")
+}
+
+// RuleOff reports whether the grammar rule named name is turned off.
+func RuleOff(name string) bool {
+	return slices.Contains(strings.Split(CurrentSettings().RulesOff, ","), name)
+}
+
+// SetRuleOff turns one grammar rule off or on for every window, without
+// saving (see ApplySettings).
+func SetRuleOff(name string, off bool) {
+	s := CurrentSettings()
+	names := strings.Split(s.RulesOff, ",")
+	names = slices.DeleteFunc(names, func(n string) bool { return n == name })
+	if off {
+		names = append(names, name)
+	}
+	s.RulesOff = cleanRules(strings.Join(names, ","))
+	ApplySettings(s)
 }
 
 // background counts the goroutines started by Async.
@@ -162,18 +202,20 @@ func Async(f func()) {
 func Wait() { background.Wait() }
 
 // Shared returns the Checker for the current settings, or nil while
-// spelling is off, and a number that changes whenever earlier answers
+// spelling and grammar are both off, and a number that changes whenever earlier answers
 // may be out of date (a setting, the user dictionary or the ignored
 // words changed): a window keeps what Check returned until then.
 func Shared() (c *Checker, gen int) {
 	shared.Lock()
 	defer shared.Unlock()
 	load()
-	if !shared.settings.Spelling {
+	if !shared.settings.Spelling && !shared.settings.Grammar {
 		return nil, shared.gen
 	}
 	if shared.checker == nil {
-		c, err := NewChecker(shared.settings.Options, shared.user)
+		opts := shared.settings.Options
+		opts.NoSpelling = !shared.settings.Spelling
+		c, err := NewChecker(opts, shared.user)
 		if err != nil {
 			return nil, shared.gen
 		}

@@ -54,12 +54,19 @@ func TestSharedSettings(t *testing.T) {
 		t.Errorf("settings file: %s", data)
 	}
 
-	// Off: no checker.
+	// Spelling off: nothing misspelled is reported. Grammar off too: no
+	// checker at all.
 	s.Spelling = false
 	SetSettings(s)
-	if c, _ := Shared(); c != nil {
-		t.Error("a checker while spelling is off")
+	if c, _ := Shared(); c == nil || len(flagged(c, "teh colour")) != 0 {
+		t.Error("spelling reported while it is off")
 	}
+	s.Grammar = false
+	SetSettings(s)
+	if c, _ := Shared(); c != nil {
+		t.Error("a checker while spelling and grammar are off")
+	}
+	s.Grammar = true
 	// A language the file names but we lack keeps the default.
 	autorecover.SaveSetting("proofLanguage", "tlh")
 	autorecover.SaveSetting("proofSpelling", "yes") // not a bool
@@ -148,5 +155,58 @@ func TestSharedSaveOrder(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(path); !strings.Contains(string(data), "proofIgnoreAddresses") {
 		t.Errorf("settings file: %s", data)
+	}
+}
+
+// Grammar is on by default, can be had without spelling, is saved with
+// the rules turned off, and a rule turned off stops being reported.
+func TestSharedGrammar(t *testing.T) {
+	path := tempSettings(t)
+	const text = "Their is a apple and a teh."
+	kinds := func() (spelling, grammar int) {
+		c, _ := Shared()
+		if c == nil {
+			return 0, 0
+		}
+		for _, is := range c.Check(text) {
+			if is.Kind == Grammar {
+				grammar++
+			} else {
+				spelling++
+			}
+		}
+		return
+	}
+	if s, g := kinds(); s != 1 || g != 2 {
+		t.Fatalf("defaults: %d spelling, %d grammar", s, g)
+	}
+	_, gen := Shared()
+	SetRuleOff("a-an", true)
+	SetRuleOff("no-such-rule", true)
+	if _, gen2 := Shared(); gen2 == gen {
+		t.Error("turning a rule off did not change the generation")
+	}
+	if s, g := kinds(); s != 1 || g != 1 {
+		t.Errorf("a-an off: %d spelling, %d grammar", s, g)
+	}
+	set := CurrentSettings()
+	set.Spelling = false
+	if err := SetSettings(set); err != nil {
+		t.Fatal(err)
+	}
+	if s, g := kinds(); s != 0 || g != 1 {
+		t.Errorf("spelling off: %d spelling, %d grammar", s, g)
+	}
+	Reload()
+	if got := CurrentSettings(); got.Spelling || !got.Grammar || got.RulesOff != "a-an" {
+		t.Errorf("read back %+v", got)
+	}
+	if data, _ := os.ReadFile(path); !strings.Contains(string(data), `"proofRulesOff": "a-an"`) {
+		t.Errorf("settings file: %s", data)
+	}
+	set.Grammar = false
+	SetSettings(set)
+	if c, _ := Shared(); c != nil {
+		t.Error("a checker with spelling and grammar both off")
 	}
 }

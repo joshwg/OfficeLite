@@ -304,3 +304,82 @@ func TestSpellingSpecialText(t *testing.T) {
 		t.Errorf("marked %v, want %v", got, want)
 	}
 }
+
+// TestGrammarAsYouType checks grammar mistakes in the page: they are
+// found beside the misspelled words, their menu has the rule's title, the
+// correction and Don't Check This Rule, the correction is one undoable
+// step, and the Review menu's switch turns them off alone.
+func TestGrammarAsYouType(t *testing.T) {
+	h := spellHarness(t)
+	d := h.d
+	h.typeText("Their is a apple and teh pear here ")
+	h.frame()
+	var kinds []string
+	for _, is := range d.spellShown(0) {
+		if is.kind == proof.Grammar {
+			kinds = append(kinds, is.rule+":"+is.word)
+		} else {
+			kinds = append(kinds, "spelling:"+is.word)
+		}
+	}
+	if want := []string{"their-there:Their", "a-an:a", "spelling:teh"}; !reflect.DeepEqual(kinds, want) {
+		t.Fatalf("found %v, want %v", kinds, want)
+	}
+
+	// The menu on "a": title, correction, the rule's switch, then Cut.
+	d.ed.SetCaret(model.Pos{Off: 10}, false)
+	d.openContextMenu(h.at(d.ed.Sel.Caret).Round())
+	items := d.v.m.items
+	labels := menuLabels(d)
+	if items[0].Label != "A or an" || !items[0].Disabled || items[0].Tip == "" || items[1].Label != "an" ||
+		labels["Don't Check This Rule"] != 3 || labels["Ignore All"] != 0 || labels["Cut"] < 4 {
+		t.Fatalf("menu on a grammar mistake: %+v", items[:min(len(items), 6)])
+	}
+	d.v.m.acts[1]()
+	d.edited()
+	if got := d.ed.Para(0).Text(); got != "Their is an apple and teh pear here " {
+		t.Errorf("after the correction: %q", got)
+	}
+	if got := d.ed.UndoLabels()[0]; got != "Grammar" {
+		t.Errorf("undo label %q", got)
+	}
+	d.ed.Undo()
+	d.edited()
+
+	// Don't Check This Rule: that rule's marks go, in this and every
+	// window, and the setting is saved.
+	d.ed.SetCaret(model.Pos{Off: 2}, false)
+	d.openContextMenu(h.at(d.ed.Sel.Caret).Round())
+	if d.v.m.items[1].Label != "There" {
+		t.Fatalf("menu on Their: %+v", d.v.m.items[:3])
+	}
+	d.v.m.acts[menuLabels(d)["Don't Check This Rule"]]()
+	d.edited()
+	h.saved()
+	if !proof.RuleOff("their-there") || len(d.spellShown(0)) != 2 {
+		t.Errorf("after Don't Check This Rule: off %v, %d marks", proof.RuleOff("their-there"), len(d.spellShown(0)))
+	}
+	if proof.Reload(); !proof.RuleOff("their-there") {
+		t.Error("the rule's switch was not saved")
+	}
+
+	// Grammar off: only spelling is left; spelling off too: nothing.
+	if !d.reviewMenu().Items[revGrammar].Checked {
+		t.Error("Check Grammar as You Type is not checked")
+	}
+	d.reviewChosen(revGrammar)
+	h.saved()
+	if got := d.spellShown(0); len(got) != 1 || got[0].kind != proof.Spelling {
+		t.Errorf("with grammar off: %+v", got)
+	}
+	d.reviewChosen(revSpelling)
+	h.saved()
+	if got := d.spellShown(0); got != nil {
+		t.Errorf("with both off: %+v", got)
+	}
+	d.reviewChosen(revGrammar)
+	h.saved()
+	if got := d.spellShown(0); len(got) != 1 || got[0].kind != proof.Grammar {
+		t.Errorf("grammar alone: %+v", got)
+	}
+}

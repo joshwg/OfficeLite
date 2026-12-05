@@ -172,7 +172,7 @@ func TestRemoteLoadFails(t *testing.T) {
 	if err := AddToDictionary("delta"); err != nil {
 		t.Fatal(err)
 	}
-	want := Settings{Spelling: false, Options: Options{Lang: EnglishGB, IgnoreUpper: false, IgnoreDigits: false, IgnoreLiterals: true}}
+	want := Settings{Spelling: false, Options: Options{Lang: EnglishGB, IgnoreUpper: false, IgnoreDigits: false, IgnoreLiterals: true, Grammar: true}}
 	if got := CurrentSettings(); got != want {
 		t.Errorf("settings %+v, want %+v", got, want)
 	}
@@ -347,5 +347,35 @@ func TestRemoteReloadDuringSync(t *testing.T) {
 	start()
 	if got := CurrentSettings(); got.Lang != EnglishGB {
 		t.Errorf("after Reload: %+v", got)
+	}
+}
+
+// The grammar switch and the rules turned off are settings like the
+// others: stored when changed, read back, and merged by field.
+func TestRemoteGrammar(t *testing.T) {
+	f := &fakeRemote{data: []byte(`{"grammar":false,"rulesOff":"a-an,no-such-rule,then-than"}`)}
+	useRemote(t, f)
+	start()
+	if got := CurrentSettings(); got.Grammar || got.RulesOff != "then-than,a-an" {
+		t.Fatalf("read %+v", got)
+	}
+	SetRuleOff("a-an", false)
+	SetRuleOff("its-its", true)
+	if !RuleOff("its-its") || RuleOff("a-an") || !RuleOff("then-than") {
+		t.Errorf("rules off: %q", CurrentSettings().RulesOff)
+	}
+	if err := SaveSettings(); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.get(); got != `{"grammar":false,"rulesOff":"its-its,then-than"}` {
+		t.Errorf("stored %s", got)
+	}
+	s := CurrentSettings()
+	s.Grammar = true
+	if err := SetSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.get(); got != `{"grammar":true,"rulesOff":"its-its,then-than"}` {
+		t.Errorf("stored %s", got)
 	}
 }

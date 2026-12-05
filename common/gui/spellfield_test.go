@@ -170,6 +170,34 @@ func TestSpellField(t *testing.T) {
 		t.Errorf("after Ignore All: %v", got)
 	}
 
+	// A grammar mistake: its menu has the rule's title, the correction
+	// and the rule's switch; the correction replaces the range.
+	ed.SetText("I ate a apple.")
+	frame()
+	if got := sp.Issues(); len(got) != 1 || got[0].Kind != proof.Grammar || got[0].Rule != "a-an" {
+		t.Fatalf("grammar in a box: %+v", got)
+	}
+	rightClick(6, 7)
+	if items := menu.menu.items; !sp.MenuOpen() || items[0].Label != "A or an" || !items[0].Disabled || items[1].Label != "an" ||
+		items[len(items)-1].Label != "Don't Check This Rule" {
+		t.Fatalf("grammar menu: %+v", menu.menu.items)
+	}
+	choose(1)
+	if got := ed.Text(); got != "I ate an apple." {
+		t.Errorf("after the correction: %q", got)
+	}
+	ed.SetText("I ate a apple.")
+	frame()
+	rightClick(6, 7)
+	choose(len(menu.menu.items) - 1)
+	proof.Wait()
+	frame()
+	if got := sp.Issues(); len(got) != 0 || !proof.RuleOff("a-an") {
+		t.Errorf("after Don't Check This Rule: %+v", got)
+	}
+	ed.SetText("The quick brwon fox zorblax")
+	frame()
+
 	// A box that is no longer laid out loses its menu.
 	rightClick(10, 15)
 	if !sp.MenuOpen() {

@@ -1,6 +1,8 @@
-// Spelling as you type: the red wavy underlines under misspelled words,
-// and their commands at the top of the right-click menu (suggestions,
-// Ignore All, Add to Dictionary), as in Word. The checking itself is
+// Spelling and grammar as you type: the red wavy underlines under
+// misspelled words and the blue double ones under grammar mistakes, and
+// their commands at the top of the right-click menu (suggestions, Ignore
+// All and Add to Dictionary for a word; the correction and Don't Check
+// This Rule for a mistake), as in Word. The checking itself is
 // common/proof; its settings are on File ▸ Info and shared by every
 // window.
 //
@@ -13,6 +15,7 @@ package ui
 import (
 	"image"
 	"math"
+	"strings"
 
 	"gioui.org/layout"
 
@@ -27,11 +30,15 @@ import (
 // spellColor is the underline's red.
 var spellColor = gui.SpellColor
 
-// spellRange is one misspelled word of a paragraph: the caret offsets
-// [a, b) and the word.
+// spellRange is one misspelled word or grammar mistake of a paragraph:
+// the caret offsets [a, b) and the text there. For a grammar mistake it
+// also has the rule's name and title, the message, and the corrections
+// (with line feeds between, so that ranges can be compared).
 type spellRange struct {
-	a, b int
-	word string
+	a, b                        int
+	word                        string
+	kind                        proof.Kind
+	rule, title, message, fixes string
 }
 
 // spellPara is what was found in one paragraph, and for which text.
@@ -89,7 +96,7 @@ func (d *window) spellIssues(p *model.Paragraph) []spellRange {
 		if b-a != is.End-is.Start && model.HasDeletion(p, a, b) {
 			continue
 		}
-		e.issues = append(e.issues, spellRange{a, b, is.Word})
+		e.issues = append(e.issues, spellRange{a, b, is.Word, is.Kind, is.Rule, is.Title, is.Message, strings.Join(is.Suggestions, "\n")})
 	}
 	st.paras[p] = e
 	return e.issues
@@ -165,6 +172,10 @@ func (d *window) drawSpelling(gtx layout.Context, eng *wl.Engine, cpg *wl.Page, 
 				}
 				amp := min(max(px(size*word.UISpellWaveHeight), 1), gtx.Dp(3))
 				y := px(sp.Base+size*word.UISpellWaveDrop) + amp
+				if is.kind == proof.Grammar {
+					gui.DoubleLine(gtx.Ops, px(sp.X0), px(sp.X1), y-amp, max(amp/2, 1), gui.GrammarColor)
+					continue
+				}
 				gui.WavyLine(gtx.Ops, px(sp.X0), px(sp.X1), y, amp, max(gtx.Dp(1), 1), spellColor)
 			}
 		}
@@ -178,6 +189,30 @@ func (d *window) spellMenu(add func(gui.MenuItem, func())) {
 	para, is, ok := d.spellIssueAt()
 	c, _ := proof.Shared()
 	if !ok || c == nil {
+		return
+	}
+	if is.kind == proof.Grammar {
+		p := d.ed.Para(para)
+		// What is wrong, then what to put there.
+		add(gui.MenuItem{Label: is.title, Disabled: true, Tip: is.message}, nil)
+		for _, fix := range strings.Split(is.fixes, "\n") {
+			label := fix
+			if strings.TrimSpace(fix) != fix || fix == "" {
+				label = "\"" + fix + "\"" // a correction that is, or ends in, a space
+			}
+			add(gui.MenuItem{Label: label, Tip: is.message}, func() { d.replaceSpelling(p, para, is, fix) })
+		}
+		add(gui.MenuItem{Separator: true}, nil)
+		add(gui.MenuItem{Label: "Don't Check This Rule", Tip: "Stop marking this kind of mistake (" + is.title + "). File, Info turns it back on."},
+			func() {
+				proof.SetRuleOff(is.rule, true)
+				proof.Async(func() {
+					if err := proof.SaveSettings(); err != nil {
+						d.calls.Post(func() { d.errMsg = "Can't save the setting: " + err.Error() })
+					}
+				})
+			})
+		add(gui.MenuItem{Separator: true}, nil)
 		return
 	}
 	suggestions := c.Suggest(is.word)
@@ -228,7 +263,11 @@ func (d *window) replaceSpelling(p *model.Paragraph, para int, is spellRange, to
 	if !still {
 		return
 	}
-	done := ed.Op("Spelling")
+	label := "Spelling"
+	if is.kind == proof.Grammar {
+		label = "Grammar"
+	}
+	done := ed.Op(label)
 	ed.Replace(model.Match{A: model.Pos{Para: para, Off: is.a}, B: model.Pos{Para: para, Off: is.b}}, to)
 	done()
 	_, end := ed.Sel.Ordered()
@@ -245,6 +284,24 @@ func (d *window) toggleSpelling() {
 	} else {
 		d.notice = "Spelling is not checked"
 	}
+	d.applyProofing(s)
+}
+
+// toggleGrammar turns checking grammar as you type on or off, for every
+// window.
+func (d *window) toggleGrammar() {
+	s := proof.CurrentSettings()
+	s.Grammar = !s.Grammar
+	if s.Grammar {
+		d.notice = "Grammar is checked as you type"
+	} else {
+		d.notice = "Grammar is not checked"
+	}
+	d.applyProofing(s)
+}
+
+// applyProofing puts proofing settings in effect and saves them.
+func (d *window) applyProofing(s proof.Settings) {
 	proof.ApplySettings(s)
 	proof.Async(func() {
 		if err := proof.SaveSettings(); err != nil {

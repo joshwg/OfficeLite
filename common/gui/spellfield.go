@@ -16,6 +16,7 @@ package gui
 import (
 	"image"
 	"log"
+	"strings"
 
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
@@ -28,8 +29,12 @@ import (
 	"officelite/common/proof"
 )
 
-// SpellColor is the red of a spelling underline, Word's.
-var SpellColor = colors.RGB(0xE81123)
+// SpellColor is the red of a spelling underline and GrammarColor the
+// blue of a grammar one, Word's.
+var (
+	SpellColor   = colors.RGB(0xE81123)
+	GrammarColor = colors.RGB(0x2B6CD4)
+)
 
 // SpellField checks the spelling of one editor's text. Keep one beside
 // each editor and call Layout right after the editor's own, every frame.
@@ -112,6 +117,10 @@ func (s *SpellField) Layout(gtx layout.Context, th *Theme, ed *widget.Editor, si
 		s.regions = ed.Regions(is.Start, is.End, s.regions[:0])
 		for _, r := range s.regions {
 			y := r.Bounds.Max.Y - r.Baseline + 2*amp
+			if is.Kind == proof.Grammar {
+				DoubleLine(gtx.Ops, r.Bounds.Min.X, r.Bounds.Max.X, y-amp, amp, GrammarColor)
+				continue
+			}
 			WavyLine(gtx.Ops, r.Bounds.Min.X, r.Bounds.Max.X, y, amp, amp, SpellColor)
 		}
 	}
@@ -135,13 +144,9 @@ func (s *SpellField) open(c *proof.Checker, ed *widget.Editor, is proof.Issue) {
 		items = append(items, it)
 		acts = append(acts, f)
 	}
-	suggestions := c.Suggest(is.Word)
-	if len(suggestions) > limits.SpellMenuSuggestions {
-		suggestions = suggestions[:limits.SpellMenuSuggestions]
-	}
 	text := s.text
-	for _, sug := range suggestions {
-		add(MenuItem{Label: sug, Tip: "Change " + is.Word + " to this spelling."}, func() {
+	replace := func(to string) func() {
+		return func() {
 			// The menu does not take the keyboard: only if the text
 			// is still what was checked.
 			if ed.Text() != text {
@@ -151,8 +156,38 @@ func (s *SpellField) open(c *proof.Checker, ed *widget.Editor, is proof.Issue) {
 				s.Before()
 			}
 			ed.SetCaret(is.Start, is.End)
-			ed.Insert(sug)
-		})
+			ed.Insert(to)
+		}
+	}
+	if is.Kind == proof.Grammar {
+		// What is wrong, then what to put there.
+		add(MenuItem{Label: is.Title, Disabled: true, Tip: is.Message}, nil)
+		for _, fix := range is.Suggestions {
+			label := fix
+			if strings.TrimSpace(fix) != fix || fix == "" {
+				label = "\"" + fix + "\""
+			}
+			add(MenuItem{Label: label, Tip: is.Message}, replace(fix))
+		}
+		add(MenuItem{Separator: true}, nil)
+		add(MenuItem{Label: "Don't Check This Rule", Tip: "Stop marking this kind of mistake (" + is.Title + "). File, Info turns it back on."},
+			func() {
+				proof.SetRuleOff(is.Rule, true)
+				proof.Async(func() {
+					if err := proof.SaveSettings(); err != nil {
+						log.Printf("save Proofing settings: %v", err)
+					}
+				})
+			})
+		s.host.want = &spellRequest{s, items, acts}
+		return
+	}
+	suggestions := c.Suggest(is.Word)
+	if len(suggestions) > limits.SpellMenuSuggestions {
+		suggestions = suggestions[:limits.SpellMenuSuggestions]
+	}
+	for _, sug := range suggestions {
+		add(MenuItem{Label: sug, Tip: "Change " + is.Word + " to this spelling."}, replace(sug))
 	}
 	if len(suggestions) == 0 {
 		add(MenuItem{Label: "(No Spelling Suggestions)", Disabled: true}, nil)

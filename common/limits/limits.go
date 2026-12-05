@@ -345,6 +345,10 @@ const (
 	// is under 2 MB.
 	ProofDictMaxBytes = 32 << 20
 
+	// ProofNgramMaxBytes caps the decompressed size of a prediction model
+	// file (common/proof/ngram); the embedded one is a few megabytes.
+	ProofNgramMaxBytes = 64 << 20
+
 	// ProofRemoteMaxBytes is the most the browser build sends the web
 	// server as a user's settings and dictionary words; the server takes
 	// as much (web.ProofingMaxBytes). Past it no more words can be added.

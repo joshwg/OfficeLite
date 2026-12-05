@@ -115,6 +115,9 @@ func main() {
 	log.SetFlags(0)
 	cache := flag.String("cache", "", "directory for the downloads (default: the user cache directory)")
 	out := flag.String("out", "", "file to write (default: the embedded file's place in the source tree)")
+	ngramMode := flag.Bool("ngram", false, "build the prediction model instead of the dictionary (ngram.go)")
+	heldOut := flag.String("heldout", "", "with -ngram: also write the texts kept out of the model to this file")
+	shape := flag.String("shape", "", "with -ngram: what to keep, to try out sizes (see parseShape)")
 	flag.Parse()
 	if *cache == "" {
 		dir, err := os.UserCacheDir()
@@ -125,6 +128,17 @@ func main() {
 	}
 	if err := os.MkdirAll(*cache, 0o755); err != nil {
 		log.Fatal(err)
+	}
+	if *ngramMode {
+		sh, err := parseShape(*shape)
+		if err != nil {
+			log.Fatalf("-shape: %v", err)
+		}
+		if *out == "" {
+			*out = "common/proof/ngram/data/en.ngram.gz"
+		}
+		buildNgram(*cache, *out, *heldOut, sh)
+		return
 	}
 	if *out == "" {
 		*out = "common/proof/spell/data/en.dict.gz"

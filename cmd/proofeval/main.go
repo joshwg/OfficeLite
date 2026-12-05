@@ -47,6 +47,8 @@ import (
 
 	"officelite/common/proof"
 	"officelite/common/proof/grammar"
+	"officelite/common/proof/ngram"
+	"officelite/common/proof/spell"
 	"officelite/common/proof/text"
 )
 
@@ -85,17 +87,18 @@ type Clean struct {
 
 // Report is everything one run measured.
 type Report struct {
-	Engine  string         `json:"engine"`
-	Lang    string         `json:"lang"`
-	LoadMS  float64        `json:"load_ms"`
-	HeapMB  float64        `json:"heap_mb"`
-	Scores  []Score        `json:"scores"`
-	Clean   []Clean        `json:"clean,omitempty"`
-	Tagger  *TaggerScore   `json:"tagger,omitempty"`
-	Grammar []GrammarClean `json:"grammar,omitempty"`
-	GoOS    string         `json:"goos"`
-	GoArch  string         `json:"goarch"`
-	Version string         `json:"go_version"`
+	Engine     string         `json:"engine"`
+	Lang       string         `json:"lang"`
+	LoadMS     float64        `json:"load_ms"`
+	HeapMB     float64        `json:"heap_mb"`
+	Scores     []Score        `json:"scores"`
+	Clean      []Clean        `json:"clean,omitempty"`
+	Tagger     *TaggerScore   `json:"tagger,omitempty"`
+	Grammar    []GrammarClean `json:"grammar,omitempty"`
+	Prediction []Prediction   `json:"prediction,omitempty"`
+	GoOS       string         `json:"goos"`
+	GoArch     string         `json:"goarch"`
+	Version    string         `json:"go_version"`
 }
 
 // engine is what is being measured: ours, or aspell for comparison.
@@ -129,6 +132,12 @@ func main() {
 	gpuLayers := flag.Int("gpu-layers", 0, "with -llm: model layers to put on the GPU (a GPU build of llama.cpp in -llm-lib)")
 	allEdits := flag.String("model-edits-out", "", "with -llm: write every edit of every text, any kind, with its confidence, in the -edits form")
 	goodFile := flag.String("good", "", "with -grammar: a file of correct sentences, one a line (rule@@sentence and rule!!sentence allowed), none of which should be marked")
+	predict := flag.Bool("predict", false, "measure text prediction on the -clean files instead (predict.go)")
+	modelFile := flag.String("model", "", "with -predict: a model file to measure in place of the embedded one")
+	gate := flag.Float64("gate", 0, "with -predict: the gate (default: the windows' own)")
+	maxWords := flag.Int("words", 0, "with -predict: the most words a prediction runs to (default: the windows' own)")
+	minChars := flag.Int("chars", 0, "with -predict: the fewest characters a prediction may offer (default: the windows' own)")
+	limit := flag.Int("limit", 400_000, "with -predict: type about this many characters of each file (0: all)")
 	var refs []string
 	flag.Func("ref", "with -src: a file of the same sentences corrected by a person (may repeat)", func(s string) error {
 		refs = append(refs, s)
@@ -155,6 +164,16 @@ func main() {
 	}
 
 	rep := Report{Engine: "officelite", Lang: *lang, GoOS: runtime.GOOS, GoArch: runtime.GOARCH, Version: runtime.Version()}
+	if *predict {
+		rep.Prediction = scorePredictions(*modelFile, map[string]spell.Variant{"en-US": spell.US, "en-GB": spell.GBIse, "en-GB-oxendict": spell.GBIze}[*lang], ngram.Options{Gate: *gate, MaxWords: *maxWords, MinChars: *minChars}, clean, *limit, *misses)
+		if *jsonOut != "" {
+			data, _ := json.MarshalIndent(rep, "", "  ")
+			if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o644); err != nil {
+				log.Fatal(err)
+			}
+		}
+		return
+	}
 	if *grammarMode {
 		rules, err := grammar.New(nil)
 		if err != nil {

@@ -4,6 +4,7 @@
 package model
 
 import (
+	"strings"
 	"unicode"
 )
 
@@ -95,6 +96,50 @@ func visibleText(p *Paragraph) ([]rune, []int) {
 		off += n
 	}
 	return text, offs
+}
+
+// ProofText returns p's text as a spelling checker should read it, and
+// the caret offset of each character: without the invisible markers
+// (see visibleText) and without text deleted under Track Changes, which
+// the reader is to take as gone. Hidden text and runs marked in the file
+// as not to be proofed (w:noProof: code, addresses) are replaced by
+// spaces, so that the words on either side stay apart. A picture or
+// field is U+FFFC, a tab or break is white space.
+func ProofText(p *Paragraph) ([]rune, []int) {
+	all := []rune(p.Text())
+	text, offs := make([]rune, 0, len(all)), make([]int, 0, len(all))
+	off := 0
+	for i := range p.Runs {
+		r := &p.Runs[i]
+		n := RunLen(r)
+		skip := r.Kind == RunOpaque && r.Text == "" || r.Rev != nil && r.Rev.Kind == RevDelete
+		blank := r.Props.Hidden == On || strings.Contains(r.Props.DocxXML, "<w:noProof")
+		for k := off; k < off+n && !skip; k++ {
+			c := all[k]
+			if blank {
+				c = ' '
+			}
+			text = append(text, c)
+			offs = append(offs, k)
+		}
+		off += n
+	}
+	return text, offs
+}
+
+// HasDeletion reports whether the characters [a, b) of p include text
+// deleted under Track Changes.
+func HasDeletion(p *Paragraph, a, b int) bool {
+	off := 0
+	for i := range p.Runs {
+		r := &p.Runs[i]
+		n := RunLen(r)
+		if r.Rev != nil && r.Rev.Kind == RevDelete && off < b && off+n > a {
+			return true
+		}
+		off += n
+	}
+	return false
 }
 
 // MatchIndex returns the index of the first match at or after p (wrapping

@@ -532,3 +532,46 @@ func TestHugeAndBadFontSizes(t *testing.T) {
 		t.Errorf("1638 pt text is %.1f wide, 100 pt %.1f: want 16.38 times", w1638, w100)
 	}
 }
+
+// TestTextSpans checks the spans under a range of text: one per line the
+// range is on, within the line, on its baseline, and none for an empty
+// range or one on another page's paragraph.
+func TestTextSpans(t *testing.T) {
+	d := docOf(para("short"), para(lorem))
+	e := layoutDoc(d)
+	pg := e.Pages[0]
+	lines := e.cache[d.Body[1].(*model.Paragraph)].Lines
+	if len(lines) < 2 {
+		t.Fatal("expected wrapping")
+	}
+	at := func(a, b int) []Span {
+		return e.TextSpans(pg, model.Pos{Para: 1, Off: a}, model.Pos{Para: 1, Off: b})
+	}
+	// "ipsum" on the first line.
+	one := at(6, 11)
+	if len(one) != 1 {
+		t.Fatalf("spans for one word: %v", one)
+	}
+	sel := e.SelectionRects(pg, model.Pos{Para: 1, Off: 6}, model.Pos{Para: 1, Off: 11})
+	sp := one[0]
+	if len(sel) != 1 || sp.X0 != sel[0].X0 || sp.X1 != sel[0].X1 || !(sp.Base > sel[0].Y0 && sp.Base < sel[0].Y1) || sp.Size <= 0 {
+		t.Errorf("span %+v, selection %+v", sp, sel)
+	}
+	// A range across the first line break gives a span on each line.
+	end := lines[0].End
+	two := at(end-3, end+4)
+	if len(two) != 2 || !(two[1].Base > two[0].Base) || !(two[1].X0 < two[0].X0) {
+		t.Errorf("spans across a line break: %+v", two)
+	}
+	for _, r := range [][2]int{{5, 5}, {9, 4}} {
+		if got := at(r[0], r[1]); got != nil {
+			t.Errorf("spans for [%d,%d): %v", r[0], r[1], got)
+		}
+	}
+	if got := e.TextSpans(pg, model.Pos{Para: 0, Off: 1}, model.Pos{Para: 1, Off: 3}); got != nil {
+		t.Errorf("spans across paragraphs: %v", got)
+	}
+	if got := e.TextSpans(pg, model.Pos{Para: 0, Off: 0}, model.Pos{Para: 0, Off: 5}); len(got) != 1 {
+		t.Errorf("spans in the first paragraph: %v", got)
+	}
+}

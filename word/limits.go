@@ -152,6 +152,28 @@ const (
 	LayoutChangeBarWidth = 0.75
 )
 
+// Spelling underlines and menu (word/ui/proof.go).
+const (
+	// UISpellWaveHeight is how far a spelling underline's wave rises and
+	// falls from its middle, as a fraction of the font size (at most 3
+	// dp), and UISpellWaveDrop how far below the baseline it starts.
+	UISpellWaveHeight = 0.06
+	UISpellWaveDrop   = 0.08
+
+	// UISpellDefaultSize is the font size, in points, assumed for an
+	// underline where the layout gives none.
+	UISpellDefaultSize = 11
+
+	// UISpellMenuSuggestions is how many corrections the right-click
+	// menu offers for a misspelled word: Word shows up to five.
+	UISpellMenuSuggestions = 5
+
+	// UISpellCacheParas is how many checked paragraphs a window
+	// remembers before it starts over: more than any screen shows, and
+	// little memory (a paragraph's text and its misspelled words).
+	UISpellCacheParas = 4000
+)
+
 // Editor window timings (word/ui).
 const (
 	// UIBlinkInterval is how long the caret stays on, then off, as it

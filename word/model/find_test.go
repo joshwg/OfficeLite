@@ -159,3 +159,50 @@ func TestFindAcrossMarkers(t *testing.T) {
 		t.Fatalf("replace: %q, %d markers", got, markers)
 	}
 }
+
+// TestProofText checks the text a spelling checker is given: no invisible
+// markers and no tracked deletions, hidden and no-proof runs blanked, and
+// offsets that lead back to the paragraph.
+func TestProofText(t *testing.T) {
+	p := &Paragraph{Runs: []Run{
+		{Text: "wo"},
+		{Kind: RunOpaque}, // a bookmark or comment mark: invisible
+		{Text: "rd "},
+		{Text: "gone ", Rev: &Revision{Kind: RevDelete}},
+		{Text: "new ", Rev: &Revision{Kind: RevInsert}},
+		{Text: "hid", Props: RunProps{Hidden: On}},
+		{Text: "code", Props: RunProps{DocxXML: `<w:noProof/><w:lang w:val="en-US"/>`}},
+		{Kind: RunTab},
+		{Kind: RunOpaque, Text: "￼"}, // a picture
+		{Text: "end"},
+	}}
+	text, offs := ProofText(p)
+	if got, want := string(text), "word new        \t￼end"; got != want {
+		t.Errorf("text %q, want %q", got, want)
+	}
+	if len(offs) != len(text) {
+		t.Fatalf("%d offsets for %d characters", len(offs), len(text))
+	}
+	all := []rune(p.Text())
+	for i, off := range offs {
+		if c := all[off]; c != text[i] && text[i] != ' ' {
+			t.Errorf("character %d is %q, the paragraph has %q at %d", i, text[i], c, off)
+		}
+		if i > 0 && off <= offs[i-1] {
+			t.Errorf("offsets not increasing at %d", i)
+		}
+	}
+	// "end" starts after everything before it, the skipped runs included.
+	if got := offs[len(offs)-3]; got != len(all)-3 {
+		t.Errorf("offset of end = %d, want %d", got, len(all)-3)
+	}
+	if text, offs := ProofText(&Paragraph{}); len(text) != 0 || len(offs) != 0 {
+		t.Error("an empty paragraph has text")
+	}
+	// "gone " is at 6..11 of the paragraph (the marker counts as one).
+	for r, want := range map[[2]int]bool{{0, 6}: false, {0, 7}: true, {10, 12}: true, {11, 14}: false, {6, 6}: false} {
+		if got := HasDeletion(p, r[0], r[1]); got != want {
+			t.Errorf("HasDeletion(%d, %d) = %v", r[0], r[1], got)
+		}
+	}
+}

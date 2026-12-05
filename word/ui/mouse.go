@@ -474,6 +474,7 @@ func (d *window) openContextMenu(pos image.Point) {
 	}
 	sep := func() { add(gui.MenuItem{Separator: true}, nil) }
 	sel := !ed.Sel.Empty()
+	d.spellMenu(add) // proof.go
 	add(gui.MenuItem{Label: "Cut", Shortcut: "Ctrl+X", Disabled: !sel, Tip: "Remove the selection and put it on the Clipboard."},
 		func() { d.copy(d.gtx, true) })
 	add(gui.MenuItem{Label: "Copy", Shortcut: "Ctrl+C", Disabled: !sel, Tip: "Put a copy of the selection on the Clipboard."},
@@ -591,6 +592,8 @@ func (d *window) previewMouse(what string) {
 		return
 	}
 	switch what {
+	case "spelling":
+		d.previewSpelling(caretPt)
 	case "context":
 		if tb != nil {
 			if a, _, ok := ed.CellBounds(tb.Rows[0].Cells[0]); ok {

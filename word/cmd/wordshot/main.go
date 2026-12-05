@@ -6,7 +6,7 @@
 // Without a file it renders a built-in sample with headings, lists, tabs,
 // a table and character formatting. With -window the whole WordLite window
 // is drawn (-w, -h; -backstage names a File page, -menu N opens a menu,
-// -dialog style|close|context|colresize|dragtext|... shows a dialog or
+// -dialog style|close|context|spelling|colresize|dragtext|... shows a dialog or
 // a mouse interaction; -dialog undo|redo opens the Undo or Redo list;
 // -dialog layout|margins shows the Layout ribbon or the Custom Margins
 // dialog). -marks shows formatting marks (Show/Hide ¶).

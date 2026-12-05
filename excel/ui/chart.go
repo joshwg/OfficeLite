@@ -655,8 +655,9 @@ func (a *App) insertChartSheet() {
 type titleEdit struct {
 	active bool
 	ed     widget.Editor
-	focus  bool // to take the keyboard
-	had    bool // it had the keyboard: losing it ends the edit
+	spell  gui.SpellField // ed's spelling
+	focus  bool           // to take the keyboard
+	had    bool           // it had the keyboard: losing it ends the edit
 	chart  *model.Chart
 }
 
@@ -761,6 +762,7 @@ func (a *App) layoutTitleEdit(gtx layout.Context, v *render.View) {
 	off := op.Offset(box.Min.Add(image.Pt(4, 2))).Push(gtx.Ops)
 	t.ed.Alignment = text.Middle // centered, as the title
 	t.ed.Layout(g, a.th.Shaper, gui.UIFont, size, gui.Material(gtx.Ops, chromeText), gui.Material(gtx.Ops, editSelection))
+	t.spell.Layout(gtx, a.ui, &t.ed, g.Constraints.Max, true)
 	off.Pop()
 	cs.Pop()
 }

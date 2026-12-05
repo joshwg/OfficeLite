@@ -41,10 +41,13 @@ type cellEditor struct {
 	sheet, row, col int
 	orig            string // the text when editing started
 	cell, bar       widget.Editor
-	focus           *widget.Editor // editor to focus at the next frame
-	barText         string         // what bar shows while not editing
-	point           refPoint       // the reference last put in by pointing (mouse.go)
-	checked         bool           // the entry passed its validation alert (validation.go)
+	// The spelling of the entry, in the cell and in the formula bar. A
+	// formula is not checked.
+	cellSpell, barSpell gui.SpellField
+	focus               *widget.Editor // editor to focus at the next frame
+	barText             string         // what bar shows while not editing
+	point               refPoint       // the reference last put in by pointing (mouse.go)
+	checked             bool           // the entry passed its validation alert (validation.go)
 }
 
 // editSelection is the translucent color of selected text in the editors.
@@ -292,6 +295,7 @@ func (a *App) syncEditors() {
 func (a *App) layoutCellEditor(gtx layout.Context, v *render.View) {
 	ed := &a.ed
 	if !ed.active || ed.sheet != a.active {
+		ed.cellSpell.Reset()
 		return
 	}
 	a.syncEditors()
@@ -378,8 +382,17 @@ func (a *App) layoutCellEditor(gtx layout.Context, v *render.View) {
 	}
 	off := op.Offset(image.Pt(inner.Min.X, y)).Push(gtx.Ops)
 	ed.cell.Layout(g, a.shaper, fnt, size, gui.Material(gtx.Ops, st.Font.Color), gui.Material(gtx.Ops, editSelection))
+	ed.cellSpell.Layout(gtx, a.ui, &ed.cell, g.Constraints.Max, !isFormulaEntry(ed.cell.Text()))
 	off.Pop()
 	cs.Pop()
+}
+
+// isFormulaEntry reports whether an entry being typed is a formula,
+// which is not prose: it starts with =, or with + or - as Excel also
+// takes them.
+func isFormulaEntry(s string) bool {
+	s = strings.TrimLeft(s, " ")
+	return s != "" && strings.ContainsRune("=+-", rune(s[0]))
 }
 
 // layoutBarEditor lays out the formula bar's editor in an area w×h. When
@@ -404,6 +417,9 @@ func (a *App) layoutBarEditor(gtx layout.Context, content string, w, h int) {
 	cs := clip.Rect{Max: image.Pt(w, h)}.Push(gtx.Ops)
 	off := op.Offset(image.Pt(0, max((h-d.Size.Y)/2, 0))).Push(gtx.Ops)
 	call.Add(gtx.Ops)
+	// Only an entry being typed is checked, not the content shown for
+	// the active cell.
+	ed.barSpell.Layout(gtx, a.ui, &ed.bar, d.Size, ed.active && !isFormulaEntry(ed.bar.Text()))
 	off.Pop()
 	cs.Pop()
 }

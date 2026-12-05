@@ -36,6 +36,9 @@ type Theme struct {
 	Accent     color.NRGBA // title bar, Home tab, backstage nav
 	AccentDark color.NRGBA // selected backstage page, buttons on Accent
 	AccentTint color.NRGBA // selection on light backgrounds
+
+	// Spell is the window's menu of spelling corrections (spellfield.go).
+	Spell SpellMenu
 }
 
 // NewTheme returns a theme using the UI font.

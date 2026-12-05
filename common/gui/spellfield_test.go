@@ -47,6 +47,7 @@ func TestSpellField(t *testing.T) {
 			ed.Layout(gtx, th.Shaper, UIFont, 13, op.CallOp{}, op.CallOp{})
 			sp.Layout(gtx, th, &ed, gtx.Constraints.Max, false)
 		}
+		th.Spell.Layout(gtx, th) // as a window does, last
 		r.Frame(gtx.Ops)
 	}
 	words := func() []string {
@@ -76,17 +77,44 @@ func TestSpellField(t *testing.T) {
 		t.Fatalf("marked %v", got)
 	}
 
+	if sp.Marked() != 3 {
+		t.Errorf("%d words underlined, want 3", sp.Marked())
+	}
+	menu := &th.Spell
+	// choose clicks item i of the open menu, as the pointer would.
+	choose := func(i int) {
+		menu.menu.btns[i].Click()
+		frame()
+		frame()
+	}
+
 	// On a correct word there is no menu.
 	rightClick(4, 9)
-	if sp.menu.IsOpen() {
+	if sp.MenuOpen() {
 		t.Fatal("a menu on a correct word")
 	}
 	rightClick(0, 3)
-	if !sp.menu.IsOpen() || sp.menu.items[0].Label != "The" {
-		t.Fatalf("menu on Teh: open %v, items %v", sp.menu.IsOpen(), sp.menu.items)
+	if !sp.MenuOpen() || menu.menu.items[0].Label != "The" {
+		t.Fatalf("menu on Teh: open %v, items %v", sp.MenuOpen(), menu.menu.items)
 	}
-	sp.acts[0]()
-	frame()
+	// It opens where the pointer was pressed, in the window's space.
+	if at := menu.menu.pos; at.X < 6 || at.X > 60 || at.Y < 4 || at.Y > 40 {
+		t.Errorf("menu opened at %v", at)
+	}
+	// A right-click on another misspelled word moves the menu to it.
+	rightClick(10, 15)
+	if !sp.MenuOpen() || menu.menu.items[0].Label != "brown" {
+		t.Fatalf("second right-click: open %v, items %v", sp.MenuOpen(), menu.menu.items)
+	}
+	// Esc, as the window passes it on, closes the menu and no more.
+	if !menu.Close() || menu.Close() || sp.MenuOpen() {
+		t.Error("Close did not close the menu once")
+	}
+	rightClick(0, 3)
+	choose(0)
+	if sp.MenuOpen() {
+		t.Error("the menu stayed open after a choice")
+	}
 	if got := ed.Text(); got != "The quick brwon fox zorblax" {
 		t.Errorf("after the suggestion: %q", got)
 	}
@@ -96,32 +124,73 @@ func TestSpellField(t *testing.T) {
 
 	// A suggestion chosen after the text changed does nothing.
 	rightClick(10, 15)
-	stale := sp.acts[0]
+	stale := menu.acts[0]
 	ed.SetText("Hello brwon")
 	stale()
 	if got := ed.Text(); got != "Hello brwon" {
 		t.Errorf("a stale suggestion changed the text: %q", got)
 	}
+	menu.Close()
+
+	// Characters, not bytes: accents before the word.
+	ed.SetText("café naïve teh end")
+	frame()
+	rightClick(11, 14)
+	choose(0)
+	if got := ed.Text(); got != "café naïve the end" {
+		t.Errorf("after accents: %q", got)
+	}
+
+	// The word the caret is at the end of is not underlined while the
+	// box has the keyboard; the Caret hook says so for a mirror.
+	ed.SetText("The quick brwon")
+	sp.Caret = func() (int, bool) { return 15, true }
+	frame()
+	if len(sp.Issues()) != 1 || sp.Marked() != 0 {
+		t.Errorf("word at the caret: %d found, %d underlined", len(sp.Issues()), sp.Marked())
+	}
+	sp.Caret = func() (int, bool) { return 3, true }
+	frame()
+	if sp.Marked() != 1 {
+		t.Errorf("caret elsewhere: %d underlined", sp.Marked())
+	}
+	sp.Caret = nil
 	ed.SetText("The quick brwon fox zorblax")
 	frame()
 
 	// Ignore All, by its place after the suggestions and a separator.
 	rightClick(20, 27)
-	for i, it := range sp.menu.items {
+	for i, it := range menu.menu.items {
 		if it.Label == "Ignore All" {
-			sp.acts[i]()
+			choose(i)
+			break
 		}
 	}
-	frame()
 	if got := words(); len(got) != 1 || got[0] != "brwon" {
 		t.Errorf("after Ignore All: %v", got)
 	}
 
+	// A box that is no longer laid out loses its menu.
+	rightClick(10, 15)
+	if !sp.MenuOpen() {
+		t.Fatal("no menu on brwon")
+	}
+	ops.Reset()
+	gone := layout.Context{Ops: &ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1},
+		Constraints: layout.Exact(image.Pt(500, 200)), Source: r.Source()}
+	th.Spell.Layout(gone, th)
+	r.Frame(gone.Ops)
+	if th.Spell.IsOpen() {
+		t.Error("the menu outlived its box")
+	}
+
 	// Not checked (a formula, spelling off): nothing, and no menu.
+	frame()
+	rightClick(10, 15)
 	on = false
 	frame()
-	if got := words(); got != nil || sp.menu.IsOpen() {
-		t.Errorf("an unchecked box has %v", got)
+	if got := words(); got != nil || sp.MenuOpen() || th.Spell.IsOpen() {
+		t.Errorf("an unchecked box has %v, menu open %v", got, th.Spell.IsOpen())
 	}
 	on = true
 	s := proof.CurrentSettings()

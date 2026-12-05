@@ -50,15 +50,17 @@ The same underlines and the same right-click menu (suggestions, Ignore
 All, Add to Dictionary; no other commands) are in:
 
 - ExcelLite's **cell entry**, in the cell and in the formula bar, while
-  the entry is being typed. A formula (an entry starting with `=`, `+` or
-  `-`) is not checked. Cells that are not being edited are not marked, as
+  the entry is being typed. A formula (an entry starting with `=`, or
+  with `+` or `-` before a formula) is not checked. Cells that are not being edited are not marked, as
   in Excel;
 - ExcelLite's **notes and comments** and a chart's **title** while it is
   typed over;
 - WordLite's **comments** and a picture's **alternative text**.
 
 The word the caret is at the end of is not underlined, since it may still
-be being typed. Boxes that take something other than prose (find and
+be being typed. Esc closes the menu and leaves the entry or the dialog as
+it was. An entry is a formula, and so not checked, by the rule ExcelLite
+stores it by: `- recieved item` is text and is checked. Boxes that take something other than prose (find and
 replace, names, cell references, numbers) are not checked.
 
 ## Settings

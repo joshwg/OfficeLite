@@ -98,6 +98,10 @@ const ChartDarkKeepSaturation = 0.2
 const (
 	// XlsMaxRows is the number of rows in an Excel 97-2003 sheet.
 	XlsMaxRows = 65536
+
+	// UIAutoCompleteRows is how far up and down a column AutoComplete
+	// looks for entries that start as the one being typed does.
+	UIAutoCompleteRows = 5000
 	// XlsMaxCols is the number of columns in an Excel 97-2003 sheet (IV).
 	XlsMaxCols = 256
 	// XlsMaxRecord is the largest record body; longer data goes in

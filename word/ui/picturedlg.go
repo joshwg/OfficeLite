@@ -123,6 +123,7 @@ type pictureDialog struct {
 	lineChoice                 gui.ColorChoice
 	lineWidth                  widget.Editor
 	alt                        widget.Editor
+	altSpell                   gui.SpellField // alt's spelling
 	decorative                 widget.Bool
 	fullW, fullH               float64 // the whole image at the picture's scale, before cropping
 
@@ -486,7 +487,7 @@ func (p *pictureDialog) page(th *gui.Theme) []layout.FlexChild {
 				layout.Rigid(th.Label(12, "How would you describe this picture to someone who is blind?", gui.MutedText, font.Normal).Layout),
 				layout.Rigid(layout.Spacer{Height: 6}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return gui.TextField(gtx, th, &p.alt, 500, 4, "Description")
+					return gui.SpellTextField(gtx, th, &p.alt, &p.altSpell, 500, 4, "Description")
 				}),
 				layout.Rigid(layout.Spacer{Height: 8}.Layout),
 				f.Row(layout.Rigid(th.CheckBox(&p.decorative, "Mark as decorative"))),

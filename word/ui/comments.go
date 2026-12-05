@@ -40,8 +40,9 @@ type commentsPane struct {
 	active  *model.Comment // the comment whose card takes a reply
 	writing bool           // a new comment is being written (on sel)
 	sel     model.Selection
-	text    widget.Editor // the new comment or the reply
-	focus   bool          // focus text at the next frame
+	text    widget.Editor  // the new comment or the reply
+	spell   gui.SpellField // text's spelling
+	focus   bool           // focus text at the next frame
 
 	post, cancel, resolve, del, closeBtn widget.Clickable
 
@@ -214,7 +215,7 @@ func (d *window) commentsPaneLayout(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return layout.Inset{Top: 6, Bottom: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return gui.TextField(gtx, th, &c.text, unit.Dp(gtx.Metric.PxToDp(gtx.Constraints.Max.X)), 3, hint)
+						return gui.SpellTextField(gtx, th, &c.text, &c.spell, unit.Dp(gtx.Metric.PxToDp(gtx.Constraints.Max.X)), 3, hint)
 					})
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {

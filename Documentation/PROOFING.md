@@ -4,12 +4,12 @@ OfficeLite has a spelling checker of its own. It works offline: the
 dictionary is inside the program, nothing is sent anywhere, and there is no
 service behind it.
 
-This first part is the engine only (`common/proof`). No window uses it
-yet: the red underlines, the suggestions on right-click and the settings
-come next, in WordLite first and then in ExcelLite and the small text
-boxes. Grammar checking and text prediction are planned behind the same
-interface.
+WordLite checks spelling as you type. ExcelLite and the small text boxes
+(comments, find, dialogs) come next, and grammar checking and text
+prediction are planned behind the same interface.
 
+- [In WordLite](#in-wordlite)
+- [Settings](#settings)
 - [What is checked](#what-is-checked)
 - [Suggestions](#suggestions)
 - [The dictionary](#the-dictionary)
@@ -17,6 +17,49 @@ interface.
 - [How good it is](#how-good-it-is)
 - [Rebuilding the dictionary](#rebuilding-the-dictionary)
 - [Limitations](#limitations)
+
+## In WordLite
+
+A misspelled word gets a red wavy underline. The word you are typing or
+correcting is not marked until the caret leaves it.
+
+Right-click a marked word and the menu starts with:
+
+- up to five **suggestions**: choosing one replaces the word, as one step
+  that Undo takes back ("Spelling"), and as a tracked change while Track
+  Changes is on;
+- **Ignore All**: the word is no longer marked, in any window, until
+  OfficeLite is closed;
+- **Add to Dictionary**: the word is correct from now on, in every
+  document.
+
+**Review ▸ Check Spelling as You Type** turns the underlines off and on.
+
+The text being edited is checked: the body, or a header, footer, note or
+text box while you are in it (the body's underlines are not drawn
+meanwhile). Text that Track Changes shows as deleted is not checked, and a
+word with such a deletion inside it is left alone until the change is
+accepted or rejected. Hidden text is not checked, nor text the file marks
+as not to be proofed (as Word does for code and addresses it formats
+itself).
+
+## Settings
+
+On **File ▸ Info**, under Proofing. They apply to every open window (another
+window shows the change when it is next drawn) and are kept in
+`settings.json` in the user's config directory (keys
+`proofSpelling`, `proofLanguage`, `proofIgnoreUpper`, `proofIgnoreDigits`,
+`proofIgnoreAddresses`):
+
+- **Check spelling as you type**: On or Off
+- **Dictionary language**: one of the three kinds of English below
+- **Ignore words in UPPERCASE**, **Ignore words that contain numbers**,
+  **Ignore internet and file addresses**: On or Off, see below
+
+The words you add are in `dictionary.txt` in the same directory, one per
+line; it can be edited by hand while OfficeLite is closed. In the browser
+there is no settings file yet: the settings start at their defaults on
+each visit and added words last until the page is closed.
 
 ## What is checked
 
@@ -129,7 +172,8 @@ half a point and suggestions take about 1 ms longer.
 
 The dictionary is embedded in the program: 427 KB compressed, about 3.5 MB
 of memory once loaded and used for suggestions, 30 ms to load on first use.
-The browser build uses the same file.
+The browser build uses the same file; with the checker it adds about 450 KB
+to the compressed download.
 
 The user's own words ("Add to Dictionary") are kept in a text file, one
 word per line. A word added in lower case is then correct with any
@@ -149,6 +193,11 @@ suggestions := c.Suggest(issue.Word)       // on right-click
 c.IgnoreAll(issue.Word)                    // "Ignore All"
 user.Add(issue.Word)                       // "Add to Dictionary"
 ```
+
+A window does not make a `Checker` itself: `proof.Shared()` returns the one
+for the current settings, with a number that changes whenever earlier
+answers may be out of date (`common/proof/shared.go`). WordLite's side is
+`word/ui/proof.go`.
 
 `Check` takes the plain text of one paragraph, cell or text box and counts
 positions in characters, as WordLite's document model does. A 50-word
@@ -215,6 +264,11 @@ the new file. To add words of our own, edit
 
 - English only. The dictionary format and the `Lang` setting allow other
   languages, but there is no word list for them yet.
+- In WordLite, headers, footers, notes and text boxes are checked only
+  while they are being edited. The document's own language and
+  "do not check spelling" marks on styles are not read yet: everything is
+  checked in the language set on File ▸ Info.
+- There is no Spelling dialog that steps through the document (F7) yet.
 - One word at a time: a wrong word that is itself a word (`form` for
   `from`) is not marked.
 - A word with accents is accepted whenever it is a word without them, so

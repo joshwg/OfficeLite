@@ -254,19 +254,20 @@ func TestPredict(t *testing.T) {
 	// filter worked out before the word was added is not used again.
 	us := DefaultSettings()
 	ApplySettings(us)
-	if got := Predict(before); got != "zation" {
-		t.Fatalf("American: %q", got)
+	const km = "It is ten kilomet"
+	if got := Predict(km); got != "ers" {
+		t.Fatalf("American: Predict(%q) = %q", km, got)
 	}
-	if err := AddToDictionary("Organisation"); err != nil {
+	if err := AddToDictionary("kilometres"); err != nil {
 		t.Fatal(err)
 	}
-	if got := Predict(before); got == "zation" {
-		t.Errorf("after adding Organisation to the dictionary: still %q", got)
+	if got := Predict(km); got == "ers" {
+		t.Errorf("after adding kilometres to the dictionary: still %q", got)
 	}
-	if err := RemoveFromDictionary("Organisation"); err != nil {
+	if err := RemoveFromDictionary("kilometres"); err != nil {
 		t.Fatal(err)
 	}
-	if got := Predict(before); got != "zation" {
+	if got := Predict(km); got != "ers" {
 		t.Errorf("after removing it again: %q", got)
 	}
 	if got := Predict("the quick brown "); got != "" {

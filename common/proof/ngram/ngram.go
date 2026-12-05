@@ -3,7 +3,7 @@
 // word or few when they are likely enough.
 //
 // It counts, it does not understand. A Model holds how often each run of
-// one to four words turned up in a few million words of prose (see
+// one to four words turned up in 25 million words of prose (see
 // data/README.md for the texts), pruned to the runs that are useful for
 // prediction: for each run of words, the handful of words that most often
 // came next. Predict looks up the longest run it knows that ends at the

@@ -32,17 +32,42 @@ checksum in `cmd/proofdata/ngram.go` and measure the result (below).
 
 Books from [Project Gutenberg](https://www.gutenberg.org/), listed with
 their checksums in `cmd/proofdata/ngram-books.txt`: fiction and
-non-fiction in English by authors born between 1850 and 1905, chosen from
-the catalogue by subject so that business, science, history and travel
-stand beside the novels, with no more than two books by one author. All
-are in the public domain in the United States; the builder reads only the
-book itself, between the lines that mark its start and end.
+non-fiction in English by authors born between 1850 and 1905, all first
+published before 1930, chosen from the catalogue by subject so that
+business, science, history and travel stand beside the novels, with no
+more than two books by one author. Each file says that the book is in the
+public domain in the United States. Project Gutenberg makes no statement
+about other countries, and some of the authors died recently enough for
+their books to be in copyright elsewhere; the model holds counts of
+words, not their text.
+
+The builder fetches the files from a Project Gutenberg mirror, as its
+[robot policy](https://www.gutenberg.org/policy/robot_access.html) asks
+of programs. It reads the book itself, between the lines that mark its
+start and end, and leaves out what it can tell is not the book's prose:
+credits and transcribers' notes, picture captions, footnotes, tables of
+contents, tables and indexes.
 
 ### Words
 
 Only words that the spelling dictionary has are kept (see
 `common/proof/spell/data/README.md` for its sources), so a prediction
-never offers a misspelling or a name the dictionary lacks.
+never offers a misspelling.
+
+A word with a capital letter, and a run of words that ends in one, is
+kept only if both the news and the books have it. The news is from 2004
+to 2026 and the books from before 1930, so what both have are the names
+every kind of text shares (London, Monday, the United States). The
+politicians of the news years and the characters of the novels are left
+out. A short list in `cmd/proofdata/ngram.go` leaves out words that
+nobody should be offered.
+
+## Credit in the program
+
+The Wikinews licence asks for credit where the work is used. The model is
+inside the program, so the credit is too: File ▸ Info, under Proofing,
+names Wikinews and its licence, Project Gutenberg and the SCOWL word
+lists, and says that the counts were made for OfficeLite.
 
 ## Not used
 

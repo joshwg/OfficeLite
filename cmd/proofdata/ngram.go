@@ -4,7 +4,8 @@
 //	go run ./cmd/proofdata -ngram -heldout F # also write the texts kept out of it to F
 //
 // The texts are news articles from Wikinews and books from Project
-// Gutenberg (ngram-books.txt lists them), each download checked against a
+// Gutenberg (ngram-books.txt lists them; they are fetched from one of its
+// mirrors, as it asks of programs), each download checked against a
 // recorded SHA-256; their licences are in common/proof/ngram/data/
 // README.md. Every twentieth article and book is kept out of the model, to
 // measure it on (cmd/proofeval -predict).
@@ -14,6 +15,13 @@
 // the words that most often came next. What is kept is set by the
 // constants below; they were chosen by building models of several sizes
 // and measuring each.
+//
+// A word with a capital, and a run of words that ends in one, is kept
+// only if both the news and the books have it. That leaves the names
+// every kind of text shares (London, Monday, the United States) and
+// drops those of one time or one story: the politicians of the news
+// years and the characters of the novels, which a writer should not be
+// offered.
 
 package main
 
@@ -33,6 +41,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"officelite/common/proof/ngram"
 	"officelite/common/proof/spell"
@@ -57,8 +67,18 @@ var wikinews = source{"enwikinews-20261201-pages-articles.xml.bz2",
 	"https://dumps.wikimedia.org/enwikinews/20261201/enwikinews-20261201-pages-articles.xml.bz2",
 	"244b51017405cfab4433b8ddb68d7a20be837d219f2569a7b27224ab11a14a1b"}
 
-// books lists the Project Gutenberg books: an id, the SHA-256 of its
-// plain-text file, and after a # its title.
+// gutenbergMirror is where the books are fetched from: Project
+// Gutenberg's own site is for human readers, and it asks programs to use
+// a mirror.
+const gutenbergMirror = "https://gutenberg.pglaf.org/"
+
+// minBoth is how often each of the two kinds of text must have a word
+// with a capital for it to be kept.
+const minBoth = 3
+
+// books lists the Project Gutenberg books: an id, the name of its
+// plain-text file on the mirrors, the file's SHA-256, and after a # its
+// title.
 //
 //go:embed ngram-books.txt
 var books string
@@ -79,6 +99,7 @@ type corpus struct {
 	index  map[string]uint32
 	words  []string
 	tokens []uint32
+	books  int // where the books' tokens start: before them are the news
 	texts  int
 	held   *bytes.Buffer // the texts kept out, if wanted
 }
@@ -148,23 +169,40 @@ func buildNgram(cache, out, heldOut string, shape ngramShape) {
 	}
 	log.Printf("%s: %d articles, %d tokens", wikinews.name, articles, len(c.tokens))
 
+	c.books = len(c.tokens)
 	nBooks := 0
 	for _, line := range strings.Split(books, "\n") {
 		line, _, _ = strings.Cut(line, "#")
 		f := strings.Fields(line)
-		if len(f) != 2 {
+		if len(f) != 3 {
 			continue
 		}
-		src := source{"pg" + f[0] + ".txt", "https://www.gutenberg.org/cache/epub/" + f[0] + "/pg" + f[0] + ".txt", f[1]}
+		// A book's place on a mirror: its id's digits but the last as
+		// directories, then the id (1342 is 1/3/4/1342/).
+		id := f[0]
+		dir := "0/"
+		if len(id) > 1 {
+			dir = strings.Join(strings.Split(id[:len(id)-1], ""), "/") + "/"
+		}
+		src := source{"gutenberg-" + f[1], gutenbergMirror + dir + id + "/" + f[1], f[2]}
 		_, cached := os.Stat(cache + "/" + src.name)
 		data, err := fetch(cache, src)
 		if err != nil {
 			log.Fatal(err)
 		}
 		if cached != nil {
-			time.Sleep(2 * time.Second) // a download: go easy on the site
+			time.Sleep(2 * time.Second) // a download: go easy on the mirror
 		}
-		c.add(gutenbergText(string(data)))
+		text := string(data)
+		if !utf8.ValidString(text) {
+			// An older file, in Latin-1.
+			r := make([]rune, len(data))
+			for i, b := range data {
+				r[i] = rune(b)
+			}
+			text = string(r)
+		}
+		c.add(gutenbergText(text))
 		nBooks++
 	}
 	log.Printf("Project Gutenberg: %d books, %d tokens in all, %d different words", nBooks, len(c.tokens), len(c.words))
@@ -194,12 +232,21 @@ func buildNgram(cache, out, heldOut string, shape ngramShape) {
 		}
 	}
 
-	// The words: in the dictionary, often enough, the most frequent.
+	// The words: in the dictionary, often enough, the most frequent;
+	// one with a capital only if the news and the books both have it.
 	count := make([]uint32, len(c.words))
-	for _, t := range c.tokens {
+	inNews := make([]uint32, len(c.words))
+	for i, t := range c.tokens {
 		if t < tokOther {
 			count[t]++
+			if i < c.books {
+				inNews[t]++
+			}
 		}
+	}
+	capital := func(w string) bool {
+		r, _ := utf8.DecodeRuneInString(w)
+		return unicode.IsUpper(r)
 	}
 	// With a capital too: Street and Court are words of their own after
 	// Wall and Supreme.
@@ -212,9 +259,13 @@ func buildNgram(cache, out, heldOut string, shape ngramShape) {
 	}
 	var vocab []uint32
 	for i, w := range c.words {
-		if count[i] >= shape.minWord && inDict(w) && !unsuitable[strings.ToLower(w)] {
-			vocab = append(vocab, uint32(i))
+		if count[i] < shape.minWord || !inDict(w) || unsuitable(w) {
+			continue
 		}
+		if capital(w) && (inNews[i] < minBoth || count[i]-inNews[i] < minBoth) {
+			continue
+		}
+		vocab = append(vocab, uint32(i))
 	}
 	sort.Slice(vocab, func(a, b int) bool {
 		if count[vocab[a]] != count[vocab[b]] {
@@ -228,9 +279,11 @@ func buildNgram(cache, out, heldOut string, shape ngramShape) {
 	const first = ngram.Comma + 1
 	id := make([]uint16, len(c.words)) // 0: unknown
 	words := make([]string, len(vocab))
+	named := make([]bool, first+len(vocab)) // by id: the word has a capital
 	for k, i := range vocab {
 		id[i] = uint16(first + k)
 		words[k] = c.words[i]
+		named[first+k] = capital(c.words[i])
 	}
 	stream := make([]uint16, len(c.tokens))
 	known := 0
@@ -260,8 +313,12 @@ func buildNgram(cache, out, heldOut string, shape ngramShape) {
 	keep := map[uint64]bool{} // the runs kept at the order below
 	for order := 1; order <= ngram.MaxOrder; order++ {
 		keys := make([]uint64, 0, len(stream))
+		nNews := 0 // how many of keys are the news's
 	window:
 		for i := 0; i+order <= len(stream); i++ {
+			if i == c.books {
+				nNews = len(keys)
+			}
 			var key uint64
 			for k := 0; k < order; k++ {
 				t := stream[i+k]
@@ -271,6 +328,15 @@ func buildNgram(cache, out, heldOut string, shape ngramShape) {
 				key = key<<16 | uint64(t)
 			}
 			keys = append(keys, key)
+		}
+		// Each kind's runs, sorted, to ask whether both have one.
+		news, rest := slices.Clone(keys[:nNews]), slices.Clone(keys[nNews:])
+		slices.Sort(news)
+		slices.Sort(rest)
+		both := func(key uint64) bool {
+			_, a := slices.BinarySearch(news, key)
+			_, b := slices.BinarySearch(rest, key)
+			return a && b
 		}
 		slices.Sort(keys)
 		type run struct {
@@ -316,6 +382,9 @@ func buildNgram(cache, out, heldOut string, shape ngramShape) {
 				}
 				if keep[runs[i].key>>16] {
 					group := slices.Clone(runs[i:j])
+					// A run that ends in a name: only if the news and
+					// the books both have it.
+					group = slices.DeleteFunc(group, func(r run) bool { return named[uint16(r.key)] && !both(r.key) })
 					sort.SliceStable(group, func(a, b int) bool { return group[a].count > group[b].count })
 					if len(group) > shape.children[order-1] {
 						group = group[:shape.children[order-1]]
@@ -352,15 +421,23 @@ func buildNgram(cache, out, heldOut string, shape ngramShape) {
 	log.Printf("%s: %d bytes, %d compressed", out, raw.Len(), gz.Len())
 }
 
-// unsuitable are words a prediction never offers, lower case: a writer
-// may type them, but should not have them put in their mouth.
-var unsuitable = func() map[string]bool {
-	m := map[string]bool{}
-	for _, w := range strings.Fields(unsuitableWords) {
-		m[w] = true
+// unsuitable reports whether a prediction should never offer w: a writer
+// may type it, but should not have it put in their mouth. Such words are
+// unknown to the model, so no run of words holds one either.
+func unsuitable(w string) bool {
+	w = strings.ToLower(w)
+	for _, s := range strings.Fields(unsuitableWords) {
+		if w == s {
+			return true
+		}
 	}
-	return m
-}()
+	for _, s := range strings.Fields(unsuitableStems) {
+		if strings.HasPrefix(w, s) {
+			return true
+		}
+	}
+	return false
+}
 
 // gutenbergText returns a Project Gutenberg file's book: what is between
 // the lines that mark its start and end, each paragraph on one line.
@@ -372,14 +449,33 @@ func gutenbergText(s string) string {
 			s = s[j+1:]
 		}
 	}
-	if i := strings.Index(s, "*** END OF"); i >= 0 {
-		s = s[:i]
+	for _, end := range []string{"*** END OF", "End of Project Gutenberg", "End of the Project Gutenberg", "END OF THE PROJECT GUTENBERG", "End of this Project Gutenberg"} {
+		if i := strings.Index(s, end); i >= 0 {
+			s = s[:i]
+		}
 	}
 	var out strings.Builder
 	for _, para := range strings.Split(s, "\n\n") {
 		para = strings.Join(strings.Fields(para), " ")
 		// Headings, tables of contents and the like: no sentence in them.
 		if len(para) < 60 || !strings.ContainsAny(para, ".?!") || para == strings.ToUpper(para) {
+			continue
+		}
+		// What is about the edition and not of the book: credits and
+		// transcribers' notes, picture captions, footnotes; and what is
+		// not prose: lines of dots or rules (a table of contents), and
+		// paragraphs thick with figures (tables, indexes).
+		if gutenbergNote.MatchString(para) || strings.Contains(para, "....") || strings.Contains(para, ". . . .") ||
+			strings.Contains(para, "____") || strings.Contains(para, "----") {
+			continue
+		}
+		digits := 0
+		for _, r := range para {
+			if r >= '0' && r <= '9' {
+				digits++
+			}
+		}
+		if digits*12 > len(para) {
 			continue
 		}
 		out.WriteString(para)
@@ -419,6 +515,9 @@ func wikinewsArticles(r io.Reader, f func(string)) error {
 		}
 	}
 }
+
+// gutenbergNote matches a paragraph that is about the edition.
+var gutenbergNote = regexp.MustCompile(`(?i)project gutenberg|proofread|transcrib|produced by|e-?text|^\[(illustration|footnote|sidenote|note)|^footnotes?\b|\binternet archive\b|\bdigiti[sz]ed\b`)
 
 var (
 	published   = regexp.MustCompile(`(?i)\{\{\s*publish`)
@@ -491,7 +590,11 @@ func parseShape(s string) (ngramShape, error) {
 	return sh, err
 }
 
-// unsuitableWords are not offered. The list is short: the spelling
-// dictionary already leaves the worst out of its suggestions.
-const unsuitableWords = "fuck fucking fucked fucker shit shitty bullshit bitch bastard asshole arse cunt dick cock pussy " +
-	"whore slut damn goddamn piss nigger negro faggot retard rape raped rapist"
+// unsuitableWords are the words not offered, and unsuitableStems the
+// beginnings of such words, so that their other forms go with them.
+const (
+	unsuitableWords = "arse dick cock cocks pussy damn damned goddamn piss pissed coon coons chink chinks squaw squaws " +
+		"rape raped rapes raping rapist rapists incest porn tit tits ass asses fag fags dyke dykes spic spics kike kikes"
+	unsuitableStems = "fuck shit bullshit bitch bastard asshole cunt whore slut nigg negro faggot retard molest " +
+		"redskin mulatto pornograph incestu"
+)

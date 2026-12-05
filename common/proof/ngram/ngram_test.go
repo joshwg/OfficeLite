@@ -353,6 +353,11 @@ func TestPredict(t *testing.T) {
 			t.Errorf("needsSpace(%q) = %v", before, got)
 		}
 	}
+	// The word just written is not offered again.
+	twice := toy(t, "It was very, very good. It was very, very late. It was very, very long.")
+	if got := twice.Predict("It was very, ", Options{Gate: 0.3, MinChars: 1}); strings.HasPrefix(got, "very") {
+		t.Errorf("after \"very, \": %q", got)
+	}
 	// A "word" longer than what is read of the paragraph.
 	if got := m.Predict(strings.Repeat("hyphenated-", 60)+"word", Options{Gate: 0.01}); got != "" {
 		t.Errorf("after one very long word: %q", got)

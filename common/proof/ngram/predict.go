@@ -274,8 +274,20 @@ func (m *Model) wordID(word string, starts bool) uint16 {
 // taken among the words that start so.
 func (m *Model) best(ctx []uint16, typed, alt string, opt Options) (id uint16, share float64, ok bool) {
 	allowed := opt.Allowed
+	// The word before, if nothing is typed: the same word again is not
+	// offered (very, very), likely as it sometimes is.
+	again := uint16(Unknown)
+	for i := len(ctx) - 1; i >= 0 && typed == ""; i-- {
+		if ctx[i] >= firstWord {
+			again = ctx[i]
+			break
+		}
+		if ctx[i] != Comma {
+			break
+		}
+	}
 	fits := func(w uint16) bool {
-		if w < firstWord || allowed != nil && !allowed[w] {
+		if w < firstWord || w == again || allowed != nil && !allowed[w] {
 			return false
 		}
 		word := m.words[w]

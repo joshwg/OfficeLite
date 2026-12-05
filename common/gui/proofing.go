@@ -124,6 +124,11 @@ func (b *Backstage) ProofingRows(th *Theme) []layout.Widget {
 			func(i int) { set(func(s *proof.Settings) { s.Predict = i == 1 }) }),
 		th.Paragraph("Misspelled words get a red wavy underline and grammar mistakes a blue double one; right-click one for corrections. "+
 			"Words you add are kept "+proof.DictionaryPlace()+". A prediction shows in grey after the cursor; Tab takes it.", MutedText),
+		// The credit the sources' licences ask for, where the user of
+		// the program can read it (the data's README files have the
+		// rest).
+		th.Paragraph("The dictionary is made from the SCOWL word lists (copyright Kevin Atkinson). Predictions are made from counts of words in "+
+			"Wikinews articles (Creative Commons Attribution licence) and in public-domain books from Project Gutenberg; the counts were made for OfficeLite, and no text of either is in the program.", MutedText),
 	}
 }
 

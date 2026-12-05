@@ -19,6 +19,7 @@ import (
 	_ "embed"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -46,9 +47,27 @@ const (
 	MaxRank = 31
 
 	// DictHeader is the first line of a dictionary file. The lines after
-	// it are sorted by byte order, each a word, a tab, a flag character
-	// and a rank character (EncodeFlags, EncodeRank).
-	DictHeader = "#officelite-dict 1"
+	// it are sorted by byte order, each a word, a tab, a flag character,
+	// a rank character (EncodeFlags, EncodeRank) and the word's Forms as
+	// two hexadecimal digits.
+	DictHeader = "#officelite-dict 2"
+)
+
+// Forms says what a word can be, as far as the word lists' affix rules
+// tell: a set of the bits below. It is a hint for the part-of-speech
+// tagger, not a grammar: irregular forms (went, children) have none, and
+// a noun that is also a verb (book) has the verb's.
+type Forms uint8
+
+const (
+	FormVerb   Forms = 1 << iota // takes -ed or -ing: walk
+	FormVerbS                    // the -s form of such a word: walks
+	FormS                        // an -s form of any word: walks, dogs
+	FormEd                       // an -ed form: walked
+	FormIng                      // an -ing form: walking
+	FormAdj                      // takes -er, -est, -ness or -ly: quick
+	FormLy                       // an -ly form: quickly
+	FormDegree                   // an -er or -est form: quicker, quickest
 )
 
 // EncodeFlags is the character a dictionary file stores for a flag byte.
@@ -67,6 +86,7 @@ type Dict struct {
 	start []uint32 // word i is text[start[i]:start[i+1]]
 	flags []byte   // Variant bits and FlagNoSuggest
 	rank  []byte   // 0..MaxRank
+	forms []Forms
 
 	lenOnce sync.Once
 	byLen   [][]uint32 // word indexes by length in bytes, for Suggest
@@ -110,7 +130,11 @@ func ReadDict(r io.Reader) (*Dict, error) {
 	for sc.Scan() {
 		line := sc.Bytes()
 		tab := bytes.IndexByte(line, '\t')
-		if tab <= 0 || len(line) != tab+3 {
+		if tab <= 0 || len(line) != tab+5 {
+			return nil, fmt.Errorf("spell: bad dictionary line %q", line)
+		}
+		forms, err := strconv.ParseUint(string(line[tab+3:]), 16, 8)
+		if err != nil {
 			return nil, fmt.Errorf("spell: bad dictionary line %q", line)
 		}
 		word := line[:tab]
@@ -122,6 +146,7 @@ func ReadDict(r io.Reader) (*Dict, error) {
 		prev = d.text[len(d.text)-len(word):]
 		d.flags = append(d.flags, line[tab+1]-'a')
 		d.rank = append(d.rank, line[tab+2]-'A')
+		d.forms = append(d.forms, Forms(forms))
 	}
 	d.start = append(d.start, uint32(len(d.text)))
 	return d, sc.Err()
@@ -154,6 +179,23 @@ func (d *Dict) find(w string) int {
 func (d *Dict) has(w string, v Variant) bool {
 	i := d.find(w)
 	return i >= 0 && d.flags[i]&byte(v) != 0
+}
+
+// Has reports whether the dictionary has word, spelled exactly so, in any
+// variant.
+func (d *Dict) Has(word string) bool { return d.find(word) >= 0 }
+
+// Forms returns what word can be (see Forms), looking it up as written
+// and then in lower case, and whether the dictionary has it at all.
+func (d *Dict) Forms(word string) (Forms, bool) {
+	i := d.find(word)
+	if i < 0 {
+		i = d.find(strings.ToLower(word))
+	}
+	if i < 0 {
+		return 0, false
+	}
+	return d.forms[i], true
 }
 
 // lengths returns the word indexes grouped by length, built on the first

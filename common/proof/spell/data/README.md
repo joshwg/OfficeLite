@@ -6,8 +6,9 @@ below, checks each against a recorded SHA-256, and writes the file. The
 same sources always give the same bytes.
 
 The file is gzip-compressed text. After a header line, each line is a
-word, a tab, a flag character and a frequency-rank character, sorted by
-byte order (see `DictHeader` in `dict.go`).
+word, a tab, a flag character, a frequency-rank character and two
+hexadecimal digits saying what forms the word can be (`Forms` in
+`dict.go`), sorted by byte order (see `DictHeader` there).
 
 ## Sources and licences
 

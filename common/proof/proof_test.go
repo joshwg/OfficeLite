@@ -200,3 +200,41 @@ func BenchmarkCheck(b *testing.B) {
 		c.Check(para)
 	}
 }
+
+// TestGrammarOption checks that grammar issues come with the spelling
+// ones only when asked for, in order, with their rule, message and
+// corrections, and that a rule's find on a misspelled word is left out.
+func TestGrammarOption(t *testing.T) {
+	const s = "Their is a apple and a teh, i think. Its a zorblax."
+	plain := checker(t, DefaultOptions(), nil)
+	for _, is := range plain.Check(s) {
+		if is.Kind != Spelling {
+			t.Fatalf("grammar is off by default, but got %+v", is)
+		}
+	}
+	opts := DefaultOptions()
+	opts.Grammar = true
+	c := checker(t, opts, nil)
+	var got []string
+	last := 0
+	runes := []rune(s)
+	for _, is := range c.Check(s) {
+		if is.Start < last || string(runes[is.Start:is.End]) != is.Word {
+			t.Errorf("issue out of order, or its Word is not its range: %+v", is)
+		}
+		last = is.End
+		switch is.Kind {
+		case Spelling:
+			got = append(got, "spelling:"+is.Word)
+		case Grammar:
+			if is.Message == "" || len(is.Suggestions) == 0 {
+				t.Errorf("grammar issue without message or suggestion: %+v", is)
+			}
+			got = append(got, is.Rule+":"+is.Word+">"+is.Suggestions[0])
+		}
+	}
+	want := []string{"their-there:Their>There", "a-an:a>an", "spelling:teh", "lowercase-i:i>I", "its-its:Its>It's", "spelling:zorblax"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}

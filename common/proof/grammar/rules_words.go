@@ -1,0 +1,467 @@
+// Rules about single words and pairs of words that are confused.
+
+package grammar
+
+import (
+	"slices"
+	"strings"
+	"unicode"
+)
+
+func init() {
+	register(&Rule{
+		Name: "repeated-word", Title: "Repeated word", Group: "Typing slips",
+		About: "A small word typed twice in a row: the the, of of.",
+		Check: repeatedWord,
+		Bad: [][2]string{
+			{"I went to the the shop.", "I went to the shop."},
+			{"It is one of of the best.", "It is one of the best."},
+			{"The The start.", "The start."},
+			{"We have have seen it.", "We have seen it."},
+		},
+		Good: []string{
+			"I had had enough.", "I know that that is true.", "It was very very good.", "No no no.",
+			"Sirhan Sirhan was there.", "Ha ha.", "The shop, the shop on the corner.", "We do do that.",
+			"What it is is a problem.", "She came in in a hurry.", "His will will be read on Friday.",
+			"More in in-house training.", "I added it to to-do lists.", "Sing Sing prison is in New York.",
+			"The only crazy I was was when I married him.", "Twinkle twinkle little star.", "Those who can can do it.",
+		},
+	})
+	register(&Rule{
+		Name: "a-an", Title: "A or an", Group: "Articles",
+		About: `"a" before a vowel sound, or "an" before a consonant sound.`,
+		Check: aAn,
+		Bad: [][2]string{
+			{"I ate a apple.", "I ate an apple."},
+			{"She is an teacher.", "She is a teacher."},
+			{"It took a hour.", "It took an hour."},
+			{"He is an unique man.", "He is a unique man."},
+			{"A honest man.", "An honest man."},
+			{"It was a FBI agent.", "It was an FBI agent."},
+			{"We need an European view.", "We need a European view."},
+			{"This is a important point.", "This is an important point."},
+		},
+		Good: []string{
+			"A dog and an apple.", "An hour and a university.", "A unique one.", "An MRI and a UFO.", "A European.",
+			"An honest man in a house.", "A user and an umbrella.", "An unimportant and an unintended thing.",
+			"Vitamin A is good.", "Plan A or plan B.", "A 5 is a number.", "I got an A in maths.", "A one-off.",
+			"A uniform and a unified plan.", "An unanswerable and a unanimous vote.", "A unilateral move.",
+			"An heir and a hero.", "A eulogy.", "A zorblax.", "It was a HUGE number.",
+			"He is a US citizen.", "A NASA mission and a NATO summit.", "An MP and an MA in history.", "A SQL query.",
+			"A ukulele and a urine sample.", "A unidirectional antenna.", "An onerous task.", "A Ouija board.",
+			"An Euler diagram.", "An homage and an heroic effort.", "A is for apple.", "Here a is the length.",
+			"If a is odd, stop.", "A Utah native.", "An LA native.", "A unary operator.",
+		},
+	})
+	register(&Rule{
+		Name: "should-of", Title: "Should have", Group: "Confused words",
+		About: `"of" written for "have" after should, could, would, must or might.`,
+		Check: shouldOf,
+		Bad: [][2]string{
+			{"I should of gone.", "I should have gone."},
+			{"He could of been hurt.", "He could have been hurt."},
+			{"You shouldn't of said that.", "You shouldn't have said that."},
+			{"They must of known.", "They must have known."},
+		},
+		Good: []string{
+			"I should, of course, go.", "It would of course be nice.", "I should have gone.",
+			"The could of the matter.", "As much as I would of his.", "We ate what we could of cooked rice.",
+			"He spoke as he would of beaten men.", "The grape must of crushed fruit is sweet.",
+		},
+	})
+	register(&Rule{
+		Name: "their-there", Title: "Their or there", Group: "Confused words",
+		About: `"their" where "there" is meant, and the other way.`,
+		Check: theirThere,
+		Bad: [][2]string{
+			{"Their is a problem.", "There is a problem."},
+			{"I think their are two.", "I think there are two."},
+			{"Their was no time.", "There was no time."},
+			{"They went on there own.", "They went on their own."},
+		},
+		Good: []string{
+			"Their house is big.", "There is a house.", "Their being late is a problem.", "Is their dog there?",
+			"They are over there on their own.", "There own goal was not given.", "It was done against their will.",
+			"Their will was read on Friday.", "Their would-be rescuers arrived late.", "People from there own most of the land.",
+			"Their has-been status hurt.",
+		},
+	})
+	register(&Rule{
+		Name: "its-its", Title: "Its or it's", Group: "Confused words",
+		About: `"its" where "it's" is meant, and the other way.`,
+		Check: itsIts,
+		Bad: [][2]string{
+			{"Its a nice day.", "It's a nice day."},
+			{"I think its an error.", "I think it's an error."},
+			{"Its been a long time.", "It's been a long time."},
+			{"The firm has rules of it's own.", "The firm has rules of its own."},
+		},
+		Good: []string{
+			"Its tail is long.", "It's a nice day.", "The dog and its own bowl.", "It's own goal that hurts.",
+			"Its not-so-secret plan.", "It's tail lights that fail.", "Its the firm's.", "I read that it's sickness.",
+			"I think it's time.", "She says it's kind and gentle.", "If it's own brand, it's cheaper.",
+			"It was sold at its going rate.", "It got its just deserts.", "Its a cappella group sang.",
+			"The team brought its A game.", "Its not inconsiderable charm.", "Its always excellent service.",
+		},
+	})
+	register(&Rule{
+		Name: "your-youre", Title: "Your or you're", Group: "Confused words",
+		About: `"your" where "you're" is meant, and the other way.`,
+		Check: yourYoure,
+		Bad: [][2]string{
+			{"Your welcome.", "You're welcome."},
+			{"I think your a star.", "I think you're a star."},
+			{"Your the best!", "You're the best!"},
+			{"Do it on you're own.", "Do it on your own."},
+		},
+		Good: []string{
+			"Your welcome was warm.", "Your dog is here.", "You're welcome.", "Your a-list friends.",
+			"You're own worst enemy is a phrase.", "Your not being there hurt.", "Your going there was kind.",
+			"Thank you for your welcome.", "Bring your A game.", "Your not-so-secret admirer called.",
+			"Your a cappella group sang well.", "I appreciate your going to such trouble.", "Your not guilty plea stands.",
+		},
+	})
+	register(&Rule{
+		Name: "then-than", Title: "Then or than", Group: "Confused words",
+		About: `"then" written for "than" in a comparison.`,
+		Check: thenThan,
+		Bad: [][2]string{
+			{"He is taller then me.", "He is taller than me."},
+			{"It costs more then ten pounds.", "It costs more than ten pounds."},
+			{"She is better then her brother.", "She is better than her brother."},
+		},
+		Good: []string{
+			"It was better then.", "We ate more, then left.", "He was taller then, but shrank.",
+			"He is taller than me.", "If it is bigger then we will go.", "Do more then.", "It got worse then it stopped.",
+			"If x is larger then the result is negative.", "If it costs more then the plan fails.",
+			"Add the larger then the smaller pieces.", "They looked at each other then the door.",
+			"It was rather then that I noticed him.", "Once you learn more then everything changes.",
+		},
+	})
+	register(&Rule{
+		Name: "to-too", Title: "To or too", Group: "Confused words",
+		About: `"to" written for "too" before "much".`,
+		Check: toToo,
+		Bad: [][2]string{
+			{"It is to much.", "It is too much."},
+			{"He ate to much cake.", "He ate too much cake."},
+			{"That was way to much.", "That was way too much."},
+		},
+		Good: []string{
+			"It is too much.", "To much of the world it is new.", "It came to much.", "Give it to many people.",
+			"It amounts to much the same.", "They launched it to much fanfare.", "He put that to much better use.",
+			"He has been to much bigger cities.", "It is to much larger firms that we look.",
+		},
+	})
+	register(&Rule{
+		Name: "lose-loose", Title: "Lose or loose", Group: "Confused words",
+		About: `"loose" written for the verb "lose".`,
+		Check: loseLoose,
+		Bad: [][2]string{
+			{"I do not want to loose the game.", "I do not want to lose the game."},
+			{"You will loose your keys.", "You will lose your keys."},
+			{"She began to loose weight.", "She began to lose weight."},
+		},
+		Good: []string{
+			"The knot is loose.", "A loose tooth.", "Let it hang loose.", "They will lose it.", "On the loose again.",
+			"He let the dogs loose.", "To loose is rare.", "The screw is not loose any more.",
+			"He will loose the hounds at dawn.", "They were told to loose their arrows.",
+		},
+	})
+	register(&Rule{
+		Name: "affect-effect", Title: "Affect or effect", Group: "Confused words",
+		About: `"affect" written for the noun "effect".`,
+		Check: affectEffect,
+		Bad: [][2]string{
+			{"It had an affect on me.", "It had an effect on me."},
+			{"The side affects are mild.", "The side effects are mild."},
+			{"It has no affect on the result.", "It has no effect on the result."},
+		},
+		Good: []string{
+			"It will affect me.", "It had an effect.", "They affect the result.", "The effects are mild.",
+			"It does affect us.", "Flat affect is a sign.", "The patient showed no affect.",
+			"Neither side affects the outcome.", "The supply side affects demand.", "Do any affect you?",
+			"Positive affect and negative affect are distinct.",
+		},
+	})
+}
+
+// doubled are the small words that are typed twice by mistake and that
+// good English never has twice in a row. Words that do follow
+// themselves (had had, that that, is is, in in, will will) are left out.
+var doubled = map[string]bool{
+	"the": true, "a": false, "an": true, "of": true, "and": true, "or": true, "for": true, "with": true, "at": true,
+	"by": true, "from": true, "as": true, "but": true, "if": true, "this": true, "these": true, "those": true,
+	"my": true, "your": true, "their": true, "our": true, "its": true, "been": true, "have": true, "has": true,
+	"not": true, "we": true, "they": true, "he": true, "she": true, "are": true, "were": true, "which": true,
+	"about": true, "into": true, "than": true, "because": true, "would": true, "could": true, "should": true,
+}
+
+func repeatedWord(s *Sentence, report func(Issue)) {
+	for i := 0; i+1 < s.Len(); i++ {
+		w := s.Lower[i]
+		if w != s.Lower[i+1] || !doubled[w] || s.Touching(i+1) {
+			continue
+		}
+		// Not part of a hyphenated word: in in-house, to to-do.
+		if s.Is(i+2, "-") && s.Touching(i+2) || i > 0 && s.Is(i-1, "-") && s.Touching(i) {
+			continue
+		}
+		report(s.Replace(i, i+2, "The word \""+s.Tokens[i+1].Text+"\" is repeated.", s.Tokens[i].Text))
+	}
+}
+
+// Words that start with a vowel letter and a consonant sound, and the
+// other way, by their first letters. A word that fits neither list is
+// judged by its first letter, except for words starting with u, whose
+// sound cannot be told from the spelling and so needs a list.
+var (
+	consonantStart = []string{"uni", "unani", "unary", "use", "usa", "usu", "uti", "ute", "ura", "uri", "ure", "uro", "ubi", "eu", "ew"}
+	vowelStartUni  = []string{"unin", "unim", "unident", "unimp"} // un + i...: uninformed, unimportant
+	vowelStartU    = []string{"un", "up", "um", "ug", "ul", "ud", "urb", "urg", "urn", "ush", "ut", "ult"}
+	vowelStartH    = []string{"hour", "honest", "honor", "honour", "heir"}
+	// Words of which both are said, or of which the spelling misleads.
+	eitherSound = []string{"herb", "histor", "hotel", "homage", "heroic", "habitual", "onerous", "uku", "uv", "ux"}
+	// Letters whose names start with a vowel sound, for words spelled out.
+	vowelLetters = "AEFHILMNORSX"
+	// Short words in capitals that are said as words, not spelled out.
+	saidAsWords = []string{"LAN", "WAN", "RAM", "ROM", "PIN", "SIM", "VAT", "GIF", "ZIP", "MAC", "DOS", "SAT", "SQL", "NAT", "FAQ", "LED", "SUV", "ASAP", "AWOL"}
+)
+
+// vowelSound reports whether a word starts with a vowel sound, and
+// whether that is known well enough to speak.
+func (s *Sentence) vowelSound(i int) (vowel, sure bool) {
+	text, w := s.Tokens[i].Text, s.Lower[i]
+	if !s.Word(i) || len(w) < 2 || strings.ContainsAny(text, "0123456789") || w[0] >= 0x80 {
+		return false, false
+	}
+	hasPrefix := func(list []string) bool {
+		for _, p := range list {
+			if strings.HasPrefix(w, p) {
+				return true
+			}
+		}
+		return false
+	}
+	// In capitals: an abbreviation. One with no vowel letter is spelled
+	// out (an FBI agent, a CD); one with vowels may be said as a word
+	// (NASA) or not (UFO), which cannot be told, bar a word in capitals
+	// for loudness (a HUGE number).
+	if text == strings.ToUpper(text) {
+		_, isWord := s.dict.Forms(w)
+		switch {
+		case slices.Contains(saidAsWords, text):
+			return false, false
+		case len(text) <= 3, len(text) <= 5 && !strings.ContainsAny(text, "AEIOUY"):
+			// Spelled out, letter by letter: an FBI agent, a UFO, an
+			// MP, a US citizen, an HTML page.
+			return strings.IndexByte(vowelLetters, text[0]) >= 0, true
+		case !isWord:
+			return false, false // NASA, UNESCO: said as a word, however it sounds
+		}
+	}
+	// A name, or any word the dictionary has only with a capital, may be
+	// said in ways the spelling does not show (Yves, Ouija, Utah):
+	// Europe apart.
+	if !s.dict.Has(w) {
+		if strings.HasPrefix(w, "europe") {
+			return false, true
+		}
+		return false, false
+	}
+	switch {
+	case hasPrefix(eitherSound):
+		return false, false
+	case hasPrefix(vowelStartH), hasPrefix(vowelStartUni):
+		return true, true
+	case w == "one" || w == "once" || w == "ones" || strings.HasPrefix(w, "one-"):
+		return false, true
+	case hasPrefix(consonantStart):
+		return false, true
+	case w[0] == 'u':
+		return true, hasPrefix(vowelStartU)
+	}
+	return strings.IndexByte("aeio", w[0]) >= 0, true
+}
+
+func aAn(s *Sentence, report func(Issue)) {
+	for i := 0; i+1 < s.Len(); i++ {
+		// The article, not the letter: in lower case, or "A" or "An"
+		// starting the sentence, and with a noun, adjective or adverb
+		// after it (not "a is the length", "A is for apple").
+		t := s.Tokens[i].Text
+		if !(t == "a" || t == "an" || i == 0 && (t == "A" || t == "An")) || s.Touching(i+1) ||
+			!s.HasTag(i+1, "NN*", "JJ*", "RB*", "VBG", "VBN", "CD") || s.Is(i+1, "is", "are", "was", "and", "or", "equals", "has") {
+			continue
+		}
+		vowel, sure := s.vowelSound(i + 1)
+		if !sure {
+			continue
+		}
+		switch {
+		case s.Is(i, "a") && vowel:
+			report(s.Replace(i, i+1, "Use \"an\" before a vowel sound.", "an"))
+		case s.Is(i, "an") && !vowel:
+			report(s.Replace(i, i+1, "Use \"a\" before a consonant sound.", "a"))
+		}
+	}
+}
+
+func shouldOf(s *Sentence, report func(Issue)) {
+	for i := 1; i+1 < s.Len(); i++ {
+		if !s.Is(i, "of") || s.Is(i+1, "course") {
+			continue
+		}
+		m := i - 1
+		if s.Is(m, "n't", "not") {
+			m--
+		}
+		if !s.Is(m, "should", "could", "would", "must", "might") || m > 0 && s.Is(m-1, "the", "a") {
+			continue
+		}
+		// A participle after it, and no noun after that (what we could
+		// of cooked rice).
+		_, irregular := baseOfParticiple[s.Lower[i+1]]
+		if !(irregular || s.HasTag(i+1, "VBN", "VBD") || s.Is(i+1, "been", "had")) ||
+			s.HasTag(i+2, "NN", "NNS", "NNP") && !s.Is(i+1, "been", "had", "gone", "done", "said", "seen", "come", "got", "made", "told", "given", "taken") {
+			continue
+		}
+		report(s.Replace(i, i+1, "Use \"have\" after \""+s.Lower[m]+"\", not \"of\".", "have"))
+	}
+}
+
+func theirThere(s *Sentence, report func(Issue)) {
+	for i := 0; i < s.Len(); i++ {
+		switch {
+		case s.Is(i, "their") && s.Is(i+1, "is", "are", "was", "were") && !s.Touching(i+1):
+			report(s.Replace(i, i+1, "Use \"there\" here; \"their\" means belonging to them.", "there"))
+		case s.Is(i, "there") && s.Is(i+1, "own") && i > 0 && s.Is(i-1, "on") && !s.HasTag(i+2, "NN", "NNS", "DT", "JJ"):
+			report(s.Replace(i, i+1, "Use \"their\" for belonging to them.", "their"))
+		}
+	}
+}
+
+// notArticle are words after "a" that show it is not the article: its a
+// cappella group.
+var notArticle = []string{"cappella", "priori", "posteriori", "fortiori", "la", "level", "game", "list"}
+
+func itsIts(s *Sentence, report func(Issue)) {
+	for i := 0; i < s.Len(); i++ {
+		switch {
+		// its a nice day, its an error: the article in lower case.
+		case s.Is(i, "its") && i+1 < s.Len() && (s.Tokens[i+1].Text == "a" || s.Tokens[i+1].Text == "an") &&
+			!s.Is(i+2, notArticle...) && !s.Is(i+2, "-") && !(i+2 < s.Len() && s.Touching(i+2)),
+			s.Is(i, "its") && s.Is(i+1, "been") && !s.Is(i+2, "-"):
+			report(s.Replace(i, i+1, "Use \"it's\" for \"it is\" or \"it has\".", "it's"))
+		// of it's own: after a preposition, where "it is" cannot start.
+		case s.Is(i, "it") && s.Is(i+1, "'s") && s.Touching(i+1) && s.Is(i+2, "own") && i > 0 &&
+			s.Is(i-1, "of", "on", "in", "with", "by", "for", "from", "at", "into"):
+			report(s.Replace(i, i+2, "Use \"its\" for belonging to it; \"it's\" means \"it is\".", "its"))
+		}
+	}
+}
+
+func yourYoure(s *Sentence, report func(Issue)) {
+	for i := 0; i < s.Len(); i++ {
+		switch {
+		// "Your welcome." as the whole sentence.
+		case i == 0 && s.Is(i, "your") && s.Is(i+1, "welcome") && (s.Len() == 2 || s.Len() == 3 && s.Is(2, ".", "!")),
+			// your a star, your the best.
+			s.Is(i, "your") && i+2 < s.Len() && (s.Tokens[i+1].Text == "a" || s.Tokens[i+1].Text == "an" || s.Tokens[i+1].Text == "the") &&
+				!s.Is(i+2, notArticle...) && !s.Is(i+2, "-") && !s.Touching(i+2) && !s.Is(i+2, "and", "or"):
+			report(s.Replace(i, i+1, "Use \"you're\" for \"you are\".", "you're"))
+		case s.Is(i, "you") && s.Is(i+1, "'re") && s.Touching(i+1) && s.Is(i+2, "own") && i > 0 &&
+			s.Is(i-1, "of", "on", "in", "with", "by", "for", "from", "at"):
+			report(s.Replace(i, i+2, "Use \"your\" for belonging to you; \"you're\" means \"you are\".", "your"))
+		}
+	}
+}
+
+func thenThan(s *Sentence, report func(Issue)) {
+	for i := 1; i+1 < s.Len(); i++ {
+		if !s.Is(i, "then") {
+			continue
+		}
+		// A comparative just before, and what is compared with just
+		// after: a pronoun in the object form, a number, or a noun
+		// phrase that ends the sentence.
+		comparative := s.Is(i-1, "more", "less", "better", "worse", "fewer") || s.HasTag(i-1, "JJR", "RBR") && strings.HasSuffix(s.Lower[i-1], "er")
+		if !comparative || i >= 2 && s.Is(i-2, "the", "each") {
+			continue
+		}
+		// "If it is bigger then we go", "once you learn more then ...":
+		// a condition, where "then" is right.
+		conditional := false
+		for k := 0; k < i; k++ {
+			conditional = conditional || s.Is(k, "if", "when", "once", "whenever", "unless", "first", "after")
+		}
+		if conditional {
+			continue
+		}
+		target := s.Is(i+1, "me", "him", "us", "them", "ever", "usual", "expected", "before", "anyone", "anything", "most") || s.HasTag(i+1, "CD") ||
+			s.HasTag(i+1, "PRP$", "DT") && s.clauseEnds(i+2)
+		if !target {
+			continue
+		}
+		report(s.Replace(i, i+1, "Use \"than\" in a comparison; \"then\" is about time.", "than"))
+	}
+}
+
+// clauseEnds reports whether the words from token i to the end of the
+// sentence are a noun phrase and nothing more: no verb among them.
+func (s *Sentence) clauseEnds(i int) bool {
+	for k := i; k < s.Len(); k++ {
+		if s.HasTag(k, "VB", "VBD", "VBZ", "VBP", "MD") || s.Is(k, "is", "are", "was", "were", "will") {
+			return false
+		}
+	}
+	return true
+}
+
+func toToo(s *Sentence, report func(Issue)) {
+	for i := 1; i+1 < s.Len(); i++ {
+		if !s.Is(i, "to") || !s.Is(i+1, "much") {
+			continue
+		}
+		// "is to much", "way to much" with nothing after, or "ate to
+		// much cake": after a verb of taking in or paying out.
+		be := s.Is(i-1, "is", "are", "was", "were", "'s", "far", "way") && (i+2 >= s.Len() || s.Is(i+2, ".", "!", ",", "for", "?"))
+		take := s.Is(i-1, "ate", "eat", "eats", "eaten", "drank", "drink", "drinks", "cost", "costs", "paid", "pay", "pays", "spent", "spend", "spends") &&
+			!s.HasTag(i+2, "JJR", "RBR")
+		if be || take {
+			report(s.Replace(i, i+1, "Use \"too\" for \"more than enough\".", "too"))
+		}
+	}
+}
+
+func loseLoose(s *Sentence, report func(Issue)) {
+	for i := 1; i+1 < s.Len(); i++ {
+		// to loose, will loose: then one's own thing, or a thing people
+		// lose and do not let loose.
+		if s.Is(i, "loose") && (s.Is(i-1, "to") || s.HasTag(i-1, "MD")) &&
+			(s.Is(i+1, "my", "your", "his", "her", "our", "its", "weight", "money", "time", "sight", "track", "control", "touch", "hope", "interest", "everything", "it") && !s.Is(i+2, "arrows", "hounds", "dogs") ||
+				s.Is(i+1, "the", "a", "this", "that") && s.Is(i+2, "game", "match", "election", "job", "war", "battle", "race", "lead", "plot", "ability", "right", "chance", "keys", "case", "bet", "argument", "vote")) {
+			report(s.Replace(i, i+1, "Use \"lose\" for the verb; \"loose\" means not tight.", "lose"))
+		}
+	}
+}
+
+func affectEffect(s *Sentence, report func(Issue)) {
+	for i := 1; i < s.Len(); i++ {
+		// an affect on, no affect on: the noun, by the "on" after it.
+		noun := s.Is(i, "affect") && s.Is(i-1, "an", "no", "any", "little", "big", "great", "the", "profound", "lasting", "positive", "negative", "adverse") && s.Is(i+1, "on", "upon")
+		// side affects are ...: not "the supply side affects demand".
+		side := s.Is(i, "affects") && s.Is(i-1, "side") && (i+1 >= s.Len() || s.Is(i+1, "are", "were", "include", "may", "can", "of", "from", ".", ",")) && !(i >= 2 && s.Is(i-2, "supply", "demand", "left", "right", "other", "neither", "either", "one", "each"))
+		if noun || side {
+			report(s.Replace(i, i+1, "Use \"effect\" for the noun; \"affect\" is the verb.", "e"+s.Lower[i][1:]))
+		}
+	}
+}
+
+// capitalised reports whether token i starts with a capital letter.
+func (s *Sentence) capitalised(i int) bool {
+	if i < 0 || i >= s.Len() {
+		return false
+	}
+	return unicode.IsUpper([]rune(s.Tokens[i].Text)[0])
+}

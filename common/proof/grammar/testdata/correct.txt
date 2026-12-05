@@ -1,0 +1,866 @@
+# Correct sentences that the grammar rules must not mark, one a line:
+# ordinary prose, business and technical writing, and above all the kinds
+# of sentence that earlier versions of the rules marked by mistake. Each
+# line is "rule@@sentence", the rule being the one the sentence tempts.
+# TestCorrectSentences runs them all. A few lines are in fact mistakes, or
+# mention a wrong form to talk about it ("Their is a possessive word");
+# those are the ones the test allows to be marked.
+repeated-word@@The only crazy I was was when I married him.
+repeated-word@@What it is is a problem.
+repeated-word@@The question is is it safe?
+repeated-word@@She came in in a hurry.
+repeated-word@@He logged in in the morning.
+repeated-word@@He went on on his own.
+repeated-word@@His will will be read on Friday.
+repeated-word@@The can can be recycled.
+repeated-word@@Those who can can do it.
+repeated-word@@What he does does matter.
+repeated-word@@Whoever did did well.
+repeated-word@@Whatever she said said a lot about her.
+repeated-word@@Sing Sing prison is in New York.
+repeated-word@@Run Run Shaw made films.
+repeated-word@@Twinkle twinkle little star.
+repeated-word@@Row row row your boat.
+repeated-word@@Extra extra, read all about it.
+repeated-word@@We need more in in-house training.
+repeated-word@@I added it to to-do lists.
+repeated-word@@Come come, sir, be reasonable.
+repeated-word@@Hush hush, it is a secret.
+repeated-word@@Chop chop, we are late.
+repeated-word@@She danced the cha cha all night.
+repeated-word@@He pooh poohed the idea.
+repeated-word@@Aye aye, captain.
+repeated-word@@Hey hey, slow down.
+repeated-word@@Please please me is a Beatles album.
+repeated-word@@Wait wait, I have an idea.
+repeated-word@@Go go dancers were on stage.
+repeated-word@@It was a win win for everyone.
+repeated-word@@The odds were fifty fifty.
+repeated-word@@I turned it on on Monday.
+repeated-word@@Look at what he looked at at the time.
+repeated-word@@We ate mahi mahi for dinner.
+repeated-word@@The tse tse fly is dangerous.
+repeated-word@@I visited Walla Walla last year.
+repeated-word@@I love The The and their early albums.
+repeated-word@@A. A. Milne wrote it.
+repeated-word@@He said he he could not laugh like that.
+repeated-word@@The person I gave it to to my surprise returned it.
+repeated-word@@Mm mm, that is good.
+repeated-word@@Is is a verb.
+repeated-word@@Whatever will be will be.
+repeated-word@@All I want want is not a sentence, he said, he said it twice.
+repeated-word@@Boys will be boys, boys.
+repeated-word@@Wherever you go go with care.
+repeated-word@@What I do do is watch.
+repeated-word@@Whoever is in is in.
+repeated-word@@They gave them them back.
+repeated-word@@The choo choo train left.
+repeated-word@@Yum yum, that looks good.
+repeated-word@@Cheers cheers, everyone.
+repeated-word@@Thank you thank you thank you.
+repeated-word@@Tick tick tick went the clock.
+repeated-word@@Help help, I am stuck.
+repeated-word@@The 5 5 score was odd.
+repeated-word@@I walked for miles and miles and miles.
+repeated-word@@If you must must you be so loud?
+repeated-word@@Whoever she was was not saying.
+repeated-word@@Where he is is a mystery.
+repeated-word@@Johnson Johnson and Smith are partners.
+a-an@@He opened a URL in the browser.
+a-an@@She wrote an SQL query.
+a-an@@She wrote a SQL query.
+a-an@@He works for a UK firm.
+a-an@@It was an X-ray of the hand.
+a-an@@There is a one-time fee.
+a-an@@He works an 8-hour day.
+a-an@@It was a historic day.
+a-an@@It was an historic day.
+a-an@@We waited an hour.
+a-an@@He is a user of the system.
+a-an@@She took an umbrella.
+a-an@@It costs a euro.
+a-an@@She has an MBA.
+a-an@@It was a NASA mission.
+a-an@@It is an NHS trust.
+a-an@@He is a US citizen.
+a-an@@She got an honorary degree.
+a-an@@We stayed in a hotel.
+a-an@@It is an heirloom.
+a-an@@I saw a unicorn.
+a-an@@It was an unusual day.
+a-an@@It is a ubiquitous problem.
+a-an@@It was an onerous task.
+a-an@@He gave an unironic answer.
+a-an@@We use a unidirectional antenna.
+a-an@@It has a unimodal distribution.
+a-an@@It is a unimolecular reaction.
+a-an@@She plays a ukulele.
+a-an@@He took a urine sample.
+a-an@@It needs a urethane coating.
+a-an@@It is a unary operator.
+a-an@@She is a Utah native.
+a-an@@He is a Ugandan doctor.
+a-an@@He is a Uruguayan player.
+a-an@@We bought a Ouija board.
+a-an@@She served an hors d'oeuvre.
+a-an@@It is an homage to the original.
+a-an@@It was an heroic effort.
+a-an@@He is an habitual liar.
+a-an@@She is an LA native.
+a-an@@She has an MA in history.
+a-an@@He has an MS degree.
+a-an@@He is an RE teacher.
+a-an@@It was an FA Cup match.
+a-an@@Draw an Euler diagram.
+a-an@@It is an Eulerian circuit.
+a-an@@A is for apple.
+a-an@@A is greater than B.
+a-an@@A and B are sets.
+a-an@@Here a is the length and b is the width.
+a-an@@Let a equal the first value.
+a-an@@If a is odd, stop.
+a-an@@It was a NATO summit.
+a-an@@He bought a SIM card.
+a-an@@It is a FIFA rule.
+a-an@@She uses a HEPA filter.
+a-an@@It was a FEMA trailer.
+a-an@@He built a LIDAR sensor.
+a-an@@It is a NAFTA provision.
+a-an@@It was a SARS outbreak.
+a-an@@It is a SCSI drive.
+a-an@@We use a FIFO queue.
+a-an@@It is a NAND gate.
+a-an@@He signed a FISA warrant.
+a-an@@Use a FLAC file.
+a-an@@It is a SATA drive.
+a-an@@It follows a NIST standard.
+a-an@@It is a RISC processor.
+a-an@@He joined a MOOC last year.
+a-an@@It is a LAN party.
+a-an@@He bought an Yves Saint Laurent bag.
+a-an@@It is a uvula.
+a-an@@It is a urea solution.
+a-an@@She is a Uighur activist.
+a-an@@We need a uranium mine.
+a-an@@He is an Uber driver.
+a-an@@It was a once-in-a-lifetime trip.
+a-an@@He bought an iPhone.
+a-an@@AN HONEST MAN
+a-an@@A USEFUL GUIDE TO THE CITY.
+a-an@@It is an HTML file.
+a-an@@He ordered an herbal tea.
+a-an@@It is an hotel of some renown.
+a-an@@I got a B and an F.
+a-an@@Thanks a million.
+a-an@@He is a eunuch.
+a-an@@We saw a ewe and a lamb.
+a-an@@It is a European and an Asian firm.
+a-an@@He is an usher at the church.
+a-an@@It was an utter failure.
+a-an@@It is a one-way street.
+a-an@@He made a U-turn.
+a-an@@She wore a uniform and a unique hat.
+a-an@@It is a universal and a unanimous view.
+a-an@@He drives a Uber car.
+a-an@@It is a USB stick.
+a-an@@It is a UN resolution.
+a-an@@This is a UFO sighting.
+a-an@@He is an Oxford man.
+a-an@@It is a ONE DAY SALE.
+a-an@@It is a euphemism.
+a-an@@He is a Unix user.
+a-an@@She is an honest, a hard-working and an able woman.
+a-an@@He is a houri in the story.
+a-an@@I need a utensil and a utility knife.
+a-an@@It is a usual thing.
+a-an@@She is an heiress.
+a-an@@He has an hourly rate.
+a-an@@We ate a la carte.
+a-an@@It is a priori true.
+a-an@@He is an NFL player and a NASCAR fan.
+a-an@@It is a UNESCO site.
+a-an@@He wrote a UTF-8 file.
+a-an@@It is an XML file and a JSON file.
+a-an@@He owns a Yamaha and an Aprilia.
+a-an@@It took a year and an age.
+a-an@@He is an SEC lawyer.
+a-an@@She has a PhD and an MSc.
+a-an@@He is an MP for a Welsh seat.
+a-an@@It is an IT firm.
+a-an@@He is an ER doctor.
+a-an@@It is a U.S. firm.
+a-an@@It is an 11-point plan.
+a-an@@He ran an 800 metre race.
+a-an@@She is a 1st class student.
+should-of@@I should, of course, go.
+should-of@@The army won by sheer might of united effort.
+should-of@@They feared the combined might of armed tribes.
+should-of@@He drank the grape must of crushed fruit.
+should-of@@She took what she could of broken furniture.
+should-of@@He gave what he could of saved money.
+should-of@@We ate what we could of cooked rice.
+should-of@@It must of necessity be done.
+should-of@@He would of necessity have gone.
+should-of@@It would of itself be enough.
+should-of@@They could of an evening be seen walking.
+should-of@@She would of late have been ill.
+should-of@@Its military might of old had gone.
+should-of@@He spoke as he would of beaten men.
+should-of@@I make what I could of written records.
+should-of@@Economic might of known powers is studied here.
+should-of@@He should of all people know.
+should-of@@I would of course have gone.
+should-of@@You could of course have known.
+should-of@@The might of fallen empires is a theme.
+should-of@@A must of been there is not right but the must of pressed grapes is.
+their-there@@Their will was read on Friday.
+their-there@@It was done against their will.
+their-there@@Their will is strong.
+their-there@@Their will to win was clear.
+their-there@@Their would-be rescuers arrived late.
+their-there@@Their has-been status hurt.
+their-there@@Their have-nots outnumber their haves.
+their-there@@They broke their will.
+their-there@@I respect their will.
+their-there@@Their is a possessive word.
+their-there@@Their was the wrong word to use.
+their-there@@Those from there own the place.
+their-there@@People from there own most of the land.
+their-there@@Their were and their was are both wrong.
+their-there@@Their seems to be the wrong word.
+their-there@@Their house is there.
+their-there@@There is their house.
+their-there@@Their wills were read.
+their-there@@What is theirs is theirs.
+their-there@@Their willing help was welcome.
+their-there@@Their would have been better than there.
+their-there@@The men in there own guns.
+their-there@@Nothing could bend their will, and they knew it.
+their-there@@Their will be done, not ours.
+its-its@@The firm, for all its not inconsiderable charm, failed.
+its-its@@The thief got its just deserts.
+its-its@@The loan was sold at its going rate.
+its-its@@The company and its going concern status were in doubt.
+its-its@@The choir and its a cappella group sang.
+its-its@@The argument and its a priori assumptions are weak.
+its-its@@The dialog and its OK button are shown.
+its-its@@The hotel is known for its always excellent service.
+its-its@@The firm and its also considerable debts were sold.
+its-its@@The house, for all its not quite finished state, was sold.
+its-its@@Its going public surprised investors.
+its-its@@Its not being there was a problem.
+its-its@@Its never having been tested is a concern.
+its-its@@The war and its just cause were debated.
+its-its@@Its too frequent use is a problem.
+its-its@@The car and its too small boot annoyed him.
+its-its@@I think it's time.
+its-its@@I know it's time.
+its-its@@He said it's time, and left.
+its-its@@Do you think it's time?
+its-its@@If it's time, go.
+its-its@@Looks like it's time!
+its-its@@She says it's kind and gentle.
+its-its@@If it's own brand, it's cheaper.
+its-its@@I think it's own goals that cost them.
+its-its@@We believe it's time.
+its-its@@Is it in place? I think it's place, not time, that matters.
+its-its@@He thinks it's way, way too late.
+its-its@@I guess it's kind.
+its-its@@I see it's time and money you want.
+its-its@@She knows that it's time.
+its-its@@Its just-in-time system works.
+its-its@@Its never-ending story bored us.
+its-its@@Its always-on display is bright.
+its-its@@It's a nice day and its tail is long.
+its-its@@The cat licked its paw.
+its-its@@It's been a long time.
+its-its@@It's not fair.
+its-its@@Its A-list clients left.
+its-its@@The school and its A level results improved.
+its-its@@The team brought its A game.
+its-its@@The firm lost its AAA rating.
+your-youre@@Thank you for your welcome.
+your-youre@@We appreciated your welcome.
+your-youre@@I was touched by your welcome, and by the gifts.
+your-youre@@Bring your A game.
+your-youre@@Send us your A level results.
+your-youre@@Is that your A?
+your-youre@@Your not inconsiderable talents are wasted here.
+your-youre@@Your not-so-secret admirer called.
+your-youre@@We note your not guilty plea.
+your-youre@@Your going to the police was brave.
+your-youre@@I appreciate your going to such trouble.
+your-youre@@Your a cappella group sang well.
+your-youre@@Your not being there hurt.
+your-youre@@Your welcome was warm.
+your-youre@@Your welcome mat is worn.
+your-youre@@How was your welcome?
+your-youre@@Mind your the and your a.
+your-youre@@If you're own brand loyal, shop here.
+your-youre@@Your A/C unit is broken.
+your-youre@@Your the best is not correct English, said the teacher.
+your-youre@@Thanks for your not giving up.
+your-youre@@I liked your a priori argument.
+your-youre@@Your going rate is too high.
+your-youre@@Your not unreasonable request is granted.
+your-youre@@What about your A and B samples?
+your-youre@@I remember your welcome!
+then-than@@Do the harder then the easier ones.
+then-than@@First the taller then the shorter boys went in.
+then-than@@If it costs more then the plan fails.
+then-than@@If x is larger then the result is negative.
+then-than@@If he is older then the rule applies.
+then-than@@If it is less then no action is needed.
+then-than@@If you feel better then great.
+then-than@@When things got worse then my father stepped in.
+then-than@@It was better then.
+then-than@@We ate more, then left.
+then-than@@Things were simpler then; a pint cost a pound.
+then-than@@She was younger then, and so was I.
+then-than@@He did more then ever before seemed possible.
+then-than@@Once you learn more then everything changes.
+then-than@@If the value is higher then an error is raised.
+then-than@@If the number is smaller then nothing happens.
+then-than@@If demand is lower then prices fall.
+then-than@@Add the larger then the smaller pieces.
+then-than@@They looked at each other then the door.
+then-than@@We had less then. Life was hard.
+then-than@@I knew better then, my friend.
+then-than@@If you want more then this is the place.
+then-than@@If it gets worse then call me.
+then-than@@It was rather then that I noticed him.
+then-than@@Prices were lower then, ten years ago.
+then-than@@If the first is bigger then swap them.
+then-than@@If sales are better then bonuses rise.
+then-than@@Serve the older then the younger children.
+then-than@@If he arrives earlier then dinner can start.
+then-than@@If more then good.
+to-too@@He said to much laughter that he would resign.
+to-too@@She did it to much applause.
+to-too@@They launched it to much fanfare.
+to-too@@He put that to much better use.
+to-too@@The press subjected it to much criticism.
+to-too@@I owe that to much hard work.
+to-too@@He attributes it to much practice.
+to-too@@He has been to much bigger cities.
+to-too@@It came to much.
+to-too@@It amounts to much the same.
+to-too@@To much of the world it is new.
+to-too@@It was to much acclaim that the film opened.
+to-too@@They exposed it to much ridicule.
+to-too@@It is to much larger firms that we look.
+to-too@@I have been to much worse places.
+to-too@@We owe it to much older traditions.
+to-too@@She compared that to much earlier work.
+to-too@@It led to much debate.
+to-too@@He was to much surprise elected.
+to-too@@They opened it to much wider audiences.
+to-too@@It is too much.
+to-too@@The answer is to much of this what you expect.
+to-too@@He paid to much acclaim a visit to the town.
+to-too@@What they did to it to much dismay was sell it.
+to-too@@I look forward to much more of that.
+lose-loose@@He ordered the archers to loose their arrows.
+lose-loose@@They were ready to loose the dogs of war.
+lose-loose@@He will loose the hounds at dawn.
+lose-loose@@The screw is not loose any more.
+lose-loose@@The lid was not loose this time.
+lose-loose@@The bolts are not loose all the time.
+lose-loose@@It is not loose the way a rope is.
+lose-loose@@He wanted to loose an arrow at the target.
+lose-loose@@The knot is loose.
+lose-loose@@Let it hang loose.
+lose-loose@@The tooth was never loose that I recall.
+lose-loose@@Do not loose the falcon yet.
+lose-loose@@The fit should be loose, not tight.
+lose-loose@@The collar must be loose every time.
+lose-loose@@It will loose a storm of protest.
+lose-loose@@The dog is not loose, it is tied.
+lose-loose@@Is the wire not loose its whole length?
+lose-loose@@He would loose his tongue only among friends.
+lose-loose@@The handle was not loose a week ago.
+lose-loose@@It is not loose my friend.
+affect-effect@@Positive affect and negative affect are distinct.
+affect-effect@@The patient showed no affect.
+affect-effect@@The left side affects the right side.
+affect-effect@@Neither side affects the outcome.
+affect-effect@@Does the big affect the small?
+affect-effect@@Do any affect you?
+affect-effect@@Will any affect the schedule?
+affect-effect@@The negative affects print quality.
+affect-effect@@I read The Affect Heuristic last year.
+affect-effect@@The affect heuristic is well known.
+affect-effect@@Flat affect is a sign.
+affect-effect@@The supply side affects demand.
+affect-effect@@Changes on the demand side affect prices.
+affect-effect@@She studied positive affect in children.
+affect-effect@@He showed little affect during the interview.
+affect-effect@@Decisions of the great affect the lives of the small.
+affect-effect@@Does the negative affect the positive?
+affect-effect@@How does the desired affect the actual?
+affect-effect@@It will affect me.
+affect-effect@@The changes affect the result.
+affect-effect@@The drug did not, in any dose, affect sleep.
+affect-effect@@The patient's affect was flat.
+affect-effect@@Blunted affect and the affect of the patient were noted.
+affect-effect@@Which of these, if any, affects you?
+affect-effect@@Will the adverse affect the favourable?
+affect-effect@@Does an affect differ from an emotion?
+pronoun-agreement@@Chapter I is short.
+pronoun-agreement@@Part I is about the early years.
+pronoun-agreement@@Phase I is complete.
+pronoun-agreement@@Appendix I has two tables.
+pronoun-agreement@@Elizabeth I has been the subject of many films.
+pronoun-agreement@@Class I are the safest devices.
+pronoun-agreement@@Type I does not respond to diet.
+pronoun-agreement@@The pronoun I is always capitalized.
+pronoun-agreement@@The letter I is the ninth letter.
+pronoun-agreement@@Here i is the imaginary unit.
+pronoun-agreement@@When the loop starts, i is zero.
+pronoun-agreement@@The counter i has type int.
+pronoun-agreement@@I'd rather he were honest.
+pronoun-agreement@@I'd rather she do it herself.
+pronoun-agreement@@I'd rather he have it than me.
+pronoun-agreement@@It is imperative he have access.
+pronoun-agreement@@It is crucial she do this today.
+pronoun-agreement@@My advice is she do nothing.
+pronoun-agreement@@The singular they is now accepted.
+pronoun-agreement@@Singular they has a long history.
+pronoun-agreement@@The royal we is used by monarchs.
+pronoun-agreement@@The editorial we is common in papers.
+pronoun-agreement@@They is a pronoun.
+pronoun-agreement@@We is the plural of I.
+pronoun-agreement@@The trouble with you is that you never listen.
+pronoun-agreement@@Making you is my job.
+pronoun-agreement@@Seeing you was great.
+pronoun-agreement@@The real you is kind.
+pronoun-agreement@@The man beside you is my brother.
+pronoun-agreement@@The one who told you was me.
+pronoun-agreement@@If it were up to me, we would go.
+pronoun-agreement@@Were he here, he would agree.
+pronoun-agreement@@Imagine it were true.
+pronoun-agreement@@Suppose he were to refuse.
+pronoun-agreement@@As it were, the plan failed.
+pronoun-agreement@@Would that it were so.
+pronoun-agreement@@If only she were here.
+pronoun-agreement@@Should it have arrived by now?
+pronoun-agreement@@Why did it have to end?
+pronoun-agreement@@What does she do?
+pronoun-agreement@@Never did he have a chance.
+pronoun-agreement@@Not only does he do the work, he enjoys it.
+pronoun-agreement@@The manager and I are meeting today.
+pronoun-agreement@@Either you or I am wrong.
+pronoun-agreement@@People like you and I are rare.
+pronoun-agreement@@He said, "They were late."
+pronoun-agreement@@"I am," she said, "and so are they."
+pronoun-agreement@@Who is he to say?
+pronoun-agreement@@Where we were was a mystery.
+pronoun-agreement@@The man she loves is here.
+pronoun-agreement@@The book I gave you was red.
+pronoun-agreement@@Giving it away was hard.
+pronoun-agreement@@I saw it have an effect.
+pronoun-agreement@@We watched it do the work.
+pronoun-agreement@@Heaven forbid she have to go.
+pronoun-agreement@@God grant he have the strength.
+pronoun-agreement@@So be it, he said, and it were better left alone.
+pronoun-agreement@@The people who hired you were pleased.
+pronoun-agreement@@The film It was released in 2017.
+pronoun-agreement@@The film They was released in 2002.
+pronoun-agreement@@Did the man who called say when he have to leave?
+pronoun-agreement@@Whether he have it or not, we go.
+pronoun-agreement@@I move that she have the floor.
+pronoun-agreement@@The judge ordered he have no contact with her.
+pronoun-agreement@@We prefer she have a lawyer present.
+pronoun-agreement@@I'd sooner he were told now.
+pronoun-agreement@@It's time she were told.
+pronoun-agreement@@It's high time he were gone.
+pronoun-agreement@@Better he have it than lose it.
+pronoun-agreement@@Is it true? It is. Are they here? They are.
+pronoun-agreement@@Yes, you are; no, he is not.
+pronoun-agreement@@World War I has been called the Great War.
+pronoun-agreement@@Group I are metals.
+pronoun-agreement@@Do they and he have keys?
+pronoun-agreement@@Were they and she to arrive, we would begin.
+pronoun-agreement@@How dare he have the nerve?
+pronoun-agreement@@Dare she do it?
+pronoun-agreement@@Need he have come?
+pronoun-agreement@@Need she do that?
+pronoun-agreement@@Come what may, be he rich or poor, he are is never right.
+verb-after-helper@@They do works of art.
+verb-after-helper@@We do repairs and alterations.
+verb-after-helper@@It does wonders for the skin.
+verb-after-helper@@They do deals all day.
+verb-after-helper@@I do reviews for a living.
+verb-after-helper@@We do returns within thirty days.
+verb-after-helper@@She does voices for cartoons.
+verb-after-helper@@We do updates every week.
+verb-after-helper@@They did tests on the samples.
+verb-after-helper@@You can left-click the icon.
+verb-after-helper@@You can left-align the text.
+verb-after-helper@@They did found the company in 1990.
+verb-after-helper@@I will saw the plank in half.
+verb-after-helper@@You can saw through it.
+verb-after-helper@@He could fell a tree in minutes.
+verb-after-helper@@We must fell the oak.
+verb-after-helper@@He did bore me, to be fair.
+verb-after-helper@@It does bore me.
+verb-after-helper@@It does ground the circuit.
+verb-after-helper@@I did thought experiments in class.
+verb-after-helper@@We do built-in furniture.
+verb-after-helper@@We do made-to-measure suits.
+verb-after-helper@@We do frozen yoghurt.
+verb-after-helper@@They do used cars and vans.
+verb-after-helper@@We do fixed-price menus.
+verb-after-helper@@They do baked goods.
+verb-after-helper@@We do cooked breakfasts.
+verb-after-helper@@Everything he did went wrong.
+verb-after-helper@@Whatever he did made no difference.
+verb-after-helper@@Nothing I did seemed to help.
+verb-after-helper@@What he did changed everything.
+verb-after-helper@@What you do matters.
+verb-after-helper@@What he does matters.
+verb-after-helper@@The work they do helps people.
+verb-after-helper@@Everything you do counts.
+verb-after-helper@@Giving what you can helps everyone.
+verb-after-helper@@Doing what we can makes a difference.
+verb-after-helper@@The things they did left a mark.
+verb-after-helper@@All she did was laugh.
+verb-after-helper@@What they could was limited.
+verb-after-helper@@We will found a new school.
+verb-after-helper@@You should ground the wire.
+verb-after-helper@@I could cut it.
+verb-after-helper@@They will read it.
+verb-after-helper@@He did his work.
+verb-after-helper@@They do lunches and dinners.
+verb-after-helper@@The best we could managed only third place.
+verb-after-helper@@The little I can saved us.
+verb-after-helper@@Whoever told you did wrong.
+verb-after-helper@@The more I do the more I learn.
+verb-after-helper@@How well they do depends on you.
+verb-after-helper@@How they did surprised us.
+verb-after-helper@@Those who know it would said nothing, he joked.
+verb-after-helper@@The way he does things annoys me.
+verb-after-helper@@She does nails and hair.
+verb-after-helper@@I do drugs counselling.
+verb-after-helper@@You may well ask.
+verb-after-helper@@I will not have gone by then.
+verb-after-helper@@They would often walked is wrong.
+verb-after-helper@@We can lay the table.
+verb-after-helper@@She does lay the table every night.
+verb-after-helper@@He will wound them with words.
+verb-after-helper@@They did wound him.
+verb-after-helper@@It will rose-tint your view.
+verb-after-helper@@I do spoken word poetry.
+verb-after-helper@@They do broken biscuits cheaply.
+verb-after-helper@@We do written quotes on request.
+verb-after-helper@@What I did hurt her.
+verb-after-helper@@What we did worked.
+verb-after-helper@@Whatever you do affects others.
+past-participle@@I have rose bushes in the garden.
+past-participle@@We have rose wine and white wine.
+past-participle@@They have saw blades in stock.
+past-participle@@She had stole and gloves on.
+past-participle@@The wheels have spoke patterns.
+past-participle@@I have broke friends.
+past-participle@@All I have was given to me.
+past-participle@@What they have was stolen.
+past-participle@@Everything we had went into the business.
+past-participle@@The money he had ran out.
+past-participle@@The little she has came from her mother.
+past-participle@@What you have did not come cheap.
+past-participle@@The car I have broke down.
+past-participle@@The dog we had ate everything.
+past-participle@@The one I had fell apart.
+past-participle@@The cold I had grew worse.
+past-participle@@The time we had flew by.
+past-participle@@Am I done?
+past-participle@@Am I seen as weak?
+past-participle@@Why am I seen as the bad guy?
+past-participle@@Nor am I done.
+past-participle@@Have your sister and he seen it?
+past-participle@@Has either your mother or she seen a doctor?
+past-participle@@Have John, Mary and I done enough?
+past-participle@@Are the lawyers and we done here?
+past-participle@@Were the kids and they seen together?
+past-participle@@I have gone there.
+past-participle@@Have you seen it?
+past-participle@@The work he has done is good.
+past-participle@@I'm done.
+past-participle@@Are we done?
+past-participle@@Not until Tuesday will I be seen.
+past-participle@@Those who had gave freely.
+past-participle@@The fever he had broke in the night.
+past-participle@@The plans they had fell through.
+past-participle@@The friends I have came to help.
+past-participle@@The idea I had took shape.
+past-participle@@The team we have won.
+past-participle@@The one they have was cheaper.
+past-participle@@What I have is yours.
+past-participle@@I've rose petals for the cake.
+past-participle@@Rarely have we seen such skill.
+past-participle@@Why must I always be the one, I done with it, he said.
+past-participle@@I had drove after drove of cattle pass my door.
+past-participle@@The choice he had tore him apart.
+past-participle@@The business she had grew fast.
+past-participle@@Whoever has ears, let him hear, and whatever I have gave me joy.
+past-participle@@So am I seen or not?
+past-participle@@Am I done yet?
+past-participle@@When am I done?
+double-comparative@@We need more better-trained staff.
+double-comparative@@There are more better-paid jobs here.
+double-comparative@@We want more lower-cost options.
+double-comparative@@Send more higher-quality images.
+double-comparative@@We need more longer-term thinking.
+double-comparative@@Most worst-case scenarios assume this.
+double-comparative@@I'll explain more later.
+double-comparative@@More later!
+double-comparative@@There are more lower down the page.
+double-comparative@@We sold more earlier this year.
+double-comparative@@He has more lesser-known works.
+double-comparative@@It is more bitter than sweet.
+double-comparative@@He is more clever than wise.
+double-comparative@@The meat is more tender now.
+double-comparative@@He is the most honest man I know.
+double-comparative@@It is the most modest proposal.
+double-comparative@@She is the most earnest student.
+double-comparative@@More older people came.
+double-comparative@@Most younger voters agree.
+double-comparative@@The more the better.
+double-comparative@@Most best practices are simple.
+double-comparative@@He did more sooner than expected.
+double-comparative@@There were more further north.
+double-comparative@@We found more deeper in the cave.
+double-comparative@@They built more higher up the hill.
+double-comparative@@I want more faster.
+double-comparative@@Who did the most best?
+double-comparative@@Which costs more, better paper or cheaper ink?
+double-comparative@@There is more, better and cheaper.
+double-comparative@@Most later regretted it.
+double-comparative@@Most elder statesmen agree.
+double-comparative@@We need more smaller-scale projects.
+double-comparative@@The more senior staff left.
+double-comparative@@It is the most utter nonsense.
+double-comparative@@He ate more, faster.
+double-comparative@@What matters most, better schools or lower taxes?
+double-comparative@@Most older than fifty voted.
+double-comparative@@Those who earned most worst affected were.
+double-comparative@@She likes it more better dressed, he joked.
+double-comparative@@More proper nouns are needed.
+double-comparative@@We need more inner peace.
+double-comparative@@He is more sober now.
+double-comparative@@There are many more lower in rank.
+double-comparative@@Of the two, he needs it more worse luck.
+double-comparative@@The one who had most later lost it.
+sentence-capital@@where x is the distance and t is the time.
+sentence-capital@@which means that the result is positive.
+sentence-capital@@and so on until the end is reached.
+sentence-capital@@he said, and then left the room quietly.
+sentence-capital@@git is a version control system.
+sentence-capital@@curl is a tool for transferring data.
+sentence-capital@@make builds the target you name here.
+sentence-capital@@bash is the default shell on Linux.
+sentence-capital@@null is returned when the key is missing.
+sentence-capital@@true is returned if the file exists.
+sentence-capital@@return exits the function and gives a value.
+sentence-capital@@cat prints the file to the screen.
+sentence-capital@@find searches the tree for files that match.
+sentence-capital@@sort orders the lines of a file.
+sentence-capital@@kill sends a signal to a process.
+sentence-capital@@echo prints its arguments to the screen.
+sentence-capital@@touch creates the file if it is missing.
+sentence-capital@@diff shows what changed between the two.
+sentence-capital@@de Gaulle was the president of France.
+sentence-capital@@van Gogh painted this in the year 1889.
+sentence-capital@@von Neumann was a great mathematician indeed.
+sentence-capital@@bell hooks wrote many books on feminism.
+sentence-capital@@eBay sales rose by ten percent.
+sentence-capital@@macOS is a great system for work.
+sentence-capital@@pH is a measure of how acid it is.
+sentence-capital@@click the button to save your work.
+sentence-capital@@We are open Mon. to Fri. only.
+sentence-capital@@Sat. and Sun. are busy.
+sentence-capital@@The price is 50 pounds incl. tax.
+sentence-capital@@It costs 40 pounds excl. delivery.
+sentence-capital@@Wear a coat, esp. in winter.
+sentence-capital@@Add misc. items to the list.
+sentence-capital@@See ibid. for the same point.
+sentence-capital@@There are two, viz. the first and the last.
+sentence-capital@@See section 5 et seq. of the Act.
+sentence-capital@@Add 5 lbs. of flour.
+sentence-capital@@We left 3 hrs. later.
+sentence-capital@@Add 2 tbsp. sugar and 1 tsp. salt.
+sentence-capital@@She is 5 yrs. old.
+sentence-capital@@Warner Bros. films are popular.
+sentence-capital@@He lived in Calif. and Ore. for years.
+sentence-capital@@See vols. one and two.
+sentence-capital@@Read it in trans. by Smith.
+sentence-capital@@The avg. speed was high.
+sentence-capital@@The std. deviation is small.
+sentence-capital@@It is ten per cent. of the total.
+sentence-capital@@Call tel. number below.
+sentence-capital@@Use ext. cord only.
+sentence-capital@@The lat. and long. are given.
+sentence-capital@@We need a doz. eggs.
+sentence-capital@@Buy 3 yds. of cloth.
+sentence-capital@@It rained. We stayed in.
+sentence-capital@@See p. 5 for more.
+sentence-capital@@At 5 p.m. we left.
+sentence-capital@@Open report.docx and read it.
+sentence-capital@@He has a Ph.D. in physics.
+sentence-capital@@Well . . . maybe.
+sentence-capital@@I use node.js every day.
+sentence-capital@@The govt. policy changed.
+sentence-capital@@It is 10 mins. walk from here.
+sentence-capital@@The word is an adj. and adv. in English.
+sentence-capital@@Smith et al. found the same.
+sentence-capital@@He is the asst. manager.
+sentence-capital@@The dept. head left.
+sentence-capital@@It weighs 12 ozs. net.
+sentence-capital@@Send it to Acme Mfg. today.
+sentence-capital@@He works at Smith Assoc. in town.
+sentence-capital@@They met on Elm Ave. and Main.
+sentence-capital@@Use the temp. file.
+sentence-capital@@x is the number of items in it.
+sentence-capital@@ii) the seller delivers the goods on time.
+sentence-capital@@iPhone sales rose.
+sentence-capital@@for loops are used to repeat things here.
+sentence-capital@@int is a keyword in the language.
+sentence-capital@@He wrote Op. cit. page 5.
+sentence-capital@@See Fig. below and Tab. above.
+sentence-capital@@The abbr. means the same.
+sentence-capital@@Add approx. ten.
+sentence-capital@@He was b. 1900 and d. 1950.
+lowercase-i@@When i reaches n, the loop ends.
+lowercase-i@@If i exceeds the length, stop.
+lowercase-i@@While i increases, j decreases.
+lowercase-i@@Here i denotes the imaginary unit.
+lowercase-i@@The variable i holds the count.
+lowercase-i@@The counter i starts at zero.
+lowercase-i@@The subscript i refers to the row.
+lowercase-i@@Since i never exceeds n, the loop is safe.
+lowercase-i@@Each i corresponds to a row.
+lowercase-i@@Then i becomes 2.
+lowercase-i@@Row i contains the totals.
+lowercase-i@@Column i has the dates.
+lowercase-i@@Node i sends a message to node j.
+lowercase-i@@Player i chooses a strategy.
+lowercase-i@@Firm i sets its price.
+lowercase-i@@Paragraph i applies to all tenants.
+lowercase-i@@Clause i states that rent is due.
+lowercase-i@@The letter i has a dot.
+lowercase-i@@The dot on the i was missing.
+lowercase-i@@A lowercase i looks like a line.
+lowercase-i@@Type i then press Enter.
+lowercase-i@@Press i again to insert.
+lowercase-i@@Let i be an integer.
+lowercase-i@@See point (i) above.
+lowercase-i@@Item i.
+lowercase-i@@i = 5
+lowercase-i@@For i not in S, skip.
+lowercase-i@@i also appears in the sum.
+lowercase-i@@Element i has index i.
+lowercase-i@@Agent i receives a signal.
+lowercase-i@@Appendix i contains the tables.
+lowercase-i@@Suppose i divides n.
+lowercase-i@@So i goes from 0 to 9.
+lowercase-i@@And i runs from 1 to n.
+lowercase-i@@Bit i was set.
+lowercase-i@@Particle i moves left.
+lowercase-i@@i.e. this one.
+lowercase-i@@The i-th row is empty.
+lowercase-i@@Then i will be 3.
+lowercase-i@@Note that i can be negative.
+space-before-mark@@Qu'est-ce que c'est ?
+space-before-mark@@Bonjour !
+space-before-mark@@She wrote "Vraiment ?" on the card.
+space-before-mark@@Use cond ? a : b for a short test.
+space-before-mark@@Use the ! operator to negate.
+space-before-mark@@The ? wildcard matches any character.
+space-before-mark@@The ; character ends a statement.
+space-before-mark@@Type ? for help.
+space-before-mark@@Enter ? to see options.
+space-before-mark@@Run ls ; cd to chain them.
+space-before-mark@@SELECT name , age FROM people
+space-before-mark@@Call obj . Method to run it.
+space-before-mark@@Here n ! is the factorial.
+space-before-mark@@Replace , with ; in the file.
+space-before-mark@@Wait ... what?
+space-before-mark@@Well . . . maybe.
+space-before-mark@@Use the . operator.
+space-before-mark@@He said: yes.
+space-before-mark@@Really ?! No way.
+space-before-mark@@Press the , key.
+space-before-mark@@The marks are , ; and !
+space-before-mark@@Add a ; at the end.
+space-before-mark@@In French, write "Comment ? Pourquoi ?" with spaces.
+space-before-mark@@The pattern a ? b matches both.
+space-before-mark@@Yahoo ! was the old logo.
+space-before-mark@@Split on , or on ; as needed.
+space-before-mark@@echo hi ; echo bye
+space-before-mark@@if x ; then y ; fi
+space-before-mark@@He typed foo . Bar by mistake.
+space-after-comma@@Enter the values as name,age,city.
+space-after-comma@@Call foo(bar,baz) to start.
+space-after-comma@@Plot the point (x1,y1) first.
+space-after-comma@@Type SUM(A1,B2) in the cell.
+space-after-comma@@Select cells A1,B2 and C3.
+space-after-comma@@The tags are ham,spam.
+space-after-comma@@Use max(left,right) here.
+space-after-comma@@The header is name,address,phone.
+space-after-comma@@It cost 1,000 pounds.
+space-after-comma@@a,b,c
+space-after-comma@@"Yes," he said.
+space-after-comma@@Send to a@b.com,c@d.com today.
+space-after-comma@@The pair (lat,lng) is stored.
+space-after-comma@@Use rgb(red,green,blue) values.
+space-after-comma@@Pass --tags=fast,slow to the tool.
+space-after-comma@@The dict is {key,value}.
+space-after-comma@@Use N,N-dimethyl compounds.
+space-after-comma@@Sort by last,first order.
+space-after-comma@@It is 3,5 in German style.
+space-after-comma@@Set mode=rw,sync on the mount.
+space-after-comma@@The CSV line is John,Smith,42.
+space-after-comma@@Read the tuple (row,col).
+space-after-comma@@It is in Smith,2010.
+space-after-comma@@Go to x,y on the map.
+space-after-comma@@Use the keys ctrl,alt and shift.
+double-comparative@@The show attracted the most interest.
+double-comparative@@He got the most rest of anyone.
+double-comparative@@Which idea drew the most interest from buyers?
+a-an@@He is an MP.
+a-an@@It was an SEC filing.
+a-an@@She is an MD and an MA.
+a-an@@He has a one in three chance.
+a-an@@It is an onerous and an oneiric tale.
+a-an@@She gave an unidentified man a lift.
+a-an@@It is a unified and a uniform plan.
+a-an@@He is an Ohio native and a Utah senator.
+a-an@@It is a useful, a usable and a usual thing.
+its-its@@Tell me when it's time.
+its-its@@its a nice day, I think it is.
+sentence-capital@@their is a problem with the door today.
+pronoun-agreement@@If I were you, I would go.
+pronoun-agreement@@Tell me, were they late?
+pronoun-agreement@@"Who, I?" he asked. "Is it I who has to go?"
+pronoun-agreement@@I think it are is a typo for it is.
+verb-after-helper@@Do you do repairs?
+verb-after-helper@@I do not do weddings.
+verb-after-helper@@What I do works for me.
+verb-after-helper@@All they did was complain.
+verb-after-helper@@He did what he could and left.
+verb-after-helper@@I did what I could, saw him off, and went home.
+verb-after-helper@@They will, said the judge, be released.
+verb-after-helper@@Anything you can provided it is legal.
+verb-after-helper@@Whatever they did worked wonders.
+verb-after-helper@@The harm it did lasted years.
+verb-after-helper@@The good they do lives after them.
+past-participle@@The friends we had came round.
+past-participle@@All he had was a suitcase.
+past-participle@@The best time I have had was in Rome.
+past-participle@@Everything they have comes from the farm.
+past-participle@@The only pen I had broke.
+past-participle@@What little money they had went on rent.
+then-than@@If the total is greater then the order is free.
+then-than@@If there are more then we need a bigger room.
+then-than@@We were poorer then, my sister and I.
+then-than@@It was no better then, ten years on.

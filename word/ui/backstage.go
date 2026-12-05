@@ -381,6 +381,7 @@ func (d *window) infoPage() []layout.Widget {
 	}
 	rows = append(rows, d.back.AutoRecoverRows(th)...)
 	rows = append(rows, d.back.AutoSaveRows(th, ".docx")...)
+	rows = append(rows, d.back.ProofingRows(th)...)
 	rows = append(rows, th.Heading("About"),
 		th.Paragraph(version.String()+" · "+appName+" · MIT License", gui.MutedText))
 	return rows

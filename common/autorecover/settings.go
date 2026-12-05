@@ -75,7 +75,11 @@ var fileMu sync.Mutex
 
 // SaveSetting writes key's value to the settings file, keeping the other
 // keys.
-func SaveSetting(key string, v any) error {
+func SaveSetting(key string, v any) error { return SaveSettings(map[string]any{key: v}) }
+
+// SaveSettings writes several keys' values to the settings file at once,
+// keeping the other keys.
+func SaveSettings(values map[string]any) error {
 	path := SettingsPath()
 	if path == "" {
 		return nil
@@ -91,7 +95,9 @@ func SaveSetting(key string, v any) error {
 	if s == nil {
 		s = map[string]any{}
 	}
-	s[key] = v
+	for key, v := range values {
+		s[key] = v
+	}
 	b, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err

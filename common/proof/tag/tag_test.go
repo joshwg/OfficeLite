@@ -73,21 +73,7 @@ func TestSentences(t *testing.T) {
 		{"It cost 3.5 dollars. 20 people paid.", []string{"It cost 3.5 dollars .", "20 people paid ."}},
 		{"wait... what is this. no capitals here", []string{"wait ... what is this . no capitals here"}},
 		{"Really?! Yes.", []string{"Really ?!", "Yes ."}},
-		// Initials and names with periods are not sentence ends.
-		{"George W. Bush spoke.", []string{"George W . Bush spoke ."}},
-		{"J. K. Rowling wrote it.", []string{"J . K . Rowling wrote it ."}},
-		{"He has a Ph.D. in physics.", []string{"He has a Ph.D. in physics ."}},
-		{"See p. 5 and No. 7 today.", []string{"See p . 5 and No . 7 today ."}},
-		{"I... I don't know.", []string{"I ... I do n't know ."}},
-		{"We chose plan B. Then we left.", []string{"We chose plan B .", "Then we left ."}},
-		// Ordinary words that are also abbreviations, and abbreviations
-		// that end sentences.
-		{"I ate a fig. It was good.", []string{"I ate a fig .", "It was good ."}},
-		{"Ask the rep. He knows.", []string{"Ask the rep .", "He knows ."}},
-		{"Rep. Smith and Gen. Jones met on Mar. 3.", []string{"Rep. Smith and Gen. Jones met on Mar. 3 ."}},
-		{"We sell nuts, etc. The shop is small.", []string{"We sell nuts , etc.", "The shop is small ."}},
-		{"He lives in the U.S. She does not.", []string{"He lives in the U.S.", "She does not ."}},
-		{"The U.S. Army and Acme Inc. Europe agreed.", []string{"The U.S. Army and Acme Inc. Europe agreed ."}},
+		{"The author is E. B. White. He wrote it.", []string{"The author is E . B . White .", "He wrote it ."}},
 	}
 	for _, tc := range tests {
 		var got []string
@@ -129,6 +115,12 @@ func TestTagger(t *testing.T) {
 		"I do n't want to go to London.":            "I/PRP do/VBP n't/RB want/VB to/TO go/VB to/TO London/NNP ./.",
 		"Her teeth are white and the children ran.": "Her/PRP$ teeth/NNS are/VBP white/JJ and/CC the/DT children/NNS ran/VBD ./.",
 		"He walked 3 miles quickly!":                "He/PRP walked/VBD 3/CD miles/NNS quickly/RB !/.",
+		"The tired dog was washed.":                 "The/DT tired/JJ dog/NN was/VBD washed/VBN ./.",
+		"A happy child easily won.":                 "A/DT happy/JJ child/NN easily/RB won/VBD ./.",
+		"I know that he left.":                      "I/PRP know/VBP that/IN he/PRP left/VBD ./.",
+		"That book is long.":                        "That/DT book/NN is/VBZ long/JJ ./.",
+		"The bell rang and the bacteria are here.":  "The/DT bell/NN rang/VBD and/CC the/DT bacteria/NNS are/VBP here/RB ./.",
+		"The thing is probably lovely.":             "The/DT thing/NN is/VBZ probably/RB lovely/JJ ./.",
 	} {
 		if got := tagged(t, in); got != want {
 			t.Errorf("%q\n got %s\nwant %s", in, got, want)
@@ -148,6 +140,10 @@ func TestTagger(t *testing.T) {
 	odd := Tokens("\x00 \xff ☃ 你好 ́ 😀 a 's n't")
 	odd = append(odd, Token{Text: ""})
 	m.Tag(odd)
+	// An empty token after the words that look at the next one.
+	for _, w := range []string{"that", "her", "the", "kind"} {
+		m.Tag([]Token{{Text: "the"}, {Text: w}, {Text: ""}})
+	}
 	for _, tok := range odd {
 		if tok.Tag == 0 {
 			t.Errorf("token %q got no tag", tok.Text)

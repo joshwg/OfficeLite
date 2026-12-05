@@ -298,7 +298,7 @@ the new file. To add words of our own, edit
 
 `common/proof/grammar` has the grammar rules. With `proof.Options.Grammar`
 a `Checker` returns their issues among the spelling ones, each with the
-rule's name and title, a message and the corrected text. It is off by
+rule's name, a message and the corrected text. It is off by
 default, and the apps do not show grammar yet: that comes next.
 
 The rules, by group (`go run ./cmd/proofeval -grammar` lists them):
@@ -313,8 +313,8 @@ The rules, by group (`go run ./cmd/proofeval -grammar` lists them):
 | | `to-too` | it is to much |
 | | `lose-loose` | to loose the game |
 | | `affect-effect` | an affect on, side affects |
-| Agreement | `pronoun-agreement` | he don't, they was, she have |
-| | `noun-agreement` | the dogs is, the list are |
+| Agreement | `noun-agreement` | the dogs is, this list are |
+| | `pronoun-agreement` | he don't, they was, she have |
 | Verb forms | `verb-after-helper` | didn't went, can goes |
 | | `past-participle` | have went, I seen |
 | | `double-comparative` | more better, the most fastest |
@@ -345,9 +345,9 @@ Three measures check that, each a `proofeval` command:
 
 | Measure | Result |
 |---|---|
-| 859 correct sentences written to tempt the rules (`testdata/correct.txt`: business and technical prose, acronyms, variables, relative clauses, subjunctives) | 27 marked (3.1%), most of them sentences that use a wrong form to talk about it |
-| *The Great Gatsby* and *Pride and Prejudice* (181,678 words) | 5 marks: period forms (`an union`) and paragraphs the edition breaks oddly |
-| 1,501 sentences of learners' writing with four human corrections each (JFLEG): each correction applied alone, compared with the human ones | 143 corrections: 111 bring the sentence nearer a human correction (78%), 17 take it further (12%), 15 neither |
+| 1,380 correct sentences written to tempt the rules (`testdata/correct.txt`: business and technical prose, acronyms, variables, list items, headings, names, relative clauses, subjunctives) | 29 marked (2.1%): about half use a wrong form to talk about it or are mistakes after all, the rest are false alarms still to cure |
+| *The Great Gatsby* and *Pride and Prejudice* (181,678 words) | 3 marks, all period forms (`an union`, `an uniform`) |
+| 1,501 sentences of learners' writing with four human corrections each (JFLEG): each correction applied alone, compared with the human ones | 137 corrections: 116 bring the sentence nearer a human correction (85%), 7 take it further (5%), 14 neither |
 
 ```sh
 go run ./cmd/proofeval -grammar -good common/proof/grammar/testdata/correct.txt
@@ -355,16 +355,45 @@ go run ./cmd/proofeval -grammar -clean book.txt
 go run ./cmd/proofeval -grammar -src learners.txt -ref corrected1.txt -ref corrected2.txt
 ```
 
-The first of them is also a test: `TestCorrectSentences` fails if more of
-those sentences are marked than today.
+The first of them is also a test. Each line of the file is
+`rule@@sentence` for a sentence no rule may mark, or `rule!!sentence` for
+one of the 29 that are marked today, and `TestCorrectSentences` checks
+both, so a new false alarm cannot hide behind a cured one. The sentences
+were written in two reviews of the rules, with the rules to hand, to
+find what they get wrong, so the share marked says
+which kinds of false alarm exist, not how often they turn up in a
+document: the novels are the measure of that.
+
+In the third, a human correction that leaves the sentence as it was
+written is not counted when another person did correct it: against it
+every correction counts as taking the sentence further.
+
+Some choices follow from wanting to be right:
+
+- `sentence-capital` marks the first word of a paragraph only when the
+  paragraph reads as a sentence (six words or more, a full stop, a verb
+  such as is, has or will, or a subject pronoun) and starts with a word
+  that seldom carries on from the line above. List items, captions and
+  lines that continue after a formula are left alone, and so are some
+  real sentences.
+- `noun-agreement` speaks about a singular noun only after this, a or
+  an. After the or my, a noun for a body of people takes either verb
+  (the club are, the cast are).
+- `lowercase-i` takes a small i for the pronoun after a verb that only a
+  person does (i think, i went). After was, will, can and the like it
+  does so only in a sentence with no figure, no other single letter and
+  no word such as loop, vowel or suffix.
+- When two rules mark the same word, one is shown, and its correction
+  carries the other's capital (their is, at the start, becomes There
+  is).
 
 They catch a small part of what a writer gets wrong: the learners'
 sentences have two or three mistakes each, and the rules speak up in one
-sentence in eleven. Mistakes that need the sense of the sentence, such as
+sentence in twelve. Mistakes that need the sense of the sentence, such as
 a wrong tense or a missing word, are for the model planned as an optional
 download, not for rules.
 
-Checking costs about 35 microseconds for a paragraph of 50 words.
+Checking costs about 40 microseconds for a paragraph of 50 words.
 
 ### Sentences, tokens and parts of speech
 
@@ -375,7 +404,10 @@ goes by lists of the words whose part of speech never changes (the, of,
 he, can, is), by what the spelling dictionary says a word can be, and by
 the tag before. The dictionary records that from the word lists' affix
 rules: whether a word takes -ed or -ing (so is a verb), and whether it is
-an -s, -ed, -ing, -ly, -er or -est form (`spell.Forms`).
+an -s, -ed, -ing, -ly, -er or -est form (`spell.Forms`). The affix rules
+mislead about some words (they make `thing` an -ing form and `number` a
+comparative, and give `easily` no form), so the tagger has a short list
+of those.
 
 On a treebank of web text (`go run ./cmd/proofeval -tagger`, after
 `-fetch`; the treebank is only measured against, and nothing made from it

@@ -115,7 +115,11 @@ func scoreGood(c *grammar.Checker, file string, show int) {
 		if line = strings.TrimSpace(line); line == "" || line[0] == '#' {
 			continue
 		}
+		// rule@@sentence, or rule!!sentence for one the rules are known
+		// to mark (the test data's own form).
 		if _, after, ok := strings.Cut(line, "@@"); ok {
+			line = strings.TrimSpace(after)
+		} else if _, after, ok := strings.Cut(line, "!!"); ok {
 			line = strings.TrimSpace(after)
 		}
 		total++
@@ -151,7 +155,10 @@ func scoreGood(c *grammar.Checker, file string, show int) {
 // time, to sentences that have mistakes, and says whether it brings the
 // sentence nearer to how people corrected it (the -ref files), takes it
 // further away, or neither: nearness is the fewest tokens to change to
-// reach any of the references.
+// reach any of the references. A reference that is the sentence as it
+// was written, left so by one of the people though others corrected it,
+// is not counted: against it every correction, right or wrong, takes the
+// sentence further.
 func scoreCorrections(c *grammar.Checker, src string, refFiles []string, show int) {
 	read := func(file string) []string {
 		data, err := os.ReadFile(file)
@@ -180,7 +187,12 @@ func scoreCorrections(c *grammar.Checker, src string, refFiles []string, show in
 		best := 1 << 30
 		w := words(s)
 		for _, r := range refs {
-			best = min(best, editDistance(w, words(r[i])))
+			if r[i] != sents[i] {
+				best = min(best, editDistance(w, words(r[i])))
+			}
+		}
+		if best == 1<<30 { // nobody changed it
+			best = editDistance(w, words(sents[i]))
 		}
 		return best
 	}

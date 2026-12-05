@@ -2,6 +2,7 @@ package grammar
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -100,40 +101,90 @@ func BenchmarkCheck(b *testing.B) {
 	}
 }
 
-// correctMarked is how many of testdata/correct.txt's sentences the rules
-// may mark: the handful that are mistakes after all, or that talk about a
-// wrong form by using it. Lower it when a rule gets better; a change that
-// needs it raised is making a rule worse.
-const correctMarked = 27
-
-// TestCorrectSentences runs the rules over several hundred correct
-// sentences written to tempt them.
+// TestCorrectSentences runs the rules over the correct sentences of
+// testdata/correct.txt, written to tempt them. A line is rule@@sentence
+// for a sentence no rule may mark, and rule!!sentence for one that the
+// rules are known to mark: a mistake after all, a sentence that talks
+// about a wrong form by using it, or a false alarm not yet cured. Both
+// are checked, so that a new false alarm cannot hide behind a cured one:
+// when a rule gets better, change its !! lines to @@.
 func TestCorrectSentences(t *testing.T) {
 	data, err := os.ReadFile("testdata/correct.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
 	c, _ := New(nil)
-	total := 0
-	var marked []string
+	total, known := 0, 0
 	for _, line := range strings.Split(string(data), "\n") {
 		if line == "" || line[0] == '#' {
 			continue
 		}
-		_, sentence, ok := strings.Cut(line, "@@")
-		if !ok {
-			t.Fatalf("no rule@@ in %q", line)
+		_, sentence, clean := strings.Cut(line, "@@")
+		if !clean {
+			var ok bool
+			if _, sentence, ok = strings.Cut(line, "!!"); !ok {
+				t.Fatalf("no rule@@ or rule!! in %q", line)
+			}
+			known++
 		}
 		total++
-		if issues := c.Check(sentence); len(issues) > 0 {
-			marked = append(marked, issues[0].Rule+": "+sentence)
+		issues := c.Check(sentence)
+		switch {
+		case clean && len(issues) > 0:
+			t.Errorf("correct sentence marked by %v: %q", ruleNames(issues), sentence)
+		case !clean && len(issues) == 0:
+			t.Errorf("no longer marked, change !! to @@: %q", sentence)
 		}
 	}
-	if total < 800 {
+	if total < 1300 {
 		t.Fatalf("only %d sentences", total)
 	}
-	if len(marked) > correctMarked {
-		t.Errorf("%d of %d correct sentences are marked, more than the %d allowed:\n  %s",
-			len(marked), total, correctMarked, strings.Join(marked, "\n  "))
+	// The known marks stay a small part of the whole.
+	if known*100 > total*3 {
+		t.Errorf("%d of %d sentences are known marks, more than 3%%", known, total)
+	}
+}
+
+// TestOverlap checks what Check does with two finds at one place.
+func TestOverlap(t *testing.T) {
+	c, _ := New(nil)
+	// Two rules on the first word: the confused word wins, and takes the
+	// capital the other asked for, so that one correction leaves nothing
+	// to correct.
+	const s = "their is a problem with the door today."
+	issues := c.Check(s)
+	if len(issues) != 1 || issues[0].Rule != "their-there" || issues[0].Suggestions[0] != "There" {
+		t.Fatalf("%q: %+v", s, issues)
+	}
+	if again := c.Check(Apply(s, issues)); len(again) != 0 {
+		t.Errorf("after the correction: %+v", again)
+	}
+	// A correction never brings a new issue with it, here or in any of
+	// the rules' examples.
+	for _, r := range Rules() {
+		for _, ex := range r.Bad {
+			for _, is := range c.Check(ex[0]) {
+				if again := c.Check(Apply(ex[0], []Issue{is})); len(again) >= len(c.Check(ex[0])) {
+					t.Errorf("%s: correcting %q alone leaves %v", r.Name, ex[0], ruleNames(again))
+				}
+			}
+		}
+	}
+	// Capitals and typographic apostrophes are kept.
+	for in, want := range map[string]string{
+		"THEY WAS LATE AGAIN.": "THEY WERE LATE AGAIN.",
+		"He don’t know.":       "He doesn’t know.",
+		"I isn't sure.":        "I am not sure.",
+	} {
+		if got := Apply(in, c.Check(in)); got != want {
+			t.Errorf("%q became %q, want %q", in, got, want)
+		}
+	}
+	// Every rule's group is one of the listed groups: one that is not
+	// would sort first and win every tie.
+	for _, r := range Rules() {
+		if !slices.Contains(groups, r.Group) {
+			t.Errorf("%s: group %q is not listed", r.Name, r.Group)
+		}
 	}
 }

@@ -307,6 +307,11 @@ func Sentences(tokens []Token) [][]Token {
 					if i-1 == start || tokens[i-2].Text == "." || tokens[i-2].Text != "" && unicode.IsUpper([]rune(tokens[i-2].Text)[0]) {
 						continue
 					}
+					// The first of two initials, after any word: by E. B.
+					// White.
+					if len([]rune(next)) == 1 && end+1 < len(tokens) && tokens[end+1].Text == "." {
+						continue
+					}
 				}
 				if beforeNumber[strings.ToLower(prev)] && unicode.IsDigit([]rune(next)[0]) {
 					continue

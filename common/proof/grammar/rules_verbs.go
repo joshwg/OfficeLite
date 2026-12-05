@@ -40,7 +40,9 @@ func init() {
 			"The book I gave you is red.", "Can he do it?", "So do I.", "Nor does he.",
 			"Chapter I is short.", "World War I has been called the Great War.", "Here i is the imaginary unit.",
 			"I'd rather he were honest.", "It is imperative he have access.", "The singular they is now accepted.",
-			"Everything he did went wrong.", "Column i has the dates.",
+			"Everything he did went wrong.", "Column i has the dates.", "In this equation, I is the current in amperes.",
+			"I is the ninth letter of the alphabet.", "In the second case, I is negative.", "IT are looking into the outage.", "Everyone but you was invited.",
+			"No one but you has the key.", "He, she, it are all third-person pronouns.",
 		},
 	})
 	register(&Rule{
@@ -62,6 +64,7 @@ func init() {
 			"We do repairs and alterations.", "It does wonders for the skin.", "They do used cars and vans.",
 			"You can left-click the icon.", "I will saw the plank in half.", "He could fell a tree in minutes.",
 			"It does bore me.", "They did found the company in 1990.", "The work they do helps people.",
+			"You cannot left align text in this view.", "We must needs depart before dawn.", "They will cost more.",
 		},
 	})
 	register(&Rule{
@@ -82,7 +85,7 @@ func init() {
 			"The work he has done is good.", "Well done.", "Have they gone?", "What is done is done.",
 			"Everything we had went into the business.", "The money he had ran out.", "The dog we had ate everything.",
 			"I have rose bushes in the garden.", "They have saw blades in stock.", "Am I done?", "Am I seen as weak?",
-			"Have your sister and he seen it?", "All he had was a suitcase.",
+			"Have your sister and he seen it?", "All he had was a suitcase.", "I have Drew to thank for that.",
 		},
 	})
 	register(&Rule{
@@ -99,6 +102,8 @@ func init() {
 			"We need more bigger boxes.", "Most younger voters agree.", "More or less.", "The more the better.",
 			"He is the most honest man I know.", "The show attracted the most interest.", "I'll explain more later.",
 			"We need more better-trained staff.", "Most later regretted it.", "There are more lower down the page.",
+			"The driver with the most fastest laps wins.", "Is more better?", "She has won the most best actress awards.",
+			"There are far more poorer than richer families.", "We got more better players this year.",
 		},
 	})
 }
@@ -145,6 +150,17 @@ func pronounAgreement(s *Sentence, report func(Issue)) {
 		if !bad || s.Touching(i+1) || !s.ClauseStart(i) || i > 0 && s.Is(i-1, ":", "(") {
 			continue
 		}
+		// IT are looking into it: the department, not the pronoun. And
+		// "he, she, it are pronouns": a list of them.
+		if s.Abbreviation(i) || i >= 2 && s.Is(i-1, ",") && s.Is(i-2, "he", "she", "it", "you", "we", "they", "i") {
+			continue
+		}
+		// "I is" only where the sentence starts with it and goes on as a
+		// person would: a capital I is also a current, a matrix, a volume
+		// and a letter (In this equation, I is the current).
+		if subject == "I" && (i > 0 || s.HasTag(i+2, "DT", "VBN", "VBD") || s.Is(i+2, "worth", "for", "proportional", "equal", "also", "often", "always", "usually")) {
+			continue
+		}
 		// "I is" only where "I" is the pronoun: not "Chapter I is" (not
 		// a clause start) nor a list item "I is for ice".
 		wished := false
@@ -186,6 +202,11 @@ func verbAfterHelper(s *Sentence, report func(Issue)) {
 		if !sure || base == s.Lower[v] || base == "be" {
 			continue
 		}
+		// cannot left align, must needs go; and a name: I will Drew's way.
+		if s.Is(v, "left", "right") && s.Is(v+1, "align", "click", "justify", "shift", "join", "pad", "trim") || s.Is(v, "needs") && s.Is(i, "must") ||
+			v > 0 && s.capitalised(v) && !s.Shouted() {
+			continue
+		}
 		// The word must be nothing but that form: not a base verb too
 		// (saw, fell, found, left as in left-click, bore) nor a noun.
 		f, _ := s.Forms(v)
@@ -216,7 +237,8 @@ func pastParticiple(s *Sentence, report func(Issue)) {
 			if s.Is(v, "n't", "not", "never", "just", "already", "always") {
 				v++
 			}
-			if v < s.Len() && plainPast[s.Lower[v]] {
+			// Not a name: I have Drew to thank.
+			if v < s.Len() && plainPast[s.Lower[v]] && (!s.capitalised(v) || s.Shouted()) {
 				part := participleOfPast[s.Lower[v]]
 				report(s.Replace(v, v+1, "Use the participle \""+part+"\" after \""+s.Lower[i+1]+"\".", part))
 			}
@@ -251,6 +273,17 @@ func doubleComparative(s *Sentence, report func(Issue)) {
 		degree := s.Is(i+1, "better", "worse", "best", "worst") || f == spell.FormDegree && s.adjectiveBase(w) &&
 			!s.Is(i+1, "later", "earlier", "lower", "higher", "further", "upper", "inner", "outer", "former", "latter", "elder")
 		if !degree || s.Is(i+2, "-") {
+			continue
+		}
+		// "the most fastest laps": the greatest number of them, when a
+		// plural follows. "Is more better?": more of it. "More poorer
+		// than richer families": more of the one than of the other.
+		plural := false
+		for k := i + 2; k < s.Len() && k <= i+4 && s.Word(k); k++ {
+			f, _ := s.Forms(k)
+			plural = plural || f&spell.FormS != 0
+		}
+		if plural || s.Is(i-1, "is", "are", "was", "were") && (i == 1 || s.Is(i-2, ",")) && s.Is(s.Len()-1, "?") || s.Is(i+2, "than") && s.HasTag(i+3, "JJR") {
 			continue
 		}
 		// "more better" after a verb of being, "the most fastest". Not

@@ -6,6 +6,7 @@ import (
 	"sync"
 	"testing"
 
+	"officelite/common/proof/grammar"
 	"officelite/common/proof/spell"
 )
 
@@ -236,5 +237,19 @@ func TestGrammarOption(t *testing.T) {
 	want := []string{"their-there:Their>There", "a-an:a>an", "spelling:teh", "lowercase-i:i>I", "its-its:Its>It's", "spelling:zorblax"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %v\nwant %v", got, want)
+	}
+	// A rule's find that touches a misspelled word is left out: "greyer"
+	// is a British spelling, misspelled for this checker, and the rules
+	// alone mark "more greyer".
+	const grey = "This is more greyer now."
+	rules, err := grammar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found := rules.Check(grey); len(found) != 1 || found[0].Rule != "double-comparative" {
+		t.Fatalf("the rules alone on %q: %+v", grey, found)
+	}
+	if issues := c.Check(grey); len(issues) != 1 || issues[0].Kind != Spelling || issues[0].Word != "greyer" {
+		t.Errorf("%q: %+v", grey, issues)
 	}
 }

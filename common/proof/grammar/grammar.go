@@ -112,7 +112,9 @@ func New(off []string) (*Checker, error) {
 }
 
 // Check returns the mistakes in s, one paragraph of text, in order.
-// Where two overlap, the one that starts first is kept.
+// Where two overlap, the one that starts first is kept; at one place, the
+// one whose rule comes first. If the one dropped asked for a capital on
+// the same word (their is → There is), the one kept gives it.
 func (c *Checker) Check(s string) []Issue {
 	tokens := tag.Tokens(s)
 	if len(tokens) == 0 {
@@ -142,6 +144,18 @@ func (c *Checker) Check(s string) []Issue {
 	for _, is := range issues {
 		if len(out) == 0 || is.Start >= out[len(out)-1].End {
 			out = append(out, is)
+			continue
+		}
+		if kept := &out[len(out)-1]; is.Rule == "sentence-capital" && is.Start == kept.Start && kept.Rule != is.Rule {
+			capital := make([]string, len(kept.Suggestions))
+			for k, t := range kept.Suggestions {
+				r := []rune(t)
+				if len(r) > 0 {
+					r[0] = unicode.ToUpper(r[0])
+				}
+				capital[k] = string(r)
+			}
+			kept.Suggestions = capital
 		}
 	}
 	return out
@@ -234,25 +248,69 @@ func (s *Sentence) Touching(i int) bool {
 // it is its verb; elsewhere (everything he did went wrong) it may end a
 // clause that the next word is no part of. "And" is not among the
 // joining words: after it the pronoun may be half a subject (my brother
-// and I are).
+// and I are). "But" is one unless it means "except" (everyone but you was
+// invited).
 func (s *Sentence) ClauseStart(i int) bool {
-	return i == 0 || s.Is(i-1, ",", ";", ":", "but", "so", "because", "when", "then", "while", "although", "since", "\"", "“", "‘", "(")
+	if s.Is(i-1, "but") {
+		return !s.Is(i-2, "everyone", "everybody", "anyone", "anybody", "nobody", "one", "all", "none", "nothing", "anything", "everything", "who", "what", "last", "next")
+	}
+	return i == 0 || s.Is(i-1, ",", ";", ":", "so", "because", "when", "then", "while", "although", "since", "\"", "“", "‘", "(")
+}
+
+// Shouted reports whether the sentence is written in capitals throughout
+// (a heading: A NEW HOPE), so that a word in capitals is a word and not an
+// abbreviation.
+func (s *Sentence) Shouted() bool {
+	words := 0
+	for i, t := range s.Tokens {
+		if !s.Word(i) {
+			continue
+		}
+		if t.Text != strings.ToUpper(t.Text) {
+			return false
+		}
+		if utf8.RuneCountInString(t.Text) > 1 {
+			words++
+		}
+	}
+	return words >= 2
+}
+
+// Abbreviation reports whether token i is two letters or more, all in
+// capitals, in a sentence that is not: IT, FBI, NASA.
+func (s *Sentence) Abbreviation(i int) bool {
+	if !s.Word(i) {
+		return false
+	}
+	t := s.Tokens[i].Text
+	return utf8.RuneCountInString(t) > 1 && t == strings.ToUpper(t) && !s.Shouted()
 }
 
 // Code reports whether the sentence reads as code, a formula or a table
-// row more than as prose: it has brackets, an equals sign, an underscore
-// or a word in capitals as SQL has. The rules about spacing and single
-// letters leave such sentences alone.
+// row more than as prose: it has square, curly or angle brackets, an
+// equals sign, an underscore, a call (a round bracket right after a
+// word: f(x), but not item(s)), a dollar sign that is not a price, or
+// two words in capitals as SQL has. The rules about spacing and single
+// letters leave such sentences alone. Round brackets with spaces around
+// them, prices, and one word in capitals are prose.
 func (s *Sentence) Code() bool {
+	capitals := 0
 	for i, t := range s.Tokens {
-		if strings.ContainsAny(t.Text, "(){}[]<>=_|\\`$#@^~") {
+		if strings.ContainsAny(t.Text, "{}[]<>=_|\\`^~") {
 			return true
 		}
-		if len(t.Text) >= 4 && t.Text == strings.ToUpper(t.Text) && s.Word(i) && i > 0 {
+		if t.Text == "(" && s.Touching(i) && s.Word(i-1) && !(s.Is(i+1, "s", "es") && s.Is(i+2, ")")) {
 			return true
+		}
+		if strings.Contains(t.Text, "$") && !strings.ContainsAny(t.Text, "0123456789") &&
+			!(i+1 < len(s.Tokens) && s.Touching(i+1) && s.HasTag(i+1, "CD")) {
+			return true
+		}
+		if len(t.Text) >= 4 && t.Text == strings.ToUpper(t.Text) && s.Word(i) && !strings.Contains(t.Text, ".") {
+			capitals++
 		}
 	}
-	return false
+	return capitals >= 2
 }
 
 // Replace is an Issue for tokens [i, j): they should read as text. The

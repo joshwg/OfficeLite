@@ -90,6 +90,14 @@ var irregularForms = func() map[string]string {
 		{"pay", "paid", "paid"}, {"sell", "sold", "sold"}, {"send", "sent", "sent"}, {"sit", "sat", "sat"},
 		{"stand", "stood", "stood"}, {"lose", "lost", "lost"}, {"mean", "meant", "meant"}, {"build", "built", "built"},
 		{"forget", "forgot", "forgotten"}, {"rise", "rose", "risen"}, {"ride", "rode", "ridden"}, {"steal", "stole", "stolen"},
+		{"ring", "rang", "rung"}, {"strike", "struck", "struck"}, {"draw", "drew", "drawn"}, {"blow", "blew", "blown"},
+		{"shake", "shook", "shaken"}, {"freeze", "froze", "frozen"}, {"become", "became", "become"}, {"catch", "caught", "caught"},
+		{"teach", "taught", "taught"}, {"fight", "fought", "fought"}, {"sleep", "slept", "slept"}, {"spend", "spent", "spent"},
+		{"win", "won", "won"}, {"understand", "understood", "understood"}, {"lead", "led", "led"}, {"hang", "hung", "hung"},
+		{"stick", "stuck", "stuck"}, {"sink", "sank", "sunk"}, {"hide", "hid", "hidden"}, {"wake", "woke", "woken"},
+		{"tear", "tore", "torn"}, {"swear", "swore", "sworn"}, {"lay", "laid", "laid"}, {"deal", "dealt", "dealt"},
+		{"feed", "fed", "fed"}, {"flee", "fled", "fled"}, {"sweep", "swept", "swept"}, {"seek", "sought", "sought"},
+		{"shrink", "shrank", "shrunk"}, {"spring", "sprang", "sprung"}, {"arise", "arose", "arisen"}, {"lend", "lent", "lent"},
 	} {
 		m[v[1]] = "VBD"
 		if v[2] != v[1] && v[2] != v[0] {
@@ -181,17 +189,20 @@ func (l *Lexical) tagOf(sentence []Token, i int, prev string) string {
 		}
 		return "POS"
 	case w == "that":
-		if i+1 < len(sentence) && unicode.IsLower([]rune(sentence[i+1].Text)[0]) && prev != "VBD" && prev != "VBZ" && prev != "VBP" {
+		if i+1 < len(sentence) && unicode.IsLower([]rune(sentence[i+1].Text + " ")[0]) && prev != "VBD" && prev != "VBZ" && prev != "VBP" {
 			return "DT"
 		}
 		return "IN"
 	case w == "her":
-		if i+1 < len(sentence) && unicode.IsLetter([]rune(sentence[i+1].Text)[0]) {
+		if i+1 < len(sentence) && unicode.IsLetter([]rune(sentence[i+1].Text + " ")[0]) {
 			return "PRP$"
 		}
 		return "PRP"
 	}
 	if t, ok := closed[w]; ok {
+		return t
+	}
+	if t, ok := fixed[w]; ok {
 		return t
 	}
 	if irregularPlurals[w] {
@@ -207,6 +218,11 @@ func (l *Lexical) tagOf(sentence []Token, i int, prev string) string {
 	capital := unicode.IsUpper(r[0])
 	if capital && i > 0 && (!known || forms == 0) {
 		return "NNP"
+	}
+	// An adverb the affix rules did not make from its adjective (easily,
+	// probably): the dictionary has it, with no form.
+	if known && forms == 0 && len(w) > 4 && strings.HasSuffix(w, "ly") {
+		return "RB"
 	}
 	if !known {
 		switch {
@@ -257,7 +273,7 @@ func (l *Lexical) tagOf(sentence []Token, i int, prev string) string {
 		case i > 0 && (strings.EqualFold(sentence[i-1].Text, "n't") || strings.EqualFold(sentence[i-1].Text, "not")):
 			return "VB" // do not want
 		case nounBefore:
-			if forms&spell.FormAdj != 0 && i+1 < len(sentence) && unicode.IsLetter([]rune(sentence[i+1].Text)[0]) {
+			if forms&spell.FormAdj != 0 && i+1 < len(sentence) && unicode.IsLetter([]rune(sentence[i+1].Text + " ")[0]) {
 				return "JJ"
 			}
 			return "NN"
@@ -286,7 +302,31 @@ func (l *Lexical) tagOf(sentence []Token, i int, prev string) string {
 var irregularPlurals = map[string]bool{
 	"children": true, "men": true, "women": true, "people": true, "teeth": true, "feet": true, "mice": true,
 	"geese": true, "oxen": true, "lice": true, "criteria": true, "phenomena": true, "police": true, "cattle": true,
+	"bacteria": true, "alumni": true, "fungi": true, "vertebrae": true, "dice": true, "personnel": true,
+	"salespeople": true, "townspeople": true, "clergy": true, "larvae": true, "nuclei": true, "stimuli": true,
 }
+
+// fixed gives the tag of words that the dictionary's forms mislead
+// about: the word lists' affix rules make "thing" an -ing form (of
+// "the"), "number" a comparative (of "numb"), "sometimes" a plural, and
+// give some common words no form at all.
+var fixed = func() map[string]string {
+	m := map[string]string{}
+	for tag, words := range map[string]string{
+		"NN": "thing morning evening number interest news species physics series something anything nothing everything " +
+			"family belly lily jelly folly holly assembly monopoly anomaly butterfly gully",
+		"JJ": "honest modest earnest rugged wicked early friendly lovely likely unlikely lonely costly lively ugly silly " +
+			"holy elderly deadly daily weekly monthly yearly orderly timely",
+		"RB":  "sometimes afterwards besides always perhaps kindly",
+		"IN":  "towards",
+		"JJR": "longer",
+	} {
+		for _, w := range strings.Fields(words) {
+			m[w] = tag
+		}
+	}
+	return m
+}()
 
 // helper reports whether the word before token i is a form of have or
 // be, so that a past form after it is a participle.

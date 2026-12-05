@@ -41,7 +41,7 @@ repeated-word@@Look at what he looked at at the time.
 repeated-word@@We ate mahi mahi for dinner.
 repeated-word@@The tse tse fly is dangerous.
 repeated-word@@I visited Walla Walla last year.
-repeated-word@@I love The The and their early albums.
+repeated-word!!I love The The and their early albums.
 repeated-word@@A. A. Milne wrote it.
 repeated-word@@He said he he could not laugh like that.
 repeated-word@@The person I gave it to to my surprise returned it.
@@ -222,11 +222,11 @@ their-there@@Their has-been status hurt.
 their-there@@Their have-nots outnumber their haves.
 their-there@@They broke their will.
 their-there@@I respect their will.
-their-there@@Their is a possessive word.
-their-there@@Their was the wrong word to use.
+their-there!!Their is a possessive word.
+their-there!!Their was the wrong word to use.
 their-there@@Those from there own the place.
 their-there@@People from there own most of the land.
-their-there@@Their were and their was are both wrong.
+their-there!!Their were and their was are both wrong.
 their-there@@Their seems to be the wrong word.
 their-there@@Their house is there.
 their-there@@There is their house.
@@ -298,7 +298,7 @@ your-youre@@How was your welcome?
 your-youre@@Mind your the and your a.
 your-youre@@If you're own brand loyal, shop here.
 your-youre@@Your A/C unit is broken.
-your-youre@@Your the best is not correct English, said the teacher.
+your-youre!!Your the best is not correct English, said the teacher.
 your-youre@@Thanks for your not giving up.
 your-youre@@I liked your a priori argument.
 your-youre@@Your going rate is too high.
@@ -317,7 +317,7 @@ then-than@@It was better then.
 then-than@@We ate more, then left.
 then-than@@Things were simpler then; a pint cost a pound.
 then-than@@She was younger then, and so was I.
-then-than@@He did more then ever before seemed possible.
+then-than!!He did more then ever before seemed possible.
 then-than@@Once you learn more then everything changes.
 then-than@@If the value is higher then an error is raised.
 then-than@@If the number is smaller then nothing happens.
@@ -428,8 +428,8 @@ pronoun-agreement@@The singular they is now accepted.
 pronoun-agreement@@Singular they has a long history.
 pronoun-agreement@@The royal we is used by monarchs.
 pronoun-agreement@@The editorial we is common in papers.
-pronoun-agreement@@They is a pronoun.
-pronoun-agreement@@We is the plural of I.
+pronoun-agreement!!They is a pronoun.
+pronoun-agreement!!We is the plural of I.
 pronoun-agreement@@The trouble with you is that you never listen.
 pronoun-agreement@@Making you is my job.
 pronoun-agreement@@Seeing you was great.
@@ -599,7 +599,7 @@ past-participle@@What I have is yours.
 past-participle@@I've rose petals for the cake.
 past-participle@@Rarely have we seen such skill.
 past-participle@@Why must I always be the one, I done with it, he said.
-past-participle@@I had drove after drove of cattle pass my door.
+past-participle!!I had drove after drove of cattle pass my door.
 past-participle@@The choice he had tore him apart.
 past-participle@@The business she had grew fast.
 past-participle@@Whoever has ears, let him hear, and whatever I have gave me joy.
@@ -632,7 +632,7 @@ double-comparative@@There were more further north.
 double-comparative@@We found more deeper in the cave.
 double-comparative@@They built more higher up the hill.
 double-comparative@@I want more faster.
-double-comparative@@Who did the most best?
+double-comparative!!Who did the most best?
 double-comparative@@Which costs more, better paper or cheaper ink?
 double-comparative@@There is more, better and cheaper.
 double-comparative@@Most later regretted it.
@@ -723,7 +723,7 @@ sentence-capital@@Use the temp. file.
 sentence-capital@@x is the number of items in it.
 sentence-capital@@ii) the seller delivers the goods on time.
 sentence-capital@@iPhone sales rose.
-sentence-capital@@for loops are used to repeat things here.
+sentence-capital!!for loops are used to repeat things here.
 sentence-capital@@int is a keyword in the language.
 sentence-capital@@He wrote Op. cit. page 5.
 sentence-capital@@See Fig. below and Tab. above.
@@ -783,14 +783,14 @@ space-before-mark@@Run ls ; cd to chain them.
 space-before-mark@@SELECT name , age FROM people
 space-before-mark@@Call obj . Method to run it.
 space-before-mark@@Here n ! is the factorial.
-space-before-mark@@Replace , with ; in the file.
+space-before-mark!!Replace , with ; in the file.
 space-before-mark@@Wait ... what?
 space-before-mark@@Well . . . maybe.
 space-before-mark@@Use the . operator.
 space-before-mark@@He said: yes.
 space-before-mark@@Really ?! No way.
 space-before-mark@@Press the , key.
-space-before-mark@@The marks are , ; and !
+space-before-mark!!The marks are , ; and !
 space-before-mark@@Add a ; at the end.
 space-before-mark@@In French, write "Comment ? Pourquoi ?" with spaces.
 space-before-mark@@The pattern a ? b matches both.
@@ -798,13 +798,13 @@ space-before-mark@@Yahoo ! was the old logo.
 space-before-mark@@Split on , or on ; as needed.
 space-before-mark@@echo hi ; echo bye
 space-before-mark@@if x ; then y ; fi
-space-before-mark@@He typed foo . Bar by mistake.
+space-before-mark!!He typed foo . Bar by mistake.
 space-after-comma@@Enter the values as name,age,city.
 space-after-comma@@Call foo(bar,baz) to start.
 space-after-comma@@Plot the point (x1,y1) first.
 space-after-comma@@Type SUM(A1,B2) in the cell.
 space-after-comma@@Select cells A1,B2 and C3.
-space-after-comma@@The tags are ham,spam.
+space-after-comma!!The tags are ham,spam.
 space-after-comma@@Use max(left,right) here.
 space-after-comma@@The header is name,address,phone.
 space-after-comma@@It cost 1,000 pounds.
@@ -837,8 +837,8 @@ a-an@@It is a unified and a uniform plan.
 a-an@@He is an Ohio native and a Utah senator.
 a-an@@It is a useful, a usable and a usual thing.
 its-its@@Tell me when it's time.
-its-its@@its a nice day, I think it is.
-sentence-capital@@their is a problem with the door today.
+its-its!!its a nice day, I think it is.
+sentence-capital!!their is a problem with the door today.
 pronoun-agreement@@If I were you, I would go.
 pronoun-agreement@@Tell me, were they late?
 pronoun-agreement@@"Who, I?" he asked. "Is it I who has to go?"
@@ -864,3 +864,545 @@ then-than@@If the total is greater then the order is free.
 then-than@@If there are more then we need a bigger room.
 then-than@@We were poorer then, my sister and I.
 then-than@@It was no better then, ten years on.
+
+# Sentences from the second review (December 2026), written after reading the rewritten rules.
+# repeated-word
+repeated-word@@Whatever problems we have have nothing to do with the budget.
+repeated-word@@All that he has has been sold to pay the debt.
+repeated-word@@Everything she has has a story behind it.
+repeated-word@@What they are are symptoms of a deeper problem.
+repeated-word@@The men they were were long gone by then.
+repeated-word@@That is what she had been waiting for for so long.
+repeated-word@@The people I grew up with with few exceptions still live there.
+repeated-word@@The house he walked by by accident turned out to be hers.
+repeated-word@@Nobody knew where she came from from the first day to the last.
+repeated-word@@The thing she was worried about about a year ago never happened.
+repeated-word@@My my, how you have grown since last summer.
+repeated-word@@I am not not going, I just have not decided yet.
+repeated-word@@Those who could could leave before the roads closed.
+repeated-word@@Anyone who would would have done so by now.
+repeated-word@@Use an OR or an AND gate at this stage of the circuit.
+repeated-word@@The query combines an AND and an OR condition.
+repeated-word@@Enter NOT not AND in the operator field.
+repeated-word@@What are you so angry at at this hour of the night?
+repeated-word@@The only thing they were were tired and hungry.
+repeated-word@@The clerk asked what the form was for. For the licence, I said.
+repeated-word@@The meeting is at 9 a.m. At noon we break for lunch.
+repeated-word@@Please send the invoice to the accounts team by Friday.
+repeated-word@@He he he, laughed the clown as the curtain fell.
+repeated-word@@The firm I worked for for ten years closed last spring.
+repeated-word@@Whatever rights they have have been set out in clause 4.
+# a-an
+a-an@@He described a utopia in which nobody worked.
+a-an@@A utopian vision guided the early settlers.
+a-an@@It took a LOT of work to finish on time.
+a-an@@The single was a HIT in twelve countries.
+a-an@@A NEW HOPE
+a-an@@A FEW GOOD MEN
+a-an@@A MAN FOR ALL SEASONS
+a-an@@Connect a NAS drive to the router.
+a-an@@The output feeds a NOR gate and then a NOT gate.
+a-an@@Format the card as a FAT partition first.
+a-an@@The variable a appears in both equations.
+a-an@@If a increases, b decreases in proportion.
+a-an@@Suppose a exceeds b by at least two.
+a-an@@Note that a also divides the product.
+a-an@@Answer part a only if you are over eighteen.
+a-an@@We fitted a unimodal distribution to the data.
+a-an@@She gave an unironic thumbs-up to the plan.
+a-an@@He is a onetime ally of the president.
+a-an@@It was an honour to meet a European head of state.
+a-an@@She has an MBA and he has a UK passport.
+a-an@@An hour later a one-way ticket arrived by e-mail.
+a-an@@We booked a hotel near a university in an hour.
+a-an@@He ordered an X-ray and an MRI scan.
+a-an@@This Agreement creates an unincorporated association and a unitary board.
+a-an@@A usable draft is due on a Unix server by an 8 a.m. deadline.
+a-an@@He wore a uniform and carried an umbrella and a ewer.
+a-an@@It is a URL, not an HTML file or a SQL script.
+a-an@@An heir to a huge fortune made an honest mistake.
+a-an@@A user reported an urgent problem with a euro payment.
+a-an@@She made a U-turn in an SUV.
+a-an@@The firm filed a Uniform Commercial Code statement.
+a-an@@From a to z, the index covers every topic.
+a-an@@A YEAR IN PROVENCE
+a-an@@A RED LINE WAS CROSSED
+a-an@@It was a NO from the committee.
+# should-of
+should-of@@He did what he could of his own accord.
+should-of@@I would of necessity have to agree.
+should-of@@She saved what she could of left-over paint.
+should-of@@The tenant may make such use as he would of said premises.
+should-of@@He made what use he could of given names in the register.
+should-of@@They salvaged what they could of broken furniture.
+should-of@@The might of fallen empires is soon forgotten.
+should-of@@We could of course have gone by train.
+should-of@@You must of course have known about the delay.
+should-of@@She took as much as she could of the remaining stock.
+should-of@@The committee did what it could of its own motion.
+should-of@@He was as proud as any man would of such a son.
+should-of@@Tell them what you would of the affair, but keep my name out.
+should-of@@I should have gone to the meeting on Thursday.
+should-of@@They might have been delayed by the snow.
+should-of@@We kept what we could of written records from that period.
+should-of@@She remembered what she could of forgotten old songs.
+should-of@@He thought as little as he could of fallen former idols.
+should-of@@A must of any visit is the old harbour.
+should-of@@Think what you would of taken oaths, he kept his.
+should-of@@The buyer retained what he could of said goods.
+should-of@@They ate what they could of done-to-a-turn roast beef.
+# their-there
+their-there@@Their house is larger than ours.
+their-there@@It was their are-we-there-yet attitude that annoyed him.
+their-there@@The people we met on there own two cars and a boat.
+their-there@@The settlers who stayed on there own it all now.
+their-there@@Is there anything their lawyers were unable to find?
+their-there@@What is theirs is theirs, and what is ours is ours.
+their-there@@There are three reasons for their decision.
+their-there@@They built it on their own over two summers.
+their-there@@The best performance of the night was theirs.
+their-there@@Whose idea was it? Theirs was the first proposal we received.
+their-there@@There were no objections to their being present.
+their-there@@The answer they gave as their own was copied.
+their-there@@Their is-it-or-isn't-it routine fooled nobody.
+their-there@@Over there are the offices, and their car park is behind.
+their-there@@Everyone on there owns at least one share.
+their-there@@The tenants and their landlord were in court on Monday.
+their-there@@Neither their manager nor their agent was available.
+their-there@@Up there is where their records are kept.
+their-there@@Later on there own-brand goods began to appear.
+their-there@@Their Majesties were received by the mayor.
+# its-its
+its-its@@The equation and its a and b terms are defined below.
+its-its@@The piece returns to its a tempo marking in bar twelve.
+its-its@@The court rejected its a contrario reasoning.
+its-its@@The company updated its a la carte pricing.
+its-its@@The dog wagged its tail and ate its dinner.
+its-its@@It's been a long week for everyone on the team.
+its-its@@It's a pity that the venue has lost its licence.
+its-its@@The board has its own rules of procedure.
+its-its@@Its being late was no surprise to anyone.
+its-its@@The band played its been-there-done-that repertoire.
+its-its@@The report, with its a priori assumptions, was rejected.
+its-its@@I think it's own-brand cereal that he buys.
+its-its@@We arrived in its absence and left in its wake.
+its-its@@The alphabet lost its a and its z in the old typewriter.
+its-its@@Whether it's an error or not, its effect is the same.
+its-its@@Each company must file its annual return by 31 March.
+its-its@@The verb keeps its a vowel in the plural.
+its-its@@The orchestra tuned to its a string before the concert.
+its-its@@It's own goals that cost them the match.
+its-its@@The kernel and its a.out loader were rewritten.
+# your-youre
+your-youre@@Your welcome
+your-youre@@Your Welcome
+your-youre@@Your welcome was warmer than we expected.
+your-youre@@You're the best person for the job.
+your-youre@@Tune your a string a little higher.
+your-youre@@Check your a and b values before you submit.
+your-youre@@Thank you for your the-customer-is-always-right attitude.
+your-youre@@Mind your the's and a's when you proofread.
+your-youre@@Please send your a la carte menu to the kitchen.
+your-youre@@I have received your letter of 3 May.
+your-youre@@You're on your own from here.
+your-youre@@If you're own-brand loyal, try this one.
+your-youre@@Bring your a game to the final.
+your-youre@@Is that your final answer?
+your-youre@@We appreciate your welcome. It was generous.
+your-youre!!Your welcome!
+your-youre@@Your a priori objections were noted.
+your-youre@@State your a posteriori estimate in the second column.
+your-youre@@Your welcome pack is enclosed.
+# then-than
+then-than@@Life was simpler then this happened.
+then-than@@The wind grew stronger then the bell rang.
+then-than@@It got darker then the storm hit.
+then-than@@The pain got worse then the fever struck.
+then-than@@She read a little longer then two of the children fell asleep.
+then-than@@Things got worse then one day he snapped.
+then-than!!Whisk a bit more then one at a time add the eggs.
+then-than!!Bake 5 minutes longer then 2 minutes under the grill.
+then-than@@Prices were lower then most people could afford a house.
+then-than@@He waited a moment longer then his patience ran out.
+then-than@@We were younger then, and the world was smaller.
+then-than@@I knew better then.
+then-than@@She earns more than him and works fewer hours.
+then-than@@The rain got heavier then the roof gave way.
+then-than@@Add more flour, then knead for ten minutes.
+then-than@@What mattered more then was survival.
+then-than@@The music got louder then the lights went out.
+then-than@@He looked older then; his beard was grey.
+then-than@@The river rose higher then the bridge shut.
+then-than@@Simmer a little longer then the sauce is ready.
+then-than@@The queue grew longer then the doors opened.
+then-than@@Sales were better then all the stock ran out.
+then-than@@Turn the dial further then both lights come on.
+# to-too
+to-too@@This paved the way to much, much greater things.
+to-too@@The cost to much of the industry will be severe.
+to-too@@The pay to much of the workforce was cut.
+to-too@@The money was spent to much effect.
+to-too@@It opened the way to much, as we later learned.
+to-too@@She went to much trouble over the dinner.
+to-too@@It is too much to ask of anyone.
+to-too@@He listened to much of the debate from the gallery.
+to-too@@The answer is to much the same effect.
+to-too@@What we eat to much surprise turns out to be seaweed.
+to-too@@They objected to much of what was said.
+to-too@@The road leads to Much Wenlock.
+to-too@@I look forward to much more of the same.
+to-too@@The damage was to much of the roof.
+to-too@@The bonus they pay to much of the sales team is small.
+to-too@@The benefit was to much, if not most, of the town.
+to-too@@It was far too much for one person.
+to-too@@The bill he paid to much grumbling was large.
+to-too@@The meal they ate to much applause was her own recipe.
+to-too@@The harm was to much-loved institutions.
+# lose-loose
+lose-loose@@He refused to loose his grip on the rope.
+lose-loose@@She began to loose her hair from its pins.
+lose-loose@@The archer will loose his arrow when the flag drops.
+lose-loose@@He threatened to loose it upon the world.
+lose-loose@@The ship was about to loose its moorings.
+lose-loose@@The falconer will loose her bird at the signal.
+lose-loose@@The screws are loose and the hinge is bent.
+lose-loose@@You will lose your place in the queue.
+lose-loose@@Wear loose clothing to the session.
+lose-loose@@They set the horses loose in the paddock.
+lose-loose@@He was told to loose his hold at once.
+lose-loose@@I would loose my collar in this heat.
+lose-loose@@The captain ordered the men to loose the sails.
+lose-loose@@It is easy to lose track of time.
+lose-loose@@The dog got loose again last night.
+lose-loose@@The governor decided to loose the prisoners.
+lose-loose@@They will loose a volley at dawn.
+lose-loose@@She used to loose her belt after dinner.
+lose-loose@@The gods may loose their anger on the city.
+lose-loose@@A loose connection can cause the fault.
+lose-loose@@Wine tends to loose his tongue.
+lose-loose@@He bent to loose the knot in the rope.
+# affect-effect
+affect-effect@@The patient showed no affect on examination.
+affect-effect@@The affect on his face was flat throughout the interview.
+affect-effect@@We measured positive affect on the standard scale.
+affect-effect@@Participants reported negative affect on both days.
+affect-effect@@The buy side affects, of course, the sell side.
+affect-effect@@Whether the home side affects, or merely reflects, the mood is unclear.
+affect-effect@@The Republican side affects, in his view, a concern it does not feel.
+affect-effect@@The change will affect everyone in the department.
+affect-effect@@The new law takes effect on 1 January.
+affect-effect@@The side effects include nausea and headache.
+affect-effect@@It had a profound effect on her work.
+affect-effect@@These factors affect the outcome in several ways.
+affect-effect@@He tends to affect an accent when he is nervous.
+affect-effect@@The drug had no effect on blood pressure.
+affect-effect@@How will this affect our delivery dates?
+affect-effect@@Blunted affect is a common symptom.
+affect-effect@@The far side affects reception more than the near side.
+affect-effect!!The therapist noted a lasting affect on recall of the event.
+affect-effect@@Which side affects can be seen from the table.
+affect-effect@@The losing side affects indifference.
+affect-effect@@Scores for the affect on Tuesday were lower.
+a-an@@Add an egg, a stock cube and a herb of your choice.
+their-there@@Their offer was higher, and there was no reason to refuse it.
+their-there@@There is their solicitor, standing by the door.
+your-youre@@Your the-sky-is-falling memo worried the whole office.
+your-youre@@I read your a.m. update and your p.m. correction.
+to-too@@She was too tired to eat much.
+to-too@@The storm did damage to much of the coast.
+affect-effect@@A flat affect on admission was recorded in the notes.
+# noun-agreement
+noun-agreement@@The Times is published in London.
+noun-agreement@@The Times has reported the story twice.
+noun-agreement@@The Sopranos was a hit for the network.
+noun-agreement@@The Birds is a film by Alfred Hitchcock.
+noun-agreement@@The Borrowers is a classic of children's fiction.
+noun-agreement@@The Planets is Holst's best-known work.
+noun-agreement@@The summons was served on Monday.
+noun-agreement@@The crossroads is two miles ahead.
+noun-agreement@@The barracks was empty when they arrived.
+noun-agreement@@The innings was over before lunch.
+noun-agreement@@The corps is deployed overseas.
+noun-agreement@@The works was closed in 1980.
+noun-agreement@@The bacteria are resistant to the drug.
+noun-agreement@@The alumni are generous donors.
+noun-agreement@@The fungi are harmless to people.
+noun-agreement@@The spacecraft are due to launch in May.
+noun-agreement@@The personnel are trained every year.
+noun-agreement@@The clergy are divided on the question.
+noun-agreement@@The youth are our future.
+noun-agreement@@The faculty are meeting on Friday.
+noun-agreement@@The cavalry are coming over the hill.
+noun-agreement@@The minority are entitled to a hearing.
+noun-agreement@@The remainder are stored in the basement.
+noun-agreement@@A handful are still missing.
+noun-agreement@@A dozen are on order.
+noun-agreement@@A quarter are under eighteen.
+noun-agreement@@A third are unemployed.
+noun-agreement@@The above are examples only.
+noun-agreement@@The many have suffered for the few.
+noun-agreement@@The club are delighted with the signing.
+noun-agreement@@The firm have decided to appeal.
+noun-agreement@@The homeless are counted every winter.
+noun-agreement@@The first ten pages are missing.
+noun-agreement@@A number of people are waiting outside.
+noun-agreement@@The majority is in favour of the motion.
+noun-agreement@@The staff are on leave this week.
+noun-agreement@@The data is stored in a single file.
+noun-agreement@@This series has six episodes.
+noun-agreement@@These kinds of thing are hard to predict.
+noun-agreement@@The Beatles are still popular.
+noun-agreement@@The Netherlands is a founding member.
+noun-agreement@@The United States has ratified the treaty.
+noun-agreement@@The poor are always with us.
+noun-agreement@@The French are famous for their cooking.
+noun-agreement@@The following are required for registration.
+noun-agreement@@The singing was louder than the band.
+noun-agreement@@The mathematics is simple enough.
+noun-agreement@@The cattle are grazing by the river.
+noun-agreement@@That bacteria are evolving is well known.
+noun-agreement@@Our alumni are spread across forty countries.
+noun-agreement@@Their offspring are raised by both parents.
+noun-agreement@@The dice are loaded.
+noun-agreement@@The vertebrae are numbered from the top.
+noun-agreement@@The elderly are most at risk.
+noun-agreement@@The army are advancing on the capital.
+noun-agreement@@The cast are rehearsing in the main hall.
+noun-agreement@@The management are aware of the problem.
+noun-agreement@@The enemy were dug in along the ridge.
+noun-agreement@@The children were asleep by eight.
+noun-agreement@@The lens is scratched.
+noun-agreement@@The gallows was built in the square.
+noun-agreement@@The Smiths were a band from Manchester.
+noun-agreement@@The Philippines has over seven thousand islands.
+noun-agreement@@The Outsiders is taught in many schools.
+noun-agreement@@A total of forty are expected.
+noun-agreement@@The whereabouts of the painting is unknown.
+noun-agreement@@The latter have been withdrawn.
+noun-agreement@@The politics are complicated.
+noun-agreement@@The headquarters is in Geneva.
+noun-agreement@@The measles is a notifiable disease.
+noun-agreement@@The opposition have tabled an amendment.
+noun-agreement@@The orchestra are tuning up.
+noun-agreement@@The aircraft were grounded for a week.
+noun-agreement@@The criteria are listed in Annex B.
+noun-agreement@@The media have ignored the story.
+noun-agreement@@The sheep were sold at auction.
+noun-agreement@@The rich have their own lawyers.
+noun-agreement@@The Chinese have a word for it.
+noun-agreement@@The unemployed are offered training.
+# pronoun-agreement
+pronoun-agreement@@In this equation, I is the current in amperes.
+pronoun-agreement@@By Ohm's law, I is proportional to V.
+pronoun-agreement@@I is the ninth letter of the alphabet.
+pronoun-agreement@@In Scrabble, I is worth one point.
+pronoun-agreement@@Of the two volumes, I has the better maps.
+pronoun-agreement@@IT are looking into the outage.
+pronoun-agreement@@IT have reset your password.
+pronoun-agreement@@He, she, it are all third-person pronouns.
+pronoun-agreement@@Whatever happens, they are ready.
+pronoun-agreement@@She has two brothers and they have one sister.
+pronoun-agreement@@Were he here and she were not, I would say so.
+pronoun-agreement!!It were better to say nothing, he thought.
+pronoun-agreement@@The board asked that he have the papers by Monday.
+pronoun-agreement@@I was there, and so were they.
+pronoun-agreement@@They were late because we were late.
+pronoun-agreement@@Neither you nor she is to blame.
+pronoun-agreement@@Either they or he has the key.
+pronoun-agreement@@As it were, we had no choice.
+pronoun-agreement@@So be it, she said, and he was gone.
+pronoun-agreement@@When you were a child, were you happy?
+pronoun-agreement@@Here, I is the identity matrix.
+pronoun-agreement@@My advice is this: he do nothing until Monday.
+pronoun-agreement@@Section 4, you were told, is void.
+pronoun-agreement@@Between you and I is a gulf of years.
+pronoun-agreement@@Then it was over, and they were free.
+pronoun-agreement@@It is we who are responsible.
+pronoun-agreement@@The one behind you is mine.
+pronoun-agreement@@The people next to us were singing.
+pronoun-agreement@@Whether she likes it or not, it has to be done.
+pronoun-agreement@@Although we were warned, we were not ready.
+# verb-after-helper
+verb-after-helper@@You cannot left align text in this view.
+verb-after-helper@@You can't left click the icon while the menu is open.
+verb-after-helper@@We must needs depart before dawn.
+verb-after-helper@@He must needs have his own way.
+verb-after-helper@@I can't drunk text him again.
+verb-after-helper@@They did not found the firm until 1990.
+verb-after-helper@@She did not fell the tree herself.
+verb-after-helper@@It will bore you to tears.
+verb-after-helper@@I can only hope that the weather holds.
+verb-after-helper@@We will then review the figures.
+verb-after-helper@@You should first read the safety notes.
+verb-after-helper@@He would later regret the decision.
+verb-after-helper@@They could have gone by train.
+verb-after-helper@@She might well have known.
+verb-after-helper@@I will second the motion.
+verb-after-helper@@You may wound his pride.
+verb-after-helper@@It can ground the whole fleet.
+verb-after-helper@@We do not left-justify the headings.
+verb-after-helper@@He could, tired as he was, still walk.
+verb-after-helper@@I would rather walk than drive.
+verb-after-helper@@They will shed light on the matter.
+verb-after-helper@@You must spread the mixture evenly.
+verb-after-helper@@It may cost more than we thought.
+verb-after-helper@@We shall overcome these difficulties.
+verb-after-helper@@He didn't bid at the auction.
+verb-after-helper@@I can't thread the needle.
+verb-after-helper@@They can read and write.
+verb-after-helper@@You did not lay the table.
+verb-after-helper@@She doesn't lie about her age.
+# past-participle
+past-participle@@I have Drew to thank for that.
+past-participle@@We had Drew over for dinner last week.
+past-participle@@They had Drew Barrymore in mind for the part.
+past-participle@@She has gone to the bank.
+past-participle@@I have written to the council twice.
+past-participle@@He had taken the early train.
+past-participle@@We have just begun the review.
+past-participle@@They have never eaten there.
+past-participle@@I saw him yesterday at the station.
+past-participle@@She did it without any help.
+past-participle@@All we had went into the deposit.
+past-participle@@What she had did not matter to him.
+past-participle@@Consider it done, he said.
+past-participle@@Seen from above, they look like ants.
+past-participle@@When all is said and done, we did our best.
+past-participle@@I had it done by a professional.
+past-participle@@They, seen in that light, were heroes.
+past-participle@@Once the work was done, we left.
+past-participle@@He had run the race before.
+past-participle@@I have, came the reply, no idea.
+past-participle@@She has Rose to help her with the shop.
+past-participle@@We had ridden for six hours.
+# double-comparative
+double-comparative@@The driver with the most fastest laps wins the trophy.
+double-comparative@@She has won the most best actress awards.
+double-comparative@@He holds the record for the most highest scores in a season.
+double-comparative@@Is more better?
+double-comparative@@When it comes to megapixels, is more better?
+double-comparative@@There are far more poorer than richer families in the district.
+double-comparative@@There were more older than younger members at the meeting.
+double-comparative@@There are even more cheaper options online.
+double-comparative@@The more senior staff left early.
+double-comparative@@It is more likely to rain tomorrow.
+double-comparative@@She is the most honest person I know.
+double-comparative@@We need more larger sizes in stock.
+double-comparative@@Most older houses have no insulation.
+double-comparative@@The most recent figures are better.
+double-comparative@@It was much more modest than we expected.
+double-comparative@@He became more earnest as he spoke.
+double-comparative@@The film won the most best picture votes.
+double-comparative@@There is more later in the chapter.
+double-comparative@@It got more and more difficult.
+double-comparative@@That is far more interest than we can pay.
+double-comparative@@The team with the most biggest wins tops the table.
+double-comparative@@And more better-paid jobs are on the way.
+# space-before-mark
+space-before-mark@@To stage everything, run git add .
+space-before-mark@@Then run docker build .
+space-before-mark@@Open the folder by typing code .
+space-before-mark@@Install the package with pip install .
+space-before-mark@@I wonder . . . Maybe not.
+space-before-mark@@And then . . . nothing happened.
+space-before-mark@@We use .NET for the desktop client.
+space-before-mark@@The file must end in .txt or .csv.
+space-before-mark@@Please reply by Friday, if possible.
+space-before-mark@@The price, including delivery, is twelve pounds.
+space-before-mark@@He paused . . . and then went on.
+space-before-mark@@The current directory is written as a single .
+space-before-mark@@Run the tests with go test .
+space-before-mark@@To copy the tree here, type cp -r src .
+space-before-mark@@She said yes, and that was that.
+space-before-mark@@The meeting, however, was cancelled.
+space-before-mark@@Well . . . yes, I suppose so.
+space-before-mark@@First, open the terminal and type open .
+# space-after-comma
+space-after-comma@@Enter your name as last,first in the box.
+space-after-comma@@The key,value pair is stored in a map.
+space-after-comma@@Use the format city,state for the location field.
+space-after-comma@@Pass the flags read,write to the mount command.
+space-after-comma@@Set the mode to nosuid,nodev in the options file.
+space-after-comma@@The population rose to 1,250,000 last year.
+space-after-comma@@It costs 3,50 euros in most shops.
+space-after-comma@@Yes, we can deliver on Tuesday.
+space-after-comma@@The latitude,longitude pair goes in the first column.
+space-after-comma@@Tag the post with travel,food and nothing else.
+space-after-comma@@"Well,well," he said, "look who is here."
+space-after-comma@@The compound N,N-dimethylformamide is a common solvent.
+space-after-comma@@Set the header to gzip,deflate for older servers.
+space-after-comma@@Red, green and blue are the primary colours.
+space-after-comma@@She typed the search term cats,dogs into the box.
+space-after-comma@@The yes,no column records the answer.
+space-after-comma@@Write the date as day,month with no spaces.
+space-after-comma@@The field accepts a list such as apples,pears.
+space-after-comma@@Sort the table by region,date to match the report.
+space-after-comma@@In 2,4-D the chlorine atoms are at positions two and four.
+space-after-comma@@He bowed, smiled and left the room.
+space-after-comma@@The answer, of course, was no.
+# sentence-capital (paragraph-first and inner)
+sentence-capital@@for all values of n greater than two.
+sentence-capital@@so the total comes to twelve pounds exactly.
+sentence-capital@@if and only if the matrix is invertible.
+sentence-capital@@in which case the second term vanishes entirely.
+sentence-capital@@to which the defendant replied that he had not.
+sentence-capital@@at which point the reaction stops completely.
+sentence-capital@@because the denominator would otherwise be zero.
+sentence-capital@@after which the mixture is left to cool.
+sentence-capital@@to read and understand the safety instructions.
+sentence-capital@@a copy of your passport or driving licence.
+sentence-capital@@the names of all directors and officers.
+sentence-capital@@all invoices issued in the last quarter.
+sentence-capital@@one teaspoon of salt and a pinch of pepper.
+sentence-capital!!the Supplier shall deliver the goods within thirty days.
+sentence-capital@@a view of the harbour from the north pier.
+sentence-capital@@at schedules a command to run once later.
+sentence-capital!!if statements are evaluated in order from the top.
+sentence-capital@@all returns true when every element matches.
+sentence-capital@@so much depends upon a red wheel barrow glazed with rain water beside the white chickens.
+sentence-capital@@after the rain the garden smells of iron.
+sentence-capital@@but nobody believed a word of it.
+sentence-capital@@the end.
+sentence-capital!!in witness whereof the parties have signed this deed.
+sentence-capital@@today prints the current date in the status bar.
+sentence-capital@@when added to the path, the tool runs from any folder.
+sentence-capital@@It takes about 30 secs. the first time and less after that.
+sentence-capital@@Take 2 tabs. then one daily with food.
+sentence-capital@@Add 1 tbsp. then stir until smooth.
+sentence-capital@@See chap. the third for the proof.
+sentence-capital!!The form is now dial. the usual spelling is different.
+sentence-capital@@We met at 3 p.m. it was already dark.
+sentence-capital@@The report is due on Friday. Please send it to me.
+sentence-capital@@She works for Acme Inc. and lives in Leeds.
+sentence-capital@@Run make. Then run make install.
+sentence-capital@@macOS is supported. iOS is not.
+sentence-capital@@He asked for approx. the same amount as before.
+sentence-capital!!on receipt of payment the goods will be dispatched.
+sentence-capital!!before 1 March each year, a return must be filed.
+sentence-capital!!some assembly is required for this model.
+sentence-capital@@first published in 1925 by Charles Scribner's Sons.
+# lowercase-i
+lowercase-i@@Assume i can be zero without loss of generality.
+lowercase-i@@After the swap, i will be less than j.
+lowercase-i@@Then i must be even.
+lowercase-i@@Since i was already incremented, we skip the check.
+lowercase-i@@Clearly i must divide n.
+lowercase-i@@Otherwise i still holds the old position.
+lowercase-i@@Ensure i never exceeds n.
+lowercase-i@@Swap them when j and i are out of order.
+lowercase-i@@Recall that i was defined as the square root of minus one.
+lowercase-i@@The vowel i was lengthened before a voiced consonant.
+lowercase-i@@Latin i had both a long and a short sound.
+lowercase-i@@Parts ii and i are optional for overseas applicants.
+lowercase-i@@Because i and j are both odd, their sum is even.
+lowercase-i@@I think I have seen this film before.
+lowercase-i@@When I was young, I wanted to be a pilot.
+lowercase-i@@Both i and k are declared in the header file.
+lowercase-i@@Here i would overflow on a small machine.
+lowercase-i@@The counter i just wraps around.
+lowercase-i@@For every j, i always points at the smaller entry.
+lowercase-i@@Suppose i had the largest subscript.
+lowercase-i@@The suffix -i can mark the plural in Italian.
+lowercase-i@@The subscripts k and i will be dropped from now on.
+lowercase-i@@Thus i did not change during the pass.
+lowercase-i@@In old manuscripts i could stand for j as well.

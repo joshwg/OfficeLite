@@ -118,7 +118,7 @@ func main() {
 	part := flag.String("treebank", "dev", "part of the treebank to score the tagger on: dev or test")
 	grammarMode := flag.Bool("grammar", false, "count what the grammar rules mark in the -clean files instead (grammar.go)")
 	gecSrc := flag.String("src", "", "with -grammar: a file of sentences with mistakes, one a line, to correct and compare with the -ref files")
-	goodFile := flag.String("good", "", "with -grammar: a file of correct sentences, one a line (rule@@sentence allowed), none of which should be marked")
+	goodFile := flag.String("good", "", "with -grammar: a file of correct sentences, one a line (rule@@sentence and rule!!sentence allowed), none of which should be marked")
 	var refs []string
 	flag.Func("ref", "with -src: a file of the same sentences corrected by a person (may repeat)", func(s string) error {
 		refs = append(refs, s)

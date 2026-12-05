@@ -1,6 +1,9 @@
 // Command officelite opens spreadsheets (ExcelLite) and documents
 // (WordLite). Each file gets its own window; all windows share one process
 // and one font library, and the program exits when the last one closes.
+// On a Mac, as the application OfficeLite.app (officelite.sh --app), it
+// also opens the files the system hands it: one double-clicked in the
+// Finder or dropped on its icon (files_darwin.go).
 // A Word template (.dotx, .dot) starts a new document based on it, as
 // double-clicking one in Explorer does in Word; --edit opens it instead.
 //
@@ -113,6 +116,22 @@ func main() {
 	case *word:
 		forced = doctype.Document
 	}
+	// openPath opens a file named on the command line or handed over by
+	// the system.
+	openPath := func(path string) {
+		kind := forced
+		if kind == doctype.Unknown {
+			// Unreadable or unrecognized files go to the spreadsheet window,
+			// which reports load errors and tries unknown text as CSV.
+			kind, _ = doctype.DetectFile(path)
+		}
+		if kind == doctype.Document && doctype.IsTemplate(path) && !*editTemplate {
+			// As Word does from Explorer: a template opens a new document.
+			openTemplate(path)
+			return
+		}
+		open(kind, path)
+	}
 	if flag.NArg() == 0 {
 		kind := doctype.Spreadsheet
 		if forced == doctype.Document {
@@ -121,7 +140,16 @@ func main() {
 		if data := localFile(); data != nil {
 			start(kind, "", "", nil, data) // a file from another tab
 		} else {
-			open(kind, "")
+			// Unless the system is about to hand over the file the
+			// program was started for (files_darwin.go). The wait counts
+			// as a window, so that the program does not end during it.
+			windows.Add(1)
+			blankUnlessFile(func(file bool) {
+				defer windows.Done()
+				if !file {
+					open(kind, "")
+				}
+			})
 		}
 	}
 	var opened []os.FileInfo
@@ -134,18 +162,7 @@ func main() {
 			}
 			opened = append(opened, fi)
 		}
-		kind := forced
-		if kind == doctype.Unknown {
-			// Unreadable or unrecognized files go to the spreadsheet window,
-			// which reports load errors and tries unknown text as CSV.
-			kind, _ = doctype.DetectFile(path)
-		}
-		if kind == doctype.Document && doctype.IsTemplate(path) && !*editTemplate {
-			// As Word does from Explorer: a template opens a new document.
-			openTemplate(path)
-			continue
-		}
-		open(kind, path)
+		openPath(path)
 	}
 
 	// Recovery is offered only by an OfficeLite that stays: when every file
@@ -179,5 +196,5 @@ func main() {
 		autosave.Flush(limits.ExitFlushTimeout)    // and their AutoSaves written
 		os.Exit(0)
 	}()
-	app.Main()
+	runApp(openPath)
 }

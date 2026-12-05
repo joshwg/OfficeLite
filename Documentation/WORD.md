@@ -286,6 +286,10 @@ commands and the spelling switch:
 - **Check Grammar as You Type** does the same for the blue double
   underlines under grammar mistakes (a apple, their is, he don't).
   Right-click one for the correction, or Don't Check This Rule.
+- **Show Text Predictions** turns the grey predictions on or off: while
+  you type at the end of a paragraph, the words likely to come next show
+  after the cursor, and Tab or Right Arrow puts them in. See
+  [PROOFING.md](./PROOFING.md#text-prediction).
 
 Tracked insertions and deletions, with their authors and dates, are read
 and saved in `.docx` (`w:ins`, `w:del`) and `.doc` (revision marks).

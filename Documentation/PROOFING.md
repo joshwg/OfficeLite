@@ -1,12 +1,14 @@
-# Proofing: spelling and grammar
+# Proofing: spelling, grammar and text prediction
 
-OfficeLite has a spelling checker and a grammar checker of its own. They
-work offline: the dictionary and the rules are inside the program, nothing
-is sent anywhere, and there is no service behind them.
+OfficeLite has a spelling checker, a grammar checker and text prediction
+of its own. They work offline: the dictionary, the rules and the
+prediction model are inside the program, nothing is sent anywhere, and
+there is no service behind them.
 
 WordLite checks spelling and grammar as you type, and so do ExcelLite's
 cell entry and the boxes where prose is typed (comments, notes,
-alternative text). Text prediction is planned behind the same interface.
+alternative text). WordLite also offers the words likely to come next, and
+ExcelLite completes an entry from the others in its column.
 
 - [In WordLite](#in-wordlite)
 - [In ExcelLite and in text boxes](#in-excellite-and-in-text-boxes)
@@ -19,6 +21,7 @@ alternative text). Text prediction is planned behind the same interface.
 - [Rebuilding the dictionary](#rebuilding-the-dictionary)
 - [Grammar rules](#grammar-rules)
 - [Grammar model (preview)](#grammar-model-preview)
+- [Text prediction](#text-prediction)
 - [Limitations](#limitations)
 
 ## In WordLite
@@ -83,7 +86,7 @@ On **File ▸ Info**, under Proofing. They apply to every open window (another
 window shows the change when it is next drawn) and are kept in
 `settings.json` in the user's config directory (keys
 `proofSpelling`, `proofLanguage`, `proofIgnoreUpper`, `proofIgnoreDigits`,
-`proofIgnoreAddresses`, `proofGrammar`, `proofRulesOff`):
+`proofIgnoreAddresses`, `proofGrammar`, `proofRulesOff`, `proofPredict`):
 
 - **Check spelling as you type**: On or Off
 - **Dictionary language**: one of the three kinds of English below
@@ -94,6 +97,8 @@ window shows the change when it is next drawn) and are kept in
   you turn it on
 - **Grammar rules turned off**: the rules turned off with Don't Check
   This Rule; choose one to turn it on again
+- **Show text predictions**: On or Off, for WordLite's grey predictions
+  and ExcelLite's AutoComplete (see [Text prediction](#text-prediction))
 
 The words you add are in `dictionary.txt` in the same directory, one per
 line; it can be edited by hand while OfficeLite is closed.
@@ -565,8 +570,120 @@ starts as before.
   writes every edit with its confidence, and `-llm-lib` with `-gpu-layers`
   runs it on a GPU build of llama.cpp to score faster.
 
+## Text prediction
+
+### In WordLite
+
+While you type at the end of a paragraph, WordLite shows in grey, after
+the cursor, what you are likely to type next: the rest of the word, and
+sometimes a word or two more (`as soon as pos` shows `sible`, `in accor`
+shows `ding to`). **Tab** or **Right Arrow** puts it in, as one step for
+Undo. Anything else you type goes on as if it were not there, and it goes
+away when the text or the cursor changes in any other way. When nothing
+shows, Tab and Right Arrow do what they always did.
+
+It speaks seldom, on purpose: about ten times in a hundred words, and only
+when at least three more characters can be offered. **Review ▸ Show Text
+Predictions** turns it off and on, as does the setting on File ▸ Info.
+Words are offered in the spelling of the dictionary language chosen there
+(`organization` or `organisation`).
+
+A prediction shows only where there is room for it on the line, in a
+paragraph's last line, and not in the middle of a paragraph.
+
+### In ExcelLite
+
+ExcelLite has Excel's AutoComplete instead. While an entry is typed, if
+what is typed starts exactly one of the other text entries in the same
+column (in the block of filled cells around the cell, capitals aside), the
+rest of that entry appears, selected. Typing on replaces it, Backspace or
+Delete removes it, and Enter, Tab or an arrow key takes it, written as the
+entry it came from. Numbers and formulas are not completed, and nothing is
+offered from them. The same setting turns it off.
+
+The grey predictions of WordLite are not offered in a cell: an entry is
+taken whole by Enter, and a guess at the next word should not go into a
+cell unasked.
+
+### How it works
+
+`common/proof/ngram` counts; it does not understand. Its model
+(`data/en.ngram.gz`, 1.0 MB, embedded) holds 30,000 words, all of them in
+the spelling dictionary, and how often each run of two to four of them
+that was common enough to keep turned up in 25 million words of prose:
+news articles from Wikinews and 249 books from Project Gutenberg
+(`common/proof/ngram/data/README.md` has the sources and their licences).
+For each run of one to three words it keeps the few words that most often
+came next.
+
+`Predict` takes the text of the paragraph before the cursor. It looks up
+the longest run of words it knows that ends there, and works out each
+candidate word's share of what followed: its share after that run, as far
+as the model kept it, with the part the model did not keep shared out as
+the next shorter run says, down to how common each word is by itself. With
+part of a word typed, the share is taken among the words that start so. A
+word is offered when its share is at least `DefaultGate` (0.8); further
+words follow while the share of the whole stays above it.
+
+```go
+text := proof.Predict(paragraphTextBeforeCaret) // "" most of the time
+```
+
+`proof.Predict` follows the setting and the dictionary language. WordLite's
+side is `word/ui/predict.go`, ExcelLite's `excel/ui/autocomplete.go`.
+
+### How good it is
+
+`go run ./cmd/proofeval -predict -clean FILE` types a text one key at a
+time with prediction on, takes every prediction that is what the text goes
+on to say, and types past the others. None of these texts was used to
+build the model:
+
+| Text | Keys saved | Shown per 100 words | Right |
+|---|---|---|---|
+| News and books kept out of the model (one text in twenty) | 6.5% | 14.6 | 79% |
+| Fund-raising and business letters | 4.1% | 10.5 | 74% |
+| Magazine journalism | 4.3% | 11.1 | 76% |
+| Government reports | 3.9% | 10.9 | 69% |
+| Web text: blogs, reviews, e-mail | 3.7% | 9.5 | 75% |
+| *The Great Gatsby* | 4.1% | 10.6 | 81% |
+| Learners' essays, corrected | 4.7% | 11.1 | 82% |
+
+So about three predictions in four are right, and taking them saves one
+key in twenty-five. That is what counting can do in a megabyte: a model
+four times the size saves about half as much again, with a slightly
+smaller share right, and one that understood the sentence would do better than either.
+Nearly all of it is finishing words; a whole next word is offered a few
+times in ten thousand words. A prediction takes 3 to 6 microseconds, and
+the model 40 milliseconds to read when the first one is asked for. It adds
+1.0 MB to the program and to the browser's download (12.8 MB compressed,
+from 11.8).
+
+The letters, journalism and government reports are samples of the Open
+American National Corpus, the web text is the treebank the tagger is
+measured on, and the essays are JFLEG's first set of corrections: all are
+only measured against.
+
+### Rebuilding the model
+
+```sh
+go run ./cmd/proofdata -ngram                 # writes common/proof/ngram/data/en.ngram.gz
+go run ./cmd/proofdata -ngram -heldout FILE   # also writes the texts kept out, to measure on
+go run ./cmd/proofeval -predict -clean FILE
+```
+
+The builder downloads the Wikinews dump and the books (about 140 MB, kept
+in the user cache directory), checks each against a SHA-256 recorded in
+`cmd/proofdata`, and writes the model. The same texts give the same file,
+byte for byte. What is kept (`defaultShape` in `cmd/proofdata/ngram.go`)
+was chosen by building models from 0.5 to 4 MB and measuring each;
+`-shape` builds another size to compare.
+
 ## Limitations
 
+- Predictions are English only, are not offered in text boxes, and know
+  nothing of the document: a name or a phrase used ten times in it is not
+  offered the eleventh time.
 - English only. The dictionary format and the `Lang` setting allow other
   languages, but there is no word list for them yet.
 - In WordLite, headers, footers, notes and text boxes are checked only

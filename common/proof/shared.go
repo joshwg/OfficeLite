@@ -4,7 +4,8 @@
 // settings are kept in settings.json next to AutoRecover's and AutoSave's
 // (keys proofSpelling, proofLanguage, proofIgnoreUpper, proofIgnoreDigits,
 // proofIgnoreAddresses), and the user's dictionary in dictionary.txt in
-// the same directory.
+// the same directory. The browser build has neither file and keeps both
+// on the web server (remote.go).
 
 package proof
 
@@ -44,6 +45,9 @@ var shared struct {
 	user     *spell.UserDict
 	checker  *Checker // nil until wanted, or while spelling is off
 	ignored  []string // IgnoreAll words, given to each new Checker
+	// touched: the user changed a setting or the dictionary in this
+	// process, so what a remote sends later must not replace it.
+	touched bool
 	// gen grows whenever what Check would answer may have changed.
 	gen int
 }
@@ -80,6 +84,10 @@ func load() {
 		user, _ = spell.LoadUserDict("")
 	}
 	shared.user = user
+	if store != nil {
+		// They arrive a moment later; until then the defaults apply.
+		Async(fetchRemote)
+	}
 }
 
 // CurrentSettings returns the settings, read from the settings file once
@@ -106,6 +114,7 @@ func ApplySettings(s Settings) {
 	load()
 	shared.settings = s
 	shared.checker = nil
+	shared.touched = true
 	shared.gen++
 }
 
@@ -119,6 +128,9 @@ var saveMu sync.Mutex
 func SaveSettings() error {
 	saveMu.Lock()
 	defer saveMu.Unlock()
+	if store != nil {
+		return saveRemote()
+	}
 	s := CurrentSettings()
 	return autorecover.SaveSettings(map[string]any{
 		"proofSpelling":        s.Spelling,
@@ -189,6 +201,11 @@ func IgnoreAllShared(word string) {
 func AddToDictionary(word string) error {
 	err := UserDictionary().Add(word) // in memory even if the save fails
 	Changed()
+	if err == nil && store != nil {
+		saveMu.Lock()
+		defer saveMu.Unlock()
+		return saveRemote()
+	}
 	return err
 }
 
@@ -201,9 +218,22 @@ func UserDictionary() *spell.UserDict {
 	return shared.user
 }
 
+// DictionaryPlace says where added words are kept, to finish the sentence
+// "Words you add are kept ...".
+func DictionaryPlace() string {
+	switch path := UserDictPath(); {
+	case store != nil:
+		return "on the server, for your account"
+	case path != "":
+		return "in " + path
+	}
+	return "until OfficeLite is closed"
+}
+
 // Changed tells the windows that the user's dictionary was changed.
 func Changed() {
 	shared.Lock()
+	shared.touched = true
 	shared.gen++
 	shared.Unlock()
 }
@@ -215,5 +245,6 @@ func Reload() {
 	shared.Lock()
 	defer shared.Unlock()
 	shared.loaded, shared.checker, shared.user, shared.ignored = false, nil, nil, nil
+	shared.touched = false
 	shared.gen++
 }

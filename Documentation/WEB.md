@@ -66,6 +66,10 @@ apps they look like a folder named `/server`:
 - **File → Recent** is kept on the server for your account, so it is the
   same in every tab and on every computer or phone you log in from (a
   tab that was in the background catches up when you come back to it).
+- The **spelling settings** (File → Info → Proofing) and the words you
+  **add to the dictionary** are kept on the server for your account too,
+  so they follow you to every computer or phone. A tab that is already
+  open takes up changes made in another one when it is reloaded.
 - **AutoSave is on by default** in the browser, so server documents save
   themselves a few seconds after each change. (On the desktop it stays off
   until you turn it on.)
@@ -161,6 +165,7 @@ data/
   users/
     josh/
       .recent.json    josh's File → Recent list
+      .proofing.json  josh's spelling settings and dictionary words
       Budget.xlsx
       Memo.docx
       Reports/

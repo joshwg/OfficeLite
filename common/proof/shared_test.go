@@ -198,15 +198,40 @@ func TestSharedGrammar(t *testing.T) {
 		t.Errorf("spelling off: %d spelling, %d grammar", s, g)
 	}
 	Reload()
-	if got := CurrentSettings(); got.Spelling || !got.Grammar || got.RulesOff != "a-an" {
+	if got := CurrentSettings(); got.Spelling || !got.Grammar || got.RulesOff != "a-an,no-such-rule" {
 		t.Errorf("read back %+v", got)
 	}
-	if data, _ := os.ReadFile(path); !strings.Contains(string(data), `"proofRulesOff": "a-an"`) {
+	if data, _ := os.ReadFile(path); !strings.Contains(string(data), `"proofRulesOff": "a-an,no-such-rule"`) {
 		t.Errorf("settings file: %s", data)
 	}
 	set.Grammar = false
 	SetSettings(set)
 	if c, _ := Shared(); c != nil {
 		t.Error("a checker with spelling and grammar both off")
+	}
+}
+
+// A settings file from before grammar checking, with spelling turned off:
+// grammar stays off too. With spelling on, or grammar chosen, it does not.
+func TestSharedSpellingOffBeforeGrammar(t *testing.T) {
+	tempSettings(t)
+	autorecover.SaveSetting("proofSpelling", false)
+	Reload()
+	if got := CurrentSettings(); got.Spelling || got.Grammar {
+		t.Errorf("spelling off, no grammar key: %+v", got)
+	}
+	autorecover.SaveSetting("proofGrammar", true)
+	Reload()
+	if got := CurrentSettings(); got.Spelling || !got.Grammar {
+		t.Errorf("spelling off, grammar chosen: %+v", got)
+	}
+	// Names that are no rules are kept, empty ones dropped.
+	autorecover.SaveSetting("proofRulesOff", "zzz-later-rule,,a-an, ,a-an")
+	Reload()
+	if got := CurrentSettings().RulesOff; got != "a-an,zzz-later-rule" {
+		t.Errorf("rules off = %q", got)
+	}
+	if RuleOff("") || !RuleOff("a-an") {
+		t.Error("RuleOff of no name, or of a-an")
 	}
 }

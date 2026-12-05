@@ -19,6 +19,7 @@ import (
 	"errors"
 	"log"
 	"slices"
+	"strings"
 	"time"
 
 	"officelite/common/limits"
@@ -74,6 +75,9 @@ func decodeStored(obj map[string]json.RawMessage, s Settings) (Settings, []strin
 	flag(keyDigits, &s.IgnoreDigits)
 	flag(keyAddresses, &s.IgnoreLiterals)
 	flag(keyGrammar, &s.Grammar)
+	if obj[keyGrammar] == nil && !s.Spelling {
+		s.Grammar = false // spelling was turned off before grammar existed: see load
+	}
 	var off string
 	if json.Unmarshal(obj[keyRulesOff], &off) == nil && obj[keyRulesOff] != nil {
 		s.RulesOff = cleanRules(off)
@@ -150,7 +154,13 @@ func syncRemote() error {
 	set(keyDigits, local.IgnoreDigits != old.settings.IgnoreDigits, func() { merged.IgnoreDigits = local.IgnoreDigits }, local.IgnoreDigits)
 	set(keyAddresses, local.IgnoreLiterals != old.settings.IgnoreLiterals, func() { merged.IgnoreLiterals = local.IgnoreLiterals }, local.IgnoreLiterals)
 	set(keyGrammar, local.Grammar != old.settings.Grammar, func() { merged.Grammar = local.Grammar }, local.Grammar)
-	set(keyRulesOff, local.RulesOff != old.settings.RulesOff, func() { merged.RulesOff = local.RulesOff }, local.RulesOff)
+	// The rules turned off are a set, like the words: the server's, plus
+	// those turned off here, less those turned on here.
+	if off := mergeRules(server.RulesOff, old.settings.RulesOff, local.RulesOff); off != server.RulesOff {
+		merged.RulesOff = off
+		obj[keyRulesOff] = encode(off)
+		dirty = true
+	}
 
 	// The words: the server's, plus those added here, less those removed
 	// here.
@@ -191,7 +201,7 @@ func syncRemote() error {
 	keep(now.IgnoreDigits != local.IgnoreDigits, func() { final.IgnoreDigits = now.IgnoreDigits })
 	keep(now.IgnoreLiterals != local.IgnoreLiterals, func() { final.IgnoreLiterals = now.IgnoreLiterals })
 	keep(now.Grammar != local.Grammar, func() { final.Grammar = now.Grammar })
-	keep(now.RulesOff != local.RulesOff, func() { final.RulesOff = now.RulesOff })
+	keep(now.RulesOff != local.RulesOff, func() { final.RulesOff = mergeRules(merged.RulesOff, local.RulesOff, now.RulesOff) })
 	was := map[string]struct{}{}
 	for _, w := range localWords {
 		was[w] = struct{}{}
@@ -248,6 +258,21 @@ func mergeWords(theirs []string, was map[string]struct{}, mine []string) []strin
 	}
 	slices.Sort(out)
 	return out
+}
+
+// mergeRules is mergeWords for lists of rule names with commas between.
+func mergeRules(theirs, was, mine string) string {
+	split := func(s string) []string {
+		if s == "" {
+			return nil
+		}
+		return strings.Split(s, ",")
+	}
+	base := map[string]struct{}{}
+	for _, n := range split(was) {
+		base[n] = struct{}{}
+	}
+	return cleanRules(strings.Join(mergeWords(split(theirs), base, split(mine)), ","))
 }
 
 func sortedCopy(words []string) []string {

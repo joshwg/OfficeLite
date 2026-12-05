@@ -17,6 +17,7 @@ import (
 	"image"
 	"log"
 	"strings"
+	"unicode"
 
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
@@ -109,16 +110,36 @@ func (s *SpellField) Layout(gtx layout.Context, th *Theme, ed *widget.Editor, si
 	}
 	amp := max(gtx.Dp(1), 1)
 	s.marked = 0
+	var runes []rune
 	for _, is := range s.issues {
 		if typing && caret == is.End {
 			continue
+		}
+		// Nor a grammar mistake just before the word being typed, which
+		// it may hang on: "an ho", on the way to "an hour".
+		if typing && is.Kind == proof.Grammar && caret > is.End {
+			if runes == nil {
+				runes = []rune(s.text)
+			}
+			k := is.End
+			for k < len(runes) && runes[k] == ' ' {
+				k++
+			}
+			for k < len(runes) && (unicode.IsLetter(runes[k]) || unicode.IsDigit(runes[k]) || runes[k] == '\'' || runes[k] == '’') {
+				k++
+			}
+			if caret <= k {
+				continue
+			}
 		}
 		s.marked++
 		s.regions = ed.Regions(is.Start, is.End, s.regions[:0])
 		for _, r := range s.regions {
 			y := r.Bounds.Max.Y - r.Baseline + 2*amp
 			if is.Kind == proof.Grammar {
-				DoubleLine(gtx.Ops, r.Bounds.Min.X, r.Bounds.Max.X, y-amp, amp, GrammarColor)
+				// Both lines inside the line's box, which clips them.
+				top := min(y-amp, r.Bounds.Max.Y-3*amp)
+				DoubleLine(gtx.Ops, r.Bounds.Min.X, r.Bounds.Max.X, top, amp, GrammarColor)
 				continue
 			}
 			WavyLine(gtx.Ops, r.Bounds.Min.X, r.Bounds.Max.X, y, amp, amp, SpellColor)

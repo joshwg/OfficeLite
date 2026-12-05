@@ -383,3 +383,62 @@ func TestGrammarAsYouType(t *testing.T) {
 		t.Errorf("grammar alone: %+v", got)
 	}
 }
+
+// TestGrammarWhileTyping checks that a grammar mistake that may hang on
+// the word being typed is not shown until that word is done: "an ho" on
+// the way to "an hour" is never marked, "an dog" is once the word ends.
+func TestGrammarWhileTyping(t *testing.T) {
+	h := spellHarness(t)
+	d := h.d
+	h.typeText("It took an ")
+	for _, c := range "hour" {
+		h.typeText(string(c))
+		if got := d.spellShown(0); len(got) != 0 {
+			t.Errorf("while typing hour, at %q: %+v", d.ed.Para(0).Text(), got)
+		}
+	}
+	h.typeText(" to see an dog")
+	if got := d.spellShown(0); len(got) != 0 {
+		t.Errorf("while typing dog: %+v", got)
+	}
+	h.typeText(" ")
+	if got := d.spellShown(0); len(got) != 1 || got[0].rule != "a-an" || got[0].word != "an" {
+		t.Errorf("after the word: %+v", got)
+	}
+}
+
+// TestGrammarLeavesObjectsAlone checks that a grammar range holding
+// anything the checker did not see as text (a picture, hidden text) is
+// not marked: its correction would delete it.
+func TestGrammarLeavesObjectsAlone(t *testing.T) {
+	h := spellHarness(t)
+	d := h.d
+	h.typeText("We saw the the cat today ")
+	h.frame()
+	if got := d.spellIssues(d.ed.Para(0)); len(got) != 1 || got[0].rule != "repeated-word" {
+		t.Fatalf("plain text: %+v", got)
+	}
+	for name, between := range map[string]model.Run{
+		"a picture":   {Kind: model.RunOpaque, Text: "\ufffc"},
+		"hidden text": {Text: "secret ", Props: model.RunProps{Hidden: model.On}},
+	} {
+		p := &model.Paragraph{Runs: []model.Run{{Text: "We saw the "}, between, {Text: "the cat today "}}}
+		d.spell = spellState{} // a paragraph the cache has not seen
+		if got := d.spellIssues(p); len(got) != 0 {
+			t.Errorf("with %s between the words: %+v", name, got)
+		}
+	}
+	// A caret at the end of the word before a stray space is not on the
+	// space's mark; one inside the mark is.
+	d.ed.Select(model.Pos{}, model.Pos{Off: d.ed.Para(0).Len()})
+	h.typeText("Hello there , world ")
+	h.frame()
+	d.ed.SetCaret(model.Pos{Off: 11}, false)
+	if _, is, ok := d.spellIssueAt(); ok {
+		t.Errorf("caret at the end of there is on %+v", is)
+	}
+	d.ed.SetCaret(model.Pos{Off: 12}, false)
+	if _, is, ok := d.spellIssueAt(); !ok || is.rule != "space-before-mark" {
+		t.Errorf("caret before the comma: %+v, %v", is, ok)
+	}
+}

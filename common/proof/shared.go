@@ -77,6 +77,12 @@ func load() {
 	flag("proofIgnoreDigits", &s.IgnoreDigits)
 	flag("proofIgnoreAddresses", &s.IgnoreLiterals)
 	flag("proofGrammar", &s.Grammar)
+	// Someone who turned spelling off before grammar checking existed
+	// wanted no underlines: grammar stays off for them until they turn
+	// it on.
+	if _, chosen := autorecover.Setting("proofGrammar").(bool); !chosen && !s.Spelling {
+		s.Grammar = false
+	}
 	if v, ok := autorecover.Setting("proofRulesOff").(string); ok {
 		s.RulesOff = cleanRules(v)
 	}
@@ -154,20 +160,31 @@ func SaveSettings() error {
 }
 
 // cleanRules is a list of rule names with commas between, as stored in
-// Options.RulesOff: the names that are rules, each once, in order.
+// Options.RulesOff: each name once, the rules in their order and then,
+// in the order of the alphabet, any name that is no rule here. Those are
+// kept because another version of OfficeLite may know them, and would
+// find its rule turned on again if this one dropped the name.
 func cleanRules(list string) string {
+	given := strings.Split(list, ",")
 	var names []string
 	for _, r := range grammar.Rules() {
-		if slices.Contains(strings.Split(list, ","), r.Name) {
+		if slices.Contains(given, r.Name) {
 			names = append(names, r.Name)
 		}
 	}
-	return strings.Join(names, ",")
+	var unknown []string
+	for _, n := range given {
+		if n = strings.TrimSpace(n); n != "" && !slices.Contains(names, n) && !slices.Contains(unknown, n) {
+			unknown = append(unknown, n)
+		}
+	}
+	slices.Sort(unknown)
+	return strings.Join(append(names, unknown...), ",")
 }
 
 // RuleOff reports whether the grammar rule named name is turned off.
 func RuleOff(name string) bool {
-	return slices.Contains(strings.Split(CurrentSettings().RulesOff, ","), name)
+	return name != "" && slices.Contains(strings.Split(CurrentSettings().RulesOff, ","), name)
 }
 
 // SetRuleOff turns one grammar rule off or on for every window, without

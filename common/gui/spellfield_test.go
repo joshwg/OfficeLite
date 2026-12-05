@@ -198,6 +198,25 @@ func TestSpellField(t *testing.T) {
 	ed.SetText("The quick brwon fox zorblax")
 	frame()
 
+	// A grammar mistake just before the word being typed is not
+	// underlined yet: "an ho", on the way to "an hour".
+	proof.SetRuleOff("a-an", false)
+	ed.SetText("It took an ho")
+	sp.Caret = func() (int, bool) { return 13, true }
+	frame()
+	if len(sp.Issues()) != 1 || sp.Marked() != 0 {
+		t.Errorf("an ho, caret after it: %d found, %d underlined", len(sp.Issues()), sp.Marked())
+	}
+	sp.Caret = func() (int, bool) { return 2, true }
+	frame()
+	if sp.Marked() != 1 {
+		t.Errorf("an ho, caret elsewhere: %d underlined", sp.Marked())
+	}
+	sp.Caret = nil
+	proof.SetRuleOff("a-an", true)
+	ed.SetText("The quick brwon fox zorblax")
+	frame()
+
 	// A box that is no longer laid out loses its menu.
 	rightClick(10, 15)
 	if !sp.MenuOpen() {

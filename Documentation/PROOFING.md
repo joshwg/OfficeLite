@@ -24,7 +24,8 @@ alternative text). Text prediction is planned behind the same interface.
 
 A misspelled word gets a red wavy underline and a grammar mistake a blue
 double one. The word you are typing or correcting is not marked until the
-caret leaves it.
+caret leaves it, and neither is a grammar mistake just before it that may
+depend on it (`an ho`, on the way to `an hour`).
 
 Right-click a marked word and the menu starts with:
 
@@ -49,7 +50,9 @@ The text being edited is checked: the body, or a header, footer, note or
 text box while you are in it (the body's underlines are not drawn
 meanwhile). Text that Track Changes shows as deleted is not checked, and a
 word with such a deletion inside it is left alone until the change is
-accepted or rejected. Hidden text is not checked, nor text the file marks
+accepted or rejected. A grammar mistake is not marked where its
+correction would take a picture, a field or hidden text with it. Hidden
+text is not checked, nor text the file marks
 as not to be proofed (as Word does for code and addresses it formats
 itself).
 
@@ -85,7 +88,9 @@ window shows the change when it is next drawn) and are kept in
 - **Dictionary language**: one of the three kinds of English below
 - **Ignore words in UPPERCASE**, **Ignore words that contain numbers**,
   **Ignore internet and file addresses**: On or Off, see below
-- **Check grammar as you type**: On or Off
+- **Check grammar as you type**: On or Off. It is on unless you turned
+  spelling off before grammar checking existed: then it stays off until
+  you turn it on
 - **Grammar rules turned off**: the rules turned off with Don't Check
   This Rule; choose one to turn it on again
 

@@ -15,7 +15,9 @@ package ui
 import (
 	"image"
 	"math"
+	"slices"
 	"strings"
+	"unicode"
 
 	"gioui.org/layout"
 
@@ -39,6 +41,10 @@ type spellRange struct {
 	word                        string
 	kind                        proof.Kind
 	rule, title, message, fixes string
+	// next is where the word after the range ends: while that word is
+	// being typed, a grammar mistake that may hang on it (an ho, for an
+	// hour) is not shown.
+	next int
 }
 
 // spellPara is what was found in one paragraph, and for which text.
@@ -88,6 +94,7 @@ func (d *window) spellIssues(p *model.Paragraph) []spellRange {
 		return e.issues
 	}
 	e = &spellPara{version: d.ed.Version, text: text}
+	var all []rune // the paragraph's own text, read if a grammar range needs checking
 	for _, is := range c.Check(text) {
 		a, b := offs[is.Start], offs[is.End-1]+1
 		// A word with a tracked deletion inside it is left until the
@@ -96,7 +103,40 @@ func (d *window) spellIssues(p *model.Paragraph) []spellRange {
 		if b-a != is.End-is.Start && model.HasDeletion(p, a, b) {
 			continue
 		}
-		e.issues = append(e.issues, spellRange{a, b, is.Word, is.Kind, is.Rule, is.Title, is.Message, strings.Join(is.Suggestions, "\n")})
+		r := spellRange{a: a, b: b, word: is.Word, kind: is.Kind, rule: is.Rule, title: is.Title, message: is.Message,
+			fixes: strings.Join(is.Suggestions, "\n"), next: b}
+		if is.Kind == proof.Grammar {
+			// A correction replaces the whole range, so the range must
+			// be plain text and nothing else: no picture or field, no
+			// hidden or unproofed text (blanked to spaces for the
+			// checker), no marker in between. Otherwise putting the
+			// correction in would delete what the checker never saw.
+			if b-a != is.End-is.Start {
+				continue
+			}
+			if all == nil {
+				all = []rune(p.Text())
+			}
+			plain := true
+			for k := is.Start; k < is.End; k++ {
+				plain = plain && runes[k] != '\ufffc' && all[offs[k]] == runes[k]
+			}
+			if !plain {
+				continue
+			}
+			// Where the next word ends.
+			k := is.End
+			for k < len(runes) && runes[k] == ' ' {
+				k++
+			}
+			for k < len(runes) && (unicode.IsLetter(runes[k]) || unicode.IsDigit(runes[k]) || runes[k] == '\'' || runes[k] == '’') {
+				k++
+			}
+			if k > is.End {
+				r.next = offs[k-1] + 1
+			}
+		}
+		e.issues = append(e.issues, r)
 	}
 	st.paras[p] = e
 	return e.issues
@@ -112,7 +152,10 @@ func (d *window) spellIssueAt() (para int, is spellRange, ok bool) {
 	}
 	for _, is := range d.spellIssues(ed.Para(a.Para)) {
 		// The caret anywhere in the word, or the word itself selected.
-		if is.a <= a.Off && b.Off <= is.b && (a == b || a.Off == is.a && b.Off == is.b) {
+		// A grammar range that starts with the space before a mark is
+		// not meant by a caret at the end of the word before it.
+		if is.a <= a.Off && b.Off <= is.b && (a == b || a.Off == is.a && b.Off == is.b) &&
+			!(is.kind == proof.Grammar && a == b && a.Off == is.a && strings.HasPrefix(is.word, " ")) {
 			return a.Para, is, true
 		}
 	}
@@ -138,12 +181,21 @@ func (d *window) spellShown(para int) []spellRange {
 	if !t.on || c.Para != para {
 		return issues
 	}
-	for i, is := range issues {
-		if is.b == c.Off {
-			return append(issues[:i:i], issues[i+1:]...)
+	// Not the range that ends at the caret, nor a grammar mistake just
+	// before the word that is being typed there.
+	typing := func(is spellRange) bool {
+		return is.b == c.Off || is.kind == proof.Grammar && c.Off > is.b && c.Off <= is.next
+	}
+	if !slices.ContainsFunc(issues, typing) {
+		return issues
+	}
+	var shown []spellRange
+	for _, is := range issues {
+		if !typing(is) {
+			shown = append(shown, is)
 		}
 	}
-	return issues
+	return shown
 }
 
 // drawSpelling underlines the misspelled words on page cpg of eng, which
@@ -316,7 +368,8 @@ func (d *window) applyProofing(s proof.Settings) {
 func (d *window) previewSpelling(caretPt func(model.Pos) image.Point) {
 	ed := d.ed
 	for i := 0; i < ed.NumParas(); i++ {
-		if issues := d.spellIssues(ed.Para(i)); len(issues) > 0 {
+		issues := slices.DeleteFunc(slices.Clone(d.spellIssues(ed.Para(i))), func(is spellRange) bool { return is.kind != proof.Spelling })
+		if len(issues) > 0 {
 			ed.SetCaret(model.Pos{Para: i, Off: issues[0].a + 1}, false)
 			d.v.ensureCaret = true
 			d.scrollToCaret()

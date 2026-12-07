@@ -172,7 +172,7 @@ func (x *pdfExport) line(pl *Placed) {
 				x.decorate(it.St, pl.X+it.X, base, it.W)
 			}
 		case ItemObject:
-			x.object(it, pl, base)
+			x.object(it, pl, objectBase(it, base))
 		}
 	}
 }

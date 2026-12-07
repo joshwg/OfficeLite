@@ -138,6 +138,10 @@ const (
 	// text is shaped with: 2²⁴, far wider than any line, so the shaper
 	// never wraps it (line breaking is the layout engine's job).
 	LayoutUnwrappedWidth = 1 << 24
+	// LayoutMaxPosition bounds, in points, how far a run is raised or
+	// lowered (w:position): Word's own limit in Font > Advanced, so a
+	// corrupt value cannot push a line thousands of pages tall.
+	LayoutMaxPosition = 1584
 	// LayoutMinWrapWidth is the narrowest space, in points, beside an
 	// object with square or tight wrapping that text goes into: 0.5 inch;
 	// with less on both sides a line goes below the object.

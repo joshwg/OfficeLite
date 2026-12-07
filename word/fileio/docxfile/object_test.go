@@ -13,7 +13,8 @@ import (
 
 // objectDocx is a package with two embedded equations in one paragraph,
 // one whose picture of itself is a PNG and one whose picture is a WMF,
-// and a symbol-font character between them.
+// and a symbol-font character between them. The equations are lowered
+// 6 pt (w:position), as Equation Editor lowers its objects.
 func objectDocx(t *testing.T) []byte {
 	t.Helper()
 	var pic bytes.Buffer
@@ -21,7 +22,7 @@ func objectDocx(t *testing.T) []byte {
 		t.Fatal(err)
 	}
 	object := func(shape, pict, ole string) string {
-		return `<w:r><w:object w:dxaOrig="1380" w:dyaOrig="620"><v:shape id="` + shape + `" style="width:68.8pt;height:31.2pt" o:ole="">` +
+		return `<w:r><w:rPr><w:position w:val="-12"/></w:rPr><w:object w:dxaOrig="1380" w:dyaOrig="620"><v:shape id="` + shape + `" style="width:68.8pt;height:31.2pt" o:ole="">` +
 			`<v:imagedata r:id="` + pict + `" o:title=""/></v:shape>` +
 			`<o:OLEObject Type="Embed" ProgID="Equation.3" ShapeID="` + shape + `" DrawAspect="Content" ObjectID="_1" r:id="` + ole + `"/></w:object></w:r>`
 	}
@@ -85,6 +86,9 @@ func TestObjectPreview(t *testing.T) {
 	if o := placeholder.Opaque; o == nil || o.Picture != nil || o.Preview || placeholder.Text != "[equation]" || o.Width < 68 {
 		t.Errorf("the equation with a WMF: %q %+v", placeholder.Text, placeholder.Opaque)
 	}
+	if shown.Props.Position != -6 || placeholder.Props.Position != -6 {
+		t.Errorf("equations lowered %v and %v pt, want -6", shown.Props.Position, placeholder.Props.Position)
+	}
 	if o := sym.Opaque; o == nil || !o.Symbol || sym.Text != "" || sym.Props.Font != "Symbol" {
 		t.Errorf("the symbol: %q font %q %+v", sym.Text, sym.Props.Font, sym.Opaque)
 	}
@@ -108,7 +112,8 @@ func TestObjectPreview(t *testing.T) {
 		parts[f.Name] = string(readZipFile(t, f))
 	}
 	body := parts["word/document.xml"]
-	if strings.Count(body, `ProgID="Equation.3"`) != 2 || strings.Count(body, "<v:imagedata") != 2 || !strings.Contains(body, `w:char="F06D"`) {
+	if strings.Count(body, `ProgID="Equation.3"`) != 2 || strings.Count(body, "<v:imagedata") != 2 || !strings.Contains(body, `w:char="F06D"`) ||
+		strings.Count(body, `<w:position w:val="-12"/>`) != 2 {
 		t.Errorf("saved document.xml lost an object or the symbol:\n%s", body)
 	}
 	kept := 0

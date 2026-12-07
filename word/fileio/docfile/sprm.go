@@ -29,6 +29,7 @@ const (
 	sprmCIco         = 0x2A42
 	sprmCHps         = 0x4A43
 	sprmCIss         = 0x2A48
+	sprmCHpsPos      = 0x4845 // raise (+) or lower (-) in half-points
 	sprmCRgFtc0      = 0x4A4F
 	sprmCRgFtc1      = 0x4A50
 	sprmCRgFtc2      = 0x4A51

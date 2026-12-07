@@ -201,8 +201,15 @@ func (e *Engine) atoms(p *model.Paragraph) []Item {
 			it.Asc, it.Desc, it.wAsc, it.wDesc = m.ascent, m.desc, m.wasc, m.wdesc
 			if r.Opaque != nil && r.Opaque.Width > 0 {
 				it.W = r.Opaque.Width
-				if r.Opaque.Height > 0 {
-					it.Asc, it.Desc, it.wAsc, it.wDesc = r.Opaque.Height, 0, r.Opaque.Height, 0
+				if h := r.Opaque.Height; h > 0 {
+					// A picture stands on the baseline, raised or lowered with
+					// its run (w:position: Equation Editor objects are lowered
+					// so the equation's own baseline lines up with the text's).
+					// A lowered picture reaches below the baseline; one raised
+					// past its own height stays above it.
+					sh := st.Shift
+					it.Asc, it.Desc = max(h+sh, 0), max(-sh, 0)
+					it.wAsc, it.wDesc = it.Asc, it.Desc
 				}
 			} else if it.Text != "" {
 				it.W = e.m.measure(st, it.Text).width
@@ -229,12 +236,14 @@ func (e *Engine) textItem(st *TextStyle, w string, off int) Item {
 		it.Adv = make([]float32, it.N)
 		it.W, it.trail, it.spaces = 0, 0, 0 // no width to widen when justified
 	}
-	if st.Shift > 0 {
-		it.Asc += st.Shift
-		it.wAsc += st.Shift
-	} else {
-		it.Desc -= st.Shift
-		it.wDesc -= st.Shift
+	// Raised text reaches higher and lowered text lower; both edges move,
+	// so a line whose text is all lowered (w:position on every run, as in
+	// paragraphs typed beside Equation Editor objects) is as tall as
+	// Word's: the drop plus the descent, not the drop on top of a full
+	// line. Neither edge goes past the baseline.
+	if sh := st.Shift; sh != 0 {
+		it.Asc, it.wAsc = max(it.Asc+sh, 0), max(it.wAsc+sh, 0)
+		it.Desc, it.wDesc = max(it.Desc-sh, 0), max(it.wDesc-sh, 0)
 	}
 	return it
 }
@@ -708,10 +717,16 @@ func (e *Engine) finishLine(l *Line, start float64, pp model.ParaProps, mark *me
 	// the baseline stays above Gio's deepest descent, which is where it is
 	// on a line of one font.
 	asc, desc, wasc, wdesc := 0.0, 0.0, 0.0, 0.0
+	textH, picture := 0.0, false // the tallest text, and whether a picture is on the line
 	for k := range items {
 		if it := &items[k]; !it.St.Hidden && !it.Kind.isBreak() {
 			asc, desc = max(asc, it.Asc), max(desc, it.Desc)
 			wasc, wdesc = max(wasc, it.wAsc), max(wdesc, it.wDesc)
+			if it.Kind == ItemObject && it.Obj != nil && it.Obj.Height > 0 {
+				picture = true
+			} else {
+				textH = max(textH, it.wAsc+it.wDesc)
+			}
 		}
 	}
 	if lb := l.Label; lb != nil {
@@ -729,7 +744,19 @@ func (e *Engine) finishLine(l *Line, start float64, pp model.ParaProps, mark *me
 	h := natural
 	switch pp.LineRule {
 	case model.LineAuto:
-		if pp.Line > 0 {
+		switch {
+		case pp.Line <= 0:
+		case picture:
+			// Word adds the extra of multiple spacing for the text only, never
+			// for the picture: a 673 pt figure at 1.05 lines stays 673 pt
+			// tall plus 5% of a line, and still fits on its page with its
+			// caption. A line holding only pictures takes the paragraph
+			// mark's text height.
+			if textH == 0 {
+				textH = mark.wasc + mark.wdesc
+			}
+			h = natural + textH*(pp.Line-1)
+		default:
 			h = natural * pp.Line
 		}
 	case model.LineExact:

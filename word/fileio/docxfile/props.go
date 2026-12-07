@@ -203,6 +203,10 @@ func parseRPr(kids []*node, th *theme) (model.RunProps, string) {
 			}
 		case "w:shd":
 			p.Shading = shdColor(k, th)
+		case "w:position":
+			if v, err := strconv.ParseFloat(k.attr("w:val"), 64); err == nil {
+				p.Position = v / 2 // half-points
+			}
 		case "w:vertAlign":
 			switch k.attr("w:val") {
 			case "superscript":
@@ -379,6 +383,10 @@ func rPrXML(style string, p model.RunProps, th *theme) string {
 	case model.VertBaseline:
 		vertGen = valXML("vertAlign", "baseline")
 	}
+	var posGen string
+	if p.Position != 0 {
+		posGen = valXML("position", strconv.FormatFloat(math.Round(p.Position*2), 'f', -1, 64))
+	}
 	groups := []propGroup{
 		{[]string{"w:rStyle"}, style == ostyle, valXML("rStyle", style)},
 		{[]string{"w:rFonts"}, p.Font == o.Font, fontsGen},
@@ -394,6 +402,7 @@ func rPrXML(style string, p model.RunProps, th *theme) string {
 		{[]string{"w:shd"}, shd == oshd, shdGen},
 		{[]string{"w:u"}, p.Underline == o.Underline, valXML("u", valByUnderline[p.Underline])},
 		{[]string{"w:vertAlign"}, p.Vert == o.Vert, vertGen},
+		{[]string{"w:position"}, p.Position == o.Position, posGen},
 	}
 	return mergeProps(orig, groups, rPrOrder)
 }

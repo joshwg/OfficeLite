@@ -535,6 +535,26 @@ func TestColumnBreakRoundTrip(t *testing.T) {
 	}
 }
 
+// A run raised or lowered (Font > Advanced > Position) keeps its position
+// through a save: written as w:position in half-points, also when it was
+// set in WordLite rather than read from a file.
+func TestPositionRoundTrip(t *testing.T) {
+	doc := model.New("x")
+	doc.Body = []model.Block{&model.Paragraph{Runs: []model.Run{
+		{Text: "up", Props: model.RunProps{Position: 3}}, {Text: "down", Props: model.RunProps{Position: -1.5}}, {Text: "level"}}}}
+	b, err := Read(write(t, doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []float64
+	for _, r := range paras(b)[0].Runs {
+		got = append(got, r.Props.Position)
+	}
+	if len(got) != 3 || got[0] != 3 || got[1] != -1.5 || got[2] != 0 {
+		t.Errorf("positions after a save: %v, want [3 -1.5 0]", got)
+	}
+}
+
 // Tracked insertions and deletions are read from w:ins and w:del with
 // their author and date, written back as them (deleted text as
 // w:delText), and Track Changes round-trips through settings.xml, both

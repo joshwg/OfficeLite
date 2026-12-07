@@ -11,6 +11,7 @@ package layout
 
 import (
 	"image/color"
+	"math"
 	"strings"
 	"unicode"
 
@@ -96,13 +97,22 @@ func (m *measurer) measure(st *TextStyle, s string) *measured {
 		return r
 	}
 	sc := shapeScale(st.Size, measureScale) // shaping is linear: any scale measures the same
+	shaped := s
+	if s == "" {
+		// An empty string (a paragraph mark, an empty paragraph, an object's
+		// line metrics) is shaped by Gio in the shaper's first font, not in
+		// st.Font: Calibri's taller lines on every empty paragraph of a Times
+		// document. A space gives the metrics of the font asked for; it has
+		// no runes to measure, so the width stays 0.
+		shaped = " "
+	}
 	m.shaper.LayoutString(text.Parameters{
 		Font:             st.Font,
 		PxPerEm:          fixed.Int26_6(st.Size * sc * 64),
 		MaxWidth:         word.LayoutUnwrappedWidth,
 		MaxLines:         1,
 		DisableSpaceTrim: true,
-	}, s)
+	}, shaped)
 	i := 0
 	var cluster float64
 	first := true
@@ -213,6 +223,9 @@ func styleOf(rp model.RunProps) *TextStyle {
 	case model.VertSub:
 		st.Shift = -rp.Size * 0.14
 		st.Size = rp.Size * 0.65
+	}
+	if p := rp.Position; p != 0 && !math.IsNaN(p) && !math.IsInf(p, 0) {
+		st.Shift += max(min(p, word.LayoutMaxPosition), -word.LayoutMaxPosition)
 	}
 	return st
 }

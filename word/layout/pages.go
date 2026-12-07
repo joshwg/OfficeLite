@@ -681,7 +681,7 @@ func (e *Engine) placePara(pl *Para, sp paraSpacing, nextFirst float64) {
 		before = 0 // Word drops space before at the top of a page
 	}
 	lines := pl.Lines
-	if !e.empty {
+	if !e.empty && !breaksInside(lines) {
 		need := 0.0
 		if pp.KeepLines.Bool(false) {
 			need = before + topB + pl.Height + botB
@@ -710,7 +710,7 @@ func (e *Engine) placePara(pl *Para, sp paraSpacing, nextFirst float64) {
 		lx0, lx1 := e.textLeft()+l.Left, e.textLeft()+l.Right
 		e.y = e.clearFloats(e.y, l.Height, lx0, lx1)
 		bottom = e.textBottom() - e.footNeed(l)
-		if !e.empty {
+		if !e.empty && !breakOnly(l) {
 			breakHere := e.y+l.Height > bottom+0.01
 			// Widow/orphan control: never leave the first or the last line
 			// of a paragraph alone on a page.
@@ -770,6 +770,34 @@ func (e *Engine) placePara(pl *Para, sp paraSpacing, nextFirst float64) {
 		e.y += botB
 	}
 	e.y += after
+}
+
+// breaksInside reports whether a page or column break ends a line of the
+// paragraph before its last: the paragraph is split there anyway, so
+// Keep lines together and Keep with next cannot hold it on one page.
+func breaksInside(lines []*Line) bool {
+	for _, l := range lines[:max(len(lines)-1, 0)] {
+		if l.PageBreak || l.ColumnBreak {
+			return true
+		}
+	}
+	return false
+}
+
+// breakOnly reports whether a line holds nothing but a page or column
+// break. Word leaves such a line at the foot of a full page or column
+// instead of carrying it to the next one, where it would break again and
+// leave that page empty.
+func breakOnly(l *Line) bool {
+	if !l.PageBreak && !l.ColumnBreak {
+		return false
+	}
+	for k := range l.Items {
+		if it := &l.Items[k]; !it.Kind.isBreak() && !it.St.Hidden && it.W > 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // Tables.

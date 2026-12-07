@@ -28,9 +28,20 @@ var (
 // PictureBox returns the page rectangle (points) of a picture item on a
 // placed line.
 func PictureBox(pl *Placed, it *Item) Rect {
-	base := pl.Y + pl.Line.Baseline
+	base := objectBase(it, pl.Y+pl.Line.Baseline)
 	x := pl.X + it.X
 	return Rect{x, base - it.Obj.Height, x + it.Obj.Width, base}
+}
+
+// objectBase is where the bottom of a sized object item (a picture or
+// its placeholder) is drawn on a line whose baseline is base: raised or
+// lowered with its run (w:position), as the item's height was measured
+// in para.go. Other items, and floating objects, keep base.
+func objectBase(it *Item, base float64) float64 {
+	if it.Kind == ItemObject && it.Obj != nil && it.Obj.Width > 0 && it.Obj.Height > 0 && it.St != nil {
+		return base - it.St.Shift
+	}
+	return base
 }
 
 // isPicture reports whether an item is a picture that can be drawn.

@@ -87,6 +87,11 @@ type RunProps struct {
 	Highlight string // Word highlight name ("yellow"); RRGGBB is read as Shading
 	Shading   string // RRGGBB character shading (w:shd), drawn behind the text
 	Vert      VertAlign
+	// Position raises the text above the baseline (positive) or lowers it
+	// (negative) by this many points without changing its size: Word's
+	// Font > Advanced > Position, w:position. 0 = none or inherited; a
+	// style's position cannot be cancelled by a run (rare in practice).
+	Position float64
 	// DocxXML is the original <w:rPr> content of a run read from .docx, so
 	// the .docx writer can keep properties the model doesn't cover (language,
 	// kerning, complex-script sizes...). Fields above override it where they
@@ -122,6 +127,9 @@ func (p RunProps) Merge(over RunProps) RunProps {
 	}
 	if over.Vert != VertUnset {
 		p.Vert = over.Vert
+	}
+	if over.Position != 0 {
+		p.Position = over.Position
 	}
 	return p
 }

@@ -47,6 +47,7 @@ func main() {
 	menu := flag.Int("menu", -1, "menu to open (-window)")
 	dialog := flag.String("dialog", "", "dialog or ribbon to show: style, close, layout, margins, paper, columns... (-window; see ui.Preview)")
 	marks := flag.Bool("marks", false, "show formatting marks (Show/Hide ¶)")
+	noMarkup := flag.Bool("nomarkup", false, "show tracked changes as accepted, not marked (Review ▸ Show Markup off)")
 	flag.Parse()
 
 	var doc *model.Document
@@ -81,6 +82,7 @@ func main() {
 		}
 		eng := wl.New(doc, fonts.Shaper(fams...))
 		eng.SetShowHidden(*marks)
+		eng.SetShowMarkup(!*noMarkup)
 		eng.Layout()
 		log.Printf("%d pages, laid out in %v", len(eng.Pages), eng.LastDuration)
 		if *page < 1 || *page > len(eng.Pages) {

@@ -746,11 +746,25 @@ func (r *reader) describe(k *node, run *model.Run) {
 		run.Text = "[picture]"
 		if k.name == "w:object" {
 			run.Text = "[object]"
-			if w, ok := twipsPt(k.attr("w:dxaOrig")); ok {
-				o.Width = w
+			if ole := k.find("o:OLEObject"); ole != nil && strings.HasPrefix(ole.attr("ProgID"), "Equation") {
+				run.Text = "[equation]"
 			}
-			if h, ok := twipsPt(k.attr("w:dyaOrig")); ok {
-				o.Height = h
+			// The size it is shown at (the shape's), or else the size
+			// it was made at.
+			if r.vmlSize(k, run); o.Width == 0 {
+				if w, ok := twipsPt(k.attr("w:dxaOrig")); ok {
+					o.Width = w
+				}
+				if h, ok := twipsPt(k.attr("w:dyaOrig")); ok {
+					o.Height = h
+				}
+			}
+			// An embedded object carries a picture of itself, which is
+			// what Word shows until the object is opened.
+			if im := k.find("v:imagedata"); im != nil {
+				if o.Picture = r.picture(im.attr("r:id")); o.Picture != nil {
+					o.Preview = true
+				}
 			}
 		}
 		if k.find("v:imagedata") == nil && k.name == "w:pict" {
@@ -780,6 +794,7 @@ func (r *reader) describe(k *node, run *model.Run) {
 			r.warn(warnComments)
 		}
 	case "w:sym":
+		o.Symbol = true
 		if v, err := strconv.ParseUint(k.attr("w:char"), 16, 32); err == nil {
 			if v < 0x100 && v >= 0x20 {
 				v += 0xF000

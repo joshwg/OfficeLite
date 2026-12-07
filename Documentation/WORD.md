@@ -52,7 +52,12 @@ breaks. File > Export > PDF writes the pages as laid out; File > Print goes
 through a PDF. Comments are shown and edited in the Comments pane, and
 tracked changes are shown as markup and can be made, accepted and rejected
 (see [Review menu](#review-menu)). Other fields show their last result; EMF/WMF
-pictures, charts and SmartArt show as placeholders.
+pictures, charts and SmartArt show as placeholders. An embedded object (an
+equation from Equation Editor, a spreadsheet) shows the picture it carries of
+itself, when that is a picture WordLite can draw, and is kept as it is when the
+document is saved; it cannot be opened or changed. Characters put in with Word's
+Insert Symbol in the Symbol font (Greek letters, mathematical signs) show as
+those characters.
 
 ## Pictures
 
@@ -260,6 +265,12 @@ commands:
   Right-clicking a change offers Accept and Reject too.
 - **Previous Change** and **Next Change** select the changes in turn,
   going round the document.
+- **Show Markup**, when unchecked, shows the text as it will read once
+  every change is accepted (Word's No Markup): inserted text like any
+  other, deleted text not at all, no bars in the margin. The changes stay
+  in the document, and can still be accepted and rejected. It is a way of
+  looking at this window and is not saved. Exported and printed pages
+  follow it.
 - **New Comment** (Ctrl+Alt+M) and **Show Comments** open the Comments
   pane, as on the Insert menu.
 

@@ -134,14 +134,22 @@ func (e *Engine) atoms(p *model.Paragraph) []Item {
 				rp.Underline = model.UnderlineSingle
 			}
 		}
-		if r.Rev != nil {
+		if r.Rev != nil && !e.hideMarkup {
 			markRevision(&rp, r.Rev)
 		}
 		st := e.style(rp)
+		if r.Rev != nil && e.hideMarkup && r.Rev.Kind == model.RevDelete {
+			// Without markup the text reads as it will once the changes
+			// are accepted: what was deleted is not there, whatever is
+			// done about hidden text.
+			gone := *st
+			gone.Hidden, gone.Revealed = true, false
+			st = e.intern(&gone)
+		}
 		n := model.RunLen(r)
 		switch r.Kind {
 		case model.RunText:
-			txt := mapSymbols(r.Text)
+			txt := symbolText(r.Text, rp.Font)
 			if rp.Caps.Bool(false) {
 				txt = upper(txt)
 			}
@@ -180,6 +188,14 @@ func (e *Engine) atoms(p *model.Paragraph) []Item {
 			out = append(out, Item{Kind: k, Off: off, N: 1, St: st, brk: true, Adv: []float32{0}})
 			off += n
 		case model.RunOpaque:
+			if r.Opaque != nil && r.Opaque.Symbol && utf8.RuneCountInString(r.Text) == 1 {
+				// A character of a symbol font: text, of one character.
+				it := e.textItem(st, symbolText(r.Text, rp.Font), off)
+				it.brk = false
+				out = append(out, it)
+				off += n
+				continue
+			}
 			it := Item{Kind: ItemObject, Off: off, N: 1, St: st, Obj: r.Opaque, brk: !model.IsCommentMark(r), Text: e.fieldText(p, off, r)}
 			m := e.m.measure(st, "")
 			it.Asc, it.Desc, it.wAsc, it.wDesc = m.ascent, m.desc, m.wasc, m.wdesc

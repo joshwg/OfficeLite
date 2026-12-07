@@ -172,6 +172,7 @@ type Engine struct {
 	}
 
 	showHidden bool // hidden text is laid out (see marks.go)
+	hideMarkup bool // tracked changes are not marked (see revisions.go)
 	showCodes  bool // fields show their codes, not their results (SetShowFieldCodes)
 }
 
@@ -638,7 +639,7 @@ func (e *Engine) place(pl Placed) {
 		pl.colX = pl.X - pl.Box.Left
 	}
 	pg.Lines = append(pg.Lines, pl)
-	if pl.Box != nil && changedLine(pl.Box.P, pl.Line) {
+	if pl.Box != nil && !e.hideMarkup && changedLine(pl.Box.P, pl.Line) {
 		x := e.textLeft() - word.LayoutChangeBarGap
 		pg.Rules = append(pg.Rules, Rect{x, pl.Y, x + word.LayoutChangeBarWidth, pl.Y + pl.Line.Height})
 	}

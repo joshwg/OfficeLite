@@ -389,6 +389,15 @@ type Opaque struct {
 	Look      PictureLook
 	Line      string
 	LineWidth float64
+	// Preview says that Picture is the picture an embedded object (an
+	// equation, a spreadsheet) carries of itself: it is drawn in the
+	// object's place, but it is not a picture to crop, size or replace,
+	// which would leave the picture and lose the object.
+	Preview bool
+	// Symbol says that the content is one character of a symbol font
+	// (Word's Insert Symbol): Text is the character and the run's font
+	// its font. It is laid out as text.
+	Symbol bool
 	// Note is the footnote or endnote this run references (Text is its
 	// mark); NoteMark is set on the mark that starts a note's own text.
 	Note     *Note

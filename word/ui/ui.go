@@ -173,6 +173,7 @@ type window struct {
 	split      splitDialog   // Split Cells (tablelayout.go)
 	showMarks  bool          // Show/Hide ¶ (per window, not saved)
 	showCodes  bool          // field codes shown in place of results (Alt+F9; per window, not saved)
+	hideMarkup bool          // tracked changes not marked (Review ▸ Show Markup off; per window, not saved)
 }
 
 // Run drives a document window until it is closed.
@@ -504,6 +505,7 @@ func (d *window) setDoc(doc *model.Document, shaper *text.Shaper, fams []string)
 	d.eng = wl.New(doc, shaper)
 	d.eng.SetShowHidden(d.showMarks)
 	d.eng.SetShowFieldCodes(d.showCodes)
+	d.eng.SetShowMarkup(!d.hideMarkup)
 	d.fams = fams
 	d.saved = d.ed.Version
 	d.laidOut = -1

@@ -11,6 +11,7 @@ import (
 
 	"officelite/common/colors"
 	"officelite/common/gui"
+	"officelite/common/wmf"
 	"officelite/word"
 	"officelite/word/model"
 )
@@ -121,7 +122,8 @@ type Engine struct {
 	glyphs []text.Glyph
 	adv    []float32
 	styles map[TextStyle]*TextStyle
-	pics   gui.PictureCache // pictures scaled for drawing (picture.go)
+	pics   gui.PictureCache             // pictures scaled for drawing (picture.go)
+	metas  map[*model.Picture]*wmf.Meta // metafile pictures read (wmf.go)
 	cache  map[*model.Paragraph]*Para
 	used   map[*model.Paragraph]bool
 	// framed are the framed paragraphs already placed in this pass: a

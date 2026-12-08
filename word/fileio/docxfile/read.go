@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"officelite/common/opc"
+	"officelite/common/wmf"
 	"officelite/word/model"
 )
 
@@ -1537,8 +1538,8 @@ func (r *reader) picture(id string) *model.Picture {
 		return nil
 	}
 	pic := &model.Picture{Data: data, Ext: model.PictureExt(part), Name: path.Base(part)}
-	if !pic.Decodable() {
-		return nil // EMF, WMF...: a placeholder
+	if !pic.Decodable() && !wmf.Drawable(data) {
+		return nil // EMF...: a placeholder (WMF is drawn by word/layout)
 	}
 	return pic
 }

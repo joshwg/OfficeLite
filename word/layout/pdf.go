@@ -216,6 +216,16 @@ func (x *pdfExport) leader(it *Item, xpos, base float64) {
 func (x *pdfExport) object(it *Item, pl *Placed, base float64) {
 	p := x.p
 	xpos := pl.X + it.X
+	if o := it.Obj; o != nil && o.Width > 0 && o.Height > 0 {
+		if m := x.e.metafile(o.Picture); m != nil {
+			r := PictureBox(pl, it)
+			x.meta(m, r)
+			if c, ok := floatColor(o.Line); ok {
+				p.StrokeRect(r.X0, r.Y0, r.X1-r.X0, r.Y1-r.Y0, max(o.LineWidth, 0.25), c)
+			}
+			return
+		}
+	}
 	if o := it.Obj; o != nil && o.Picture != nil && o.Width > 0 && o.Height > 0 {
 		im, ok := x.pics[o.Picture]
 		if !ok {

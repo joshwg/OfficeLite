@@ -81,6 +81,9 @@ type Page struct {
 	// Floats are the floating objects (text boxes, shapes, pictures)
 	// anchored on the page; see float.go.
 	Floats []*FloatBox
+	// frames are the areas of the page's paragraph frames, which text keeps
+	// out of or runs beside like a floating object's (frame.go).
+	frames []keepOut
 }
 
 // TableRowBox is a table row placed on a page: its top and bottom and the
@@ -121,6 +124,9 @@ type Engine struct {
 	pics   gui.PictureCache // pictures scaled for drawing (picture.go)
 	cache  map[*model.Paragraph]*Para
 	used   map[*model.Paragraph]bool
+	// framed are the framed paragraphs already placed in this pass: a
+	// frame goes ahead of the paragraph it is anchored to (frame.go).
+	framed map[*model.Paragraph]bool
 	// cellRun is the table style's character formatting for the cell
 	// being laid out (nil outside one) and cellRunKey names it (the
 	// style and the cell's regions) for the paragraph cache.
@@ -230,6 +236,7 @@ func (e *Engine) Layout() {
 	e.paraLines = make([][]LineRef, len(e.locs))
 	e.order = e.order[:0]
 	e.used = make(map[*model.Paragraph]bool, len(e.locs))
+	e.framed = map[*model.Paragraph]bool{}
 
 	e.secs = e.Doc.Sections()
 	e.breaks = map[*model.Paragraph]model.SectionBreak{}
@@ -247,15 +254,22 @@ func (e *Engine) Layout() {
 	for bi, b := range body {
 		switch b := b.(type) {
 		case *model.Paragraph:
-			next := 0.0
-			if bi+1 < len(body) && b.Sect == nil {
-				next = e.firstLineHeight(body[bi+1])
+			switch f := e.frameOf(b); {
+			case e.framed[b]: // placed with its frame (frame.go)
+			case f.IsDropCap() && b.Sect == nil && bi+1 < len(body) && e.frameOf(body[bi+1]) == nil:
+				if next, ok := body[bi+1].(*model.Paragraph); ok {
+					e.placeDropCap(b, *f, next)
+					break
+				}
+				fallthrough
+			case f != nil && !f.IsDropCap():
+				e.placeFrames(body, bi, e.y)
+				if !e.framed[b] { // a drop cap with nothing to drop into
+					e.placeFlow(body, bi)
+				}
+			default:
+				e.placeFlow(body, bi)
 			}
-			pl := e.para(b, e.textWidth(), nil)
-			sp := e.spacing(pl, body, bi)
-			pl, ahead := e.wrapLayout(pl, sp) // wrap.go
-			e.placePara(pl, sp, next)
-			e.dropOrphanFloats(ahead)
 			if b.Sect != nil && e.sec+1 < len(e.secs) {
 				e.breaks[b] = e.secs[e.sec+1].Break
 				e.startSection(e.sec + 1)
@@ -295,6 +309,28 @@ func (e *Engine) Layout() {
 		e.LastRelaid += relaid
 	}
 	e.LastDuration = time.Since(start)
+}
+
+// placeFlow places paragraph body[i] in the text flow, after the frames
+// anchored to it (frame.go).
+func (e *Engine) placeFlow(body []model.Block, i int) {
+	b := body[i].(*model.Paragraph)
+	next := 0.0
+	if i+1 < len(body) && b.Sect == nil {
+		next = e.firstLineHeight(body[i+1])
+	}
+	pl := e.para(b, e.textWidth(), nil)
+	sp := e.spacing(pl, body, i)
+	if e.anchoredFrames(body, i) {
+		top := e.y
+		if !e.empty || e.page.Index == 0 || e.hardBreak {
+			top += sp.before
+		}
+		e.placeFrames(body, i+1, top)
+	}
+	pl, ahead := e.wrapLayout(pl, sp) // wrap.go
+	e.placePara(pl, sp, next)
+	e.dropOrphanFloats(ahead)
 }
 
 // colState is the text columns of the section being laid out.
@@ -419,7 +455,7 @@ func (e *Engine) textTop() float64 { return max(math.Abs(e.setup.MarginTop), e.h
 // textBottom is where the body text must end on the page: above the
 // bottom margin (or a footer reaching higher) and the page's footnotes.
 func (e *Engine) textBottom() float64 {
-	return max(e.areaBottom()-e.notes.footH, e.textTop()+72)
+	return max(e.areaBottom()-e.notes.height(e.cols.i), e.textTop()+72)
 }
 
 // areaBottom is the bottom of the text area without the footnotes.

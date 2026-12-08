@@ -375,7 +375,7 @@ func (e *Engine) placeHF() {
 	for i, pg := range e.Pages {
 		e.page = pg
 		e.setup = e.pageSetup(pg)
-		e.notes.footH = 0
+		e.notes.footH = nil
 		pg.BodyTop, pg.BodyBottom = e.textTop(), e.areaBottom()
 		pg.Header, pg.Footer = nil, nil
 		for _, footer := range []bool{false, true} {

@@ -535,6 +535,28 @@ func TestColumnBreakRoundTrip(t *testing.T) {
 	}
 }
 
+// A paragraph frame (w:framePr) set in WordLite is written and read back
+// with every setting it gives, and only those.
+func TestFrameRoundTrip(t *testing.T) {
+	f := &model.Frame{Set: model.FrameW | model.FrameHSpace | model.FrameWrap | model.FrameHAnchor | model.FrameXAlign | model.FrameY | model.FrameDropCap | model.FrameLines,
+		W: 468, HSpace: 9.35, Wrap: "notBeside", HAnchor: "page", XAlign: "center", Y: 0.05, DropCap: "none", Lines: 2}
+	doc := model.New("x")
+	p := &model.Paragraph{Runs: []model.Run{{Text: "Title"}}}
+	p.Props.Frame = f
+	doc.Body = []model.Block{p, &model.Paragraph{Runs: []model.Run{{Text: "text"}}}}
+	b, err := Read(write(t, doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps := paras(b)
+	if got := ps[0].Props.Frame; got == nil || *got != *f {
+		t.Errorf("frame after a save:\n got %+v\nwant %+v", got, f)
+	}
+	if ps[1].Props.Frame != nil {
+		t.Errorf("unframed paragraph read with frame %+v", ps[1].Props.Frame)
+	}
+}
+
 // A run raised or lowered (Font > Advanced > Position) keeps its position
 // through a save: written as w:position in half-points, also when it was
 // set in WordLite rather than read from a file.

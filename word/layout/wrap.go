@@ -38,6 +38,19 @@ func sideWraps(f *model.Floating) bool {
 	return f.Wrap == model.WrapSquare || f.Wrap == model.WrapTight
 }
 
+// keepOuts are the areas of the page being filled that text keeps out of
+// or runs beside: its floating objects that wrap text, and its paragraph
+// frames (frame.go).
+func (e *Engine) keepOuts() []keepOut {
+	var out []keepOut
+	for _, b := range e.page.Floats {
+		if wraps(b.F) {
+			out = append(out, keepOutOf(b))
+		}
+	}
+	return append(out, e.page.frames...)
+}
+
 // keepOutOf is the area text keeps out of around a placed object.
 func keepOutOf(b *FloatBox) keepOut {
 	d := b.F.Distance
@@ -102,11 +115,7 @@ func (e *Engine) wrapLayout(pl *Para, sp paraSpacing) (*Para, []*FloatBox) {
 	ahead := e.placeAnchoredFloats(pl, y0)
 	var keep []keepOut
 	x0, x1 := e.textLeft(), e.textLeft()+e.textWidth()
-	for _, b := range pg.Floats {
-		if !wraps(b.F) {
-			continue
-		}
-		k := keepOutOf(b)
+	for _, k := range e.keepOuts() {
 		if k.r.Y1 > y0 && k.r.Y0 < e.textBottom() && k.r.X1 > x0 && k.r.X0 < x1 {
 			keep = append(keep, k)
 		}
@@ -183,13 +192,10 @@ func (e *Engine) clearFloats(y, h, x0, x1 float64) float64 {
 		return y
 	}
 	cx0, cx1 := e.textLeft(), e.textLeft()+e.textWidth()
+	keep := e.keepOuts()
 	for moved := true; moved; {
 		moved = false
-		for _, b := range e.page.Floats {
-			if !wraps(b.F) {
-				continue
-			}
-			k := keepOutOf(b)
+		for _, k := range keep {
 			lo, hi := cx0, cx1 // top-and-bottom: the whole column
 			if k.beside {
 				lo, hi = x0, x1

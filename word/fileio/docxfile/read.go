@@ -668,9 +668,16 @@ func (r *reader) runToken(rn *node, span *model.Span) token {
 	for i := 0; i < len(tok.runs); i++ {
 		if o := tok.runs[i].Opaque; o != nil && o.Note != nil && o.Note.Mark == customMark {
 			o.Note.Mark = "*"
-			if i+1 < len(tok.runs) && tok.runs[i+1].Kind == model.RunText {
-				o.Note.Mark = tok.runs[i+1].Text
-				tok.runs = append(tok.runs[:i+1], tok.runs[i+2:]...)
+			if i+1 < len(tok.runs) {
+				switch next := tok.runs[i+1]; {
+				case next.Kind == model.RunText:
+					o.Note.Mark = next.Text
+					tok.runs = append(tok.runs[:i+1], tok.runs[i+2:]...)
+				case next.Opaque != nil && next.Opaque.Symbol:
+					// A symbol character (often the Symbol font's space, so
+					// that the note has no visible mark) stays as it is.
+					o.Note.Mark, o.Note.MarkFollows = "", true
+				}
 			}
 		}
 	}

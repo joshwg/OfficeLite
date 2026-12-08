@@ -409,7 +409,9 @@ func (w *writer) noteRun(b *strings.Builder, r *model.Run) {
 			tag = "w:endnoteReference"
 		}
 		b.WriteString("<" + tag + ` w:id="` + w.noteIDs[o.Note] + `"`)
-		if o.Note.Mark != "" {
+		if o.Note.MarkFollows {
+			b.WriteString(` w:customMarkFollows="1"/>`) // the symbol run after this one is the mark
+		} else if o.Note.Mark != "" {
 			b.WriteString(` w:customMarkFollows="1"/><w:t xml:space="preserve">` + escText(o.Note.Mark) + "</w:t>")
 		} else {
 			b.WriteString("/>")

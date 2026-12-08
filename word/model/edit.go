@@ -286,6 +286,10 @@ func copyParaProps(pp ParaProps) ParaProps {
 		l := *pp.List
 		pp.List = &l
 	}
+	if pp.Frame != nil {
+		f := *pp.Frame
+		pp.Frame = &f
+	}
 	return pp
 }
 

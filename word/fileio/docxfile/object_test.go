@@ -126,3 +126,33 @@ func TestObjectPreview(t *testing.T) {
 		t.Errorf("%d of 2 embedded objects saved; parts: %v", kept, len(parts))
 	}
 }
+
+// A custom footnote mark that is a symbol character (the IEEE template's
+// Symbol-font space, so the note has no visible mark) stays that
+// character: the reference shows nothing rather than a "*", and saving
+// writes the reference and the character as they were.
+func TestSymbolNoteMark(t *testing.T) {
+	doc, err := Read(bodyDocx(t, `<w:p><w:r><w:footnoteReference w:customMarkFollows="1" w:id="1"/><w:sym w:font="Symbol" w:char="F020"/></w:r>`+
+		`<w:r><w:t>Abstract</w:t></w:r></w:p>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.NumberNotes()
+	p := doc.Body[0].(*model.Paragraph)
+	if len(p.Runs) != 3 {
+		t.Fatalf("%d runs: %+v", len(p.Runs), p.Runs)
+	}
+	ref, sym := p.Runs[0], p.Runs[1]
+	if o := ref.Opaque; o == nil || o.Note == nil || !o.Note.MarkFollows || o.Note.Mark != "" || ref.Text != "" {
+		t.Errorf("reference %q %+v", ref.Text, ref.Opaque)
+	}
+	if o := sym.Opaque; o == nil || !o.Symbol {
+		t.Errorf("the mark's symbol was not kept: %+v", sym)
+	}
+	saved := model.New("x") // the test package is too bare to be saved over
+	saved.Body = doc.Body
+	body := partsOf(t, write(t, saved))["word/document.xml"]
+	if !strings.Contains(body, `w:customMarkFollows="1"/>`) || !strings.Contains(body, `w:char="F020"`) || strings.Contains(body, ">*<") {
+		t.Errorf("saved document.xml:\n%s", body)
+	}
+}

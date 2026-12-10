@@ -101,8 +101,9 @@ Affix file Copyright:
 ### Our own additions
 
 `cmd/proofdata/words-extra.txt` adds a few dozen recent words (dropdown,
-tooltip, Wi-Fi) that SCOWL size 60 lacks. It is part of OfficeLite and
-under its licence.
+tooltip, Wi-Fi) and `cmd/proofdata/words-technical.txt` about 9,900
+technical words (comparator, tokenizer, contango) that SCOWL size 60
+lacks. Both lists were written for OfficeLite and are under its licence.
 
 ### Word frequencies
 

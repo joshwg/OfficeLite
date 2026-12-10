@@ -11,8 +11,10 @@
 // applying their affix rules (hunspell.go), and from a word-frequency list
 // used to rank suggestions. Each download is checked against a SHA-256
 // recorded here, so the same sources always give the same file. The
-// sources' licences are in common/proof/spell/data/README.md. A short
-// list of our own, words-extra.txt, adds recent words SCOWL lacks.
+// sources' licences are in common/proof/spell/data/README.md. Two lists
+// of our own add words SCOWL lacks: words-extra.txt, recent everyday
+// words, and words-technical.txt, the words of engineering, computing,
+// machine learning, physics, mathematics, business and finance.
 package main
 
 import (
@@ -61,6 +63,54 @@ var (
 //go:embed words-extra.txt
 var extraWords string
 
+// technicalWords is our own list of technical words SCOWL lacks.
+//
+//go:embed words-technical.txt
+var technicalWords string
+
+// ourWord is one entry of our own lists and the variants of English that
+// take each spelling of it.
+type ourWord struct {
+	text     string
+	variants spell.Variant
+}
+
+// parseOurWords reads one of our word lists: a word per line, or an
+// American and a British (-ise) spelling separated by a tab. The British
+// -ize variant takes the American spelling when the two differ only in
+// -ize against -ise (tokenize, tokenise), and the British one otherwise
+// (analog, analogue). Text after a # (a comment line, or a note after
+// the words) is skipped.
+func parseOurWords(list string) ([]ourWord, error) {
+	all := spell.US | spell.GBIse | spell.GBIze
+	var out []ourWord
+	for n, line := range strings.Split(list, "\n") {
+		if i := strings.IndexByte(line, '#'); i >= 0 {
+			line = line[:i]
+		}
+		f := strings.Fields(line)
+		switch {
+		case len(f) == 0:
+			continue
+		case len(f) == 1:
+			out = append(out, ourWord{f[0], all})
+		case len(f) == 2 && f[0] == f[1]:
+			return nil, fmt.Errorf("line %d: %q twice", n+1, f[0])
+		case len(f) == 2:
+			us, gb := ourWord{f[0], spell.US}, ourWord{f[1], spell.GBIse}
+			if strings.ReplaceAll(us.text, "iz", "is") == gb.text {
+				us.variants |= spell.GBIze // tokenize: -ize Britain spells it as America does
+			} else {
+				gb.variants |= spell.GBIze // analogue
+			}
+			out = append(out, us, gb)
+		default:
+			return nil, fmt.Errorf("line %d: %q: more than two words", n+1, strings.TrimSpace(line))
+		}
+	}
+	return out, nil
+}
+
 func main() {
 	log.SetFlags(0)
 	cache := flag.String("cache", "", "directory for the downloads (default: the user cache directory)")
@@ -108,20 +158,23 @@ func main() {
 		log.Printf("%s: %d words", v.src.name, len(list))
 	}
 
-	extra := 0
-	for _, w := range strings.Split(extraWords, "\n") {
-		if w = strings.TrimSpace(w); w == "" || strings.HasPrefix(w, "#") {
-			continue
+	for _, l := range []struct{ name, list string }{{"words-extra.txt", extraWords}, {"words-technical.txt", technicalWords}} {
+		ours, err := parseOurWords(l.list)
+		if err != nil {
+			log.Fatalf("%s: %v", l.name, err)
 		}
-		e := words[w]
-		if e == nil {
-			e = &entry{}
-			words[w] = e
-			extra++
+		added := 0
+		for _, w := range ours {
+			e := words[w.text]
+			if e == nil {
+				e = &entry{}
+				words[w.text] = e
+				added++
+			}
+			e.variants |= w.variants
 		}
-		e.variants |= spell.US | spell.GBIse | spell.GBIze
+		log.Printf("%s: %d words added", l.name, added)
 	}
-	log.Printf("words-extra.txt: %d words added", extra)
 
 	freqData, err := fetch(*cache, frequency)
 	if err != nil {

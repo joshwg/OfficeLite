@@ -45,9 +45,9 @@ Three kinds of word are left alone unless the option is turned off:
 | Ignore words with numbers | `B2B`, `mp3` | on |
 | Ignore internet and file addresses | `https://example.com`, `jo@example.com`, `report.docx`, `C:\Users`, `max_len` | on |
 
-Numbers, correct ordinals (`21st`, `113th`) and decades (`1990s`) are never
-marked, and neither are words in other scripts than the Latin one
-(Привет, 你好).
+These are never marked: numbers, correct ordinals (`21st`, `113th`),
+decades (`1990s`), a unit symbol after a number (`10 ns`, `5 mV`, `3 dB`),
+`et al`, and words in other scripts than the Latin one (Привет, 你好).
 
 Nothing with a special character in it is marked, in whole or in part,
 whatever the options: a run of text without spaces that holds a maths,
@@ -88,16 +88,30 @@ without a capital. Suggestions take the capitals of the word they replace:
 
 ## The dictionary
 
-About 113,000 words, from the [SCOWL](http://wordlist.aspell.net/) word
+About 123,000 words, from the [SCOWL](http://wordlist.aspell.net/) word
 lists (size 60, the size of the standard Hunspell English dictionaries),
-plus a few dozen recent words of our own
-(`cmd/proofdata/words-extra.txt`: dropdown, tooltip, Wi-Fi). Each word is
+plus two lists of our own: a few dozen recent words
+([`cmd/proofdata/words-extra.txt`](../cmd/proofdata/words-extra.txt):
+dropdown, tooltip, Wi-Fi) and about 9,900 technical words
+([`cmd/proofdata/words-technical.txt`](../cmd/proofdata/words-technical.txt))
+from electrical engineering, software, machine learning, mathematics,
+physics, business and finance (comparator, capacitances, tokenizer,
+backpropagation, eigenstate, contango), with unit symbols in mixed case
+(mV, nF, kOhm). Each word is
 marked with the kinds of English it belongs to. Frequencies for ordering
 suggestions come from the Google Books Ngram counts, by way of the SymSpell
 frequency list. The sources and their licences are in
 [common/proof/spell/data/README.md](../common/proof/spell/data/README.md).
 
-The dictionary is embedded in the program: 389 KB compressed, about 3 MB
+The technical list was chosen over SCOWL's larger size 70, which adds
+58,000 mostly rare words (cockeye, yawper), lacks many technical ones
+(capacitances, metastability, testbench) and accepts common misspellings
+as rare words (calender, accidently). Words one letter away from a common
+word (a likely typo of it) were left out of the list unless their field
+writes them all the time. With the list, the scores below moved by at most
+half a point and suggestions take about 1 ms longer.
+
+The dictionary is embedded in the program: 428 KB compressed, about 3.5 MB
 of memory once loaded and used for suggestions, 30 ms to load on first use.
 The browser build uses the same file.
 
@@ -178,7 +192,8 @@ against a SHA-256 recorded in the command, and writes
 byte for byte. To move to a newer SCOWL release, change the addresses and
 checksums in `cmd/proofdata/main.go`, run it, run `proofeval`, and commit
 the new file. To add words of our own, edit
-`cmd/proofdata/words-extra.txt` and do the same.
+`cmd/proofdata/words-extra.txt` or `cmd/proofdata/words-technical.txt`
+(a tab between an American and a British -ise spelling) and do the same.
 
 ## Limitations
 

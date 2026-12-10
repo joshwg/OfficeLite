@@ -13,6 +13,11 @@ Samples are grouped by application and feature:
   notes, text wrapping and tracked changes) are written by
   `go run ./word/cmd/wordsample [-doc]`.
 - `word-tests/` contains Pages files and documents used by Word import tests.
+  `Flash-ADC-IEEE-Paper.docx` is a 2010 paper written in Word for Mac on
+  the IEEE two-column template: Equation Editor equations stored with
+  PICT and PNG pictures, Symbol-font Greek, frames, a custom footnote mark
+  and tracked changes. Word lays it out on 17 pages. The authors' phone
+  numbers and e-mail addresses are replaced with placeholders.
 - `word-templates/` contains `.dotx` and `.dot` templates made from
   `word/Headers-Footers-and-Styles.docx`, used by the template tests.
 

@@ -9,7 +9,7 @@ func TestWords(t *testing.T) {
 	type w struct {
 		text       string
 		start, end int
-		flags      string // d = HasDigit, u = Upper, l = Literal
+		flags      string // d = HasDigit, u = Upper, l = Literal, s = Special
 	}
 	tests := []struct {
 		in   string
@@ -48,6 +48,20 @@ func TestWords(t *testing.T) {
 		{`C:\Users\jo`, []w{{"C", 0, 1, "l"}, {"Users", 3, 8, "l"}, {"jo", 9, 11, "l"}}},
 		{"/usr/lib usr/lib/x", []w{{"usr", 1, 4, "l"}, {"lib", 5, 8, "l"}, {"usr", 9, 12, "l"}, {"lib", 13, 16, "l"}, {"x", 17, 18, "l"}}},
 		{"www.example.com", []w{{"www", 0, 3, "l"}, {"example", 4, 11, "l"}, {"com", 12, 15, "l"}}},
+		// Special: a symbol anywhere in the run marks all of its words.
+		{"y=mx+b", []w{{"y", 0, 1, "s"}, {"mx", 2, 4, "s"}, {"b", 5, 6, "s"}}},
+		{"f(x) vs (see) word(s)", []w{{"f", 0, 1, "s"}, {"x", 2, 3, "s"}, {"vs", 5, 7, ""}, {"see", 9, 12, ""},
+			{"word", 14, 18, "s"}, {"s", 19, 20, "s"}}},
+		{"[Smith] R&D Qx#", []w{{"Smith", 1, 6, ""}, {"R", 8, 9, "s"}, {"D", 10, 11, "s"}, {"Qx", 12, 14, "s"}}},
+		{"Vgs≈Vth x^ab ±vdd", []w{{"Vgs", 0, 3, "s"}, {"Vth", 4, 7, "s"}, {"x", 8, 9, "s"}, {"ab", 10, 12, "s"},
+			{"vdd", 14, 17, "s"}}},
+		{"€uro Wordz® °Cfoo", []w{{"uro", 1, 4, "s"}, {"Wordz", 5, 10, "s"}, {"Cfoo", 13, 17, "s"}}},
+		// An object or symbol-font text (U+FFFC) or a kept Symbol-font
+		// character (U+F06D) inside a word, and footnote stars.
+		{"C\ufffc\ufffc m\uf06dA note*", []w{{"C", 0, 1, "s"}, {"m", 4, 5, "s"}, {"A", 6, 7, "s"}, {"note", 8, 12, "s"}}},
+		// Prose punctuation is not special.
+		{`(well-known), "quoted"; end: 'yes'!`, []w{{"well", 1, 5, ""}, {"known", 6, 11, ""}, {"quoted", 15, 21, ""},
+			{"end", 24, 27, ""}, {"yes", 30, 33, ""}}},
 	}
 	for _, tc := range tests {
 		var got []w
@@ -61,6 +75,9 @@ func TestWords(t *testing.T) {
 			}
 			if x.Literal {
 				flags += "l"
+			}
+			if x.Special {
+				flags += "s"
 			}
 			got = append(got, w{x.Text, x.Start, x.End, flags})
 		}

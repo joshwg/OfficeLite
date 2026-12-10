@@ -186,10 +186,13 @@ func latin(w string) bool {
 	return true
 }
 
-// wrong reports whether a word is to be marked as misspelled.
+// wrong reports whether a word is to be marked as misspelled. A word
+// with a special character in its run (text.Word.Special) or a letter of
+// another script is never marked, whatever the options.
 func (c *Checker) wrong(w text.Word) bool {
 	switch {
-	case w.Literal && c.opts.IgnoreLiterals,
+	case w.Special,
+		w.Literal && c.opts.IgnoreLiterals,
 		w.Upper && c.opts.IgnoreUpper,
 		utf8.RuneCountInString(w.Text) > limits.ProofMaxWordLen,
 		!latin(w.Text):

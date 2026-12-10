@@ -1,6 +1,6 @@
 // Package text splits a paragraph into the words a spelling checker
 // looks at, and marks the stretches it should leave alone (internet
-// addresses, file names, identifiers).
+// addresses, file names, identifiers, anything with a symbol in it).
 //
 // Positions are counted in characters (runes), as WordLite's document
 // model and Gio's editors count them, not in bytes.
@@ -19,6 +19,7 @@ type Word struct {
 	HasDigit   bool   // B2B, mp3, 21st
 	Upper      bool   // all capitals, two letters or more: NASA
 	Literal    bool   // part of an address, file name or identifier
+	Special    bool   // part of a run with a symbol in it: y=mx+b, f(x), R&D, U+FFFC
 }
 
 // Words returns the words of s in order. A word is a run of letters and
@@ -33,6 +34,12 @@ type Word struct {
 // www.example.com, jo@example.com), a file name or dotted name
 // (report.docx, example.com, e.g.), a path or an identifier (C:\Users,
 // max_len).
+//
+// Words inside a stretch without spaces that has a special character in
+// it are marked Special (see special): a maths, currency or other symbol,
+// a bracket against a letter, a private-use character (Symbol font) or
+// U+FFFC, which stands for an object or for text in a symbol font or in
+// subscript or superscript.
 func Words(s string) []Word {
 	var words []Word
 	pos := 0           // character index of the start of the current chunk
@@ -64,6 +71,7 @@ func Words(s string) []Word {
 func appendChunk(words []Word, chunk string, pos int, openQuote bool) ([]Word, bool) {
 	literal := isLiteral(chunk)
 	runes := []rune(chunk)
+	spec := special(runes)
 	for i := 0; i < len(runes); {
 		r := runes[i]
 		// A word starts with a letter or digit: a lone combining mark
@@ -79,7 +87,7 @@ func appendChunk(words []Word, chunk string, pos int, openQuote bool) ([]Word, b
 			continue
 		}
 		start := i
-		w := Word{Literal: literal}
+		w := Word{Literal: literal, Special: spec}
 		letters, uppers := 0, 0
 		for i < len(runes) {
 			r = runes[i]
@@ -144,4 +152,24 @@ func isLiteral(chunk string) bool {
 		}
 	}
 	return slashes >= 2 || (slashes == 1 && strings.HasPrefix(chunk, "/"))
+}
+
+// special reports whether a run without white space has a character in
+// it that marks it as a formula, a code or a name rather than a word: a
+// maths sign or modifier (= + < > ^ ~ ±), a currency or other symbol ($ €
+// © ° and emoji), one of # % & *, a bracket opened straight after a letter
+// or digit or closed straight before one (f(x), word(s)), a private-use
+// character (a Symbol-font character a file kept as U+F0xx) or U+FFFC.
+func special(runes []rune) bool {
+	for i, r := range runes {
+		switch {
+		case unicode.In(r, unicode.Sm, unicode.Sk, unicode.Sc, unicode.So, unicode.Co),
+			r == '#' || r == '%' || r == '&' || r == '*' || r == '\uFFFC':
+			return true
+		case (r == '(' || r == '[' || r == '{') && i > 0 && isWordRune(runes[i-1]),
+			(r == ')' || r == ']' || r == '}') && i+1 < len(runes) && isWordRune(runes[i+1]):
+			return true
+		}
+	}
+	return false
 }

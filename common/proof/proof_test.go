@@ -53,6 +53,9 @@ func TestCheck(t *testing.T) {
 		{"Wi\u2011Fi and pre\u2010existing", nil},
 		// A word the dictionary has only with its hyphen.
 		{"Wi-Fi, WI-FI and a Wi-Fi-enabled dropdown, but not Wi or Fi or wi-fi.", []string{"Wi", "Fi", "wi", "fi"}},
+		// Anything with a special character in it is left alone, whole and
+		// in part: formulas, symbols, objects and symbol-font text (U+FFFC).
+		{"Teh formula y=mxx+bq, f(xyzq), µAmpz, Δtq, R&Dq, C\ufffc\ufffc and wrod* stay; teh is marked.", []string{"Teh", "teh"}},
 	}
 	for _, tc := range tests {
 		if got := flagged(c, tc.in); !reflect.DeepEqual(got, tc.want) {
@@ -86,6 +89,9 @@ func TestOptions(t *testing.T) {
 	strict := checker(t, Options{Lang: EnglishUS}, nil)
 	if got, want := flagged(strict, "XYZZY mp33x at exmaple.com 22th 21st 2024 2ND the 1990s IPHONE ١٢٣"), []string{"XYZZY", "mp33x", "exmaple", "22th"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("with nothing ignored: %v, want %v", got, want)
+	}
+	if got := flagged(strict, "y=mxx+bq f(xyzq) wrod*"); got != nil {
+		t.Errorf("with nothing ignored, special characters: %v", got)
 	}
 	if got := flagged(checker(t, Options{Lang: EnglishGB}, nil), "colour color organise organize"); !reflect.DeepEqual(got, []string{"color", "organize"}) {
 		t.Errorf("en-GB marks %v", got)

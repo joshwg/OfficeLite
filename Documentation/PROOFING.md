@@ -49,6 +49,14 @@ Numbers, correct ordinals (`21st`, `113th`) and decades (`1990s`) are never
 marked, and neither are words in other scripts than the Latin one
 (Привет, 你好).
 
+Nothing with a special character in it is marked, in whole or in part,
+whatever the options: a run of text without spaces that holds a maths,
+currency or other symbol (`y=mx+b`, `Vgs≈Vth`, `Word®`), one of `# % & *`
+(`R&D`, a footnote star), a bracket against a letter (`f(x)`, `word(s)`),
+or a letter of another script (`µA`, `Δt`). In WordLite the same goes for
+a word with part of it in subscript or superscript (C<sub>Hold</sub>) or
+in a symbol font, or with a picture, equation or field inside it.
+
 There are three kinds of English:
 
 | Setting | Spelling |

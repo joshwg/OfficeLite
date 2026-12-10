@@ -21,6 +21,9 @@ type UserDict struct {
 	mu    sync.RWMutex
 	path  string // "" keeps the words in memory only
 	words map[string]struct{}
+	// saveMu orders the writes of the file, which are made without mu
+	// so that checking never waits for the disk.
+	saveMu sync.Mutex
 }
 
 // LoadUserDict reads the user dictionary at path. A missing file is an
@@ -96,14 +99,16 @@ func (u *UserDict) Add(w string) error {
 		return errors.New("spell: not a word that can be added")
 	}
 	u.mu.Lock()
-	defer u.mu.Unlock()
 	if _, ok := u.words[w]; ok {
+		u.mu.Unlock()
 		return nil
 	}
 	if len(u.words) >= limits.ProofUserDictMaxWords {
+		u.mu.Unlock()
 		return errors.New("spell: the user dictionary is full")
 	}
 	u.words[w] = struct{}{}
+	u.mu.Unlock()
 	return u.save()
 }
 
@@ -111,23 +116,22 @@ func (u *UserDict) Add(w string) error {
 func (u *UserDict) Remove(w string) error {
 	w = normalUserWord(w)
 	u.mu.Lock()
-	defer u.mu.Unlock()
 	if _, ok := u.words[w]; !ok {
+		u.mu.Unlock()
 		return nil
 	}
 	delete(u.words, w)
+	u.mu.Unlock()
 	return u.save()
 }
 
-// save writes the file whole. The caller holds the lock.
+// save writes the file whole, with the words as they are when its turn
+// comes: of two saves at once, the later one writes both changes.
 func (u *UserDict) save() error {
 	if u.path == "" {
 		return nil
 	}
-	list := make([]string, 0, len(u.words))
-	for w := range u.words {
-		list = append(list, w)
-	}
-	slices.Sort(list)
-	return atomicfile.WriteFile(u.path, []byte(strings.Join(list, "\n")+"\n"), 0o600)
+	u.saveMu.Lock()
+	defer u.saveMu.Unlock()
+	return atomicfile.WriteFile(u.path, []byte(strings.Join(u.Words(), "\n")+"\n"), 0o600)
 }

@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 
+	"gioui.org/f32"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
@@ -23,6 +24,29 @@ func FillRect(ops *op.Ops, r image.Rectangle, c color.NRGBA) {
 // HLine paints a horizontal line of the given thickness whose top edge is y.
 func HLine(ops *op.Ops, x0, x1, y, thickness int, c color.NRGBA) {
 	FillRect(ops, image.Rect(x0, y, x1, y+thickness), c)
+}
+
+// WavyLine paints a zigzag from x0 to x1 whose middle is at y: the
+// underline of a misspelled word. amp is how far it rises and falls from
+// y, and width its thickness, all in pixels.
+func WavyLine(ops *op.Ops, x0, x1, y, amp, width int, c color.NRGBA) {
+	if x1 <= x0 || amp <= 0 {
+		return
+	}
+	var p clip.Path
+	p.Begin(ops)
+	p.MoveTo(f32.Pt(float32(x0), float32(y+amp)))
+	up := true
+	for x := x0; x < x1; {
+		x = min(x+2*amp, x1)
+		ty := y + amp
+		if up {
+			ty = y - amp
+		}
+		p.LineTo(f32.Pt(float32(x), float32(ty)))
+		up = !up
+	}
+	paint.FillShape(ops, c, clip.Stroke{Path: p.End(), Width: float32(max(width, 1))}.Op())
 }
 
 // VLine paints a vertical line of the given thickness whose left edge is x.

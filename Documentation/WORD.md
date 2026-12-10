@@ -242,8 +242,8 @@ the limitations).
 
 ### Review menu
 
-The **Review** menu has Word's Track Changes commands and the comment
-commands:
+The **Review** menu has Word's Track Changes commands, the comment
+commands and the spelling switch:
 
 - **Track Changes** (Ctrl+Shift+E) turns tracking on or off; the setting is
   saved with the document. While it is on, typed, pasted and replaced text
@@ -262,6 +262,11 @@ commands:
   going round the document.
 - **New Comment** (Ctrl+Alt+M) and **Show Comments** open the Comments
   pane, as on the Insert menu.
+- **Check Spelling as You Type** turns the red wavy underlines under
+  misspelled words on or off, in every window. Right-click an underlined
+  word for suggestions, Ignore All and Add to Dictionary. The language
+  and the other settings are on File ▸ Info; see
+  [PROOFING.md](./PROOFING.md).
 
 Tracked insertions and deletions, with their authors and dates, are read
 and saved in `.docx` (`w:ins`, `w:del`) and `.doc` (revision marks).

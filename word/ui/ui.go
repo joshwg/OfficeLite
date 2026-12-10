@@ -124,10 +124,12 @@ type window struct {
 	saving   atomic.Bool
 	// fontLoad: what is loading is only a new document's fonts (newBlank),
 	// which may be typed into meanwhile.
-	fontLoad bool
-	errMsg   string
-	notice   string
-	revs     revCache // whether the edited story has tracked changes (review.go)
+	fontLoad   bool
+	errMsg     string
+	notice     string
+	revs       revCache    // whether the edited story has tracked changes (review.go)
+	spell      spellState  // the misspelled words of the paragraphs on screen (proof.go)
+	spellTyped spellTyping // the word being typed, not underlined yet (proof.go)
 
 	allowClose     bool // the next close request goes through
 	closeAfterSave bool

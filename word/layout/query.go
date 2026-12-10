@@ -320,6 +320,43 @@ func (e *Engine) SelectionRects(pg *Page, a, b model.Pos) []Rect {
 	return out
 }
 
+// Span is the part of one line that a range of text takes up: where a
+// mark under the text (a spelling underline) goes.
+type Span struct {
+	X0, X1 float64 // left and right edges on the page, in points
+	Base   float64 // the baseline's y on the page
+	Size   float64 // the font size where the range starts on the line
+}
+
+// TextSpans returns a Span for each line of page pg that holds part of
+// the range [a, b) of one paragraph.
+func (e *Engine) TextSpans(pg *Page, a, b model.Pos) []Span {
+	if a.Para != b.Para || b.Off <= a.Off {
+		return nil
+	}
+	var out []Span
+	for i := range pg.Lines {
+		pl := &pg.Lines[i]
+		l := pl.Line
+		if pl.Para != a.Para || b.Off <= l.Start || a.Off >= l.End {
+			continue
+		}
+		from, to := max(a.Off, l.Start), min(b.Off, l.End)
+		x0, x1 := xAt(pl, from), xAt(pl, to)
+		if x1 <= x0 {
+			continue
+		}
+		size := 0.0
+		for k := range l.Items {
+			if it := &l.Items[k]; from >= it.Off && from < it.Off+it.N && it.St != nil {
+				size = it.St.Size
+			}
+		}
+		out = append(out, Span{X0: pl.X + x0, X1: pl.X + x1, Base: pl.Y + l.Baseline, Size: size})
+	}
+	return out
+}
+
 // ParaCount is the number of paragraphs laid out.
 func (e *Engine) ParaCount() int { return len(e.locs) }
 

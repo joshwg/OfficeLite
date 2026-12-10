@@ -1,11 +1,13 @@
 // The Review menu, as Word's Review tab: Track Changes (Ctrl+Shift+E),
-// accepting and rejecting tracked changes, moving between them, and the
-// comment commands that are also on the Insert menu.
+// accepting and rejecting tracked changes, moving between them, the
+// comment commands that are also on the Insert menu, and whether spelling
+// is checked as you type.
 
 package ui
 
 import (
 	"officelite/common/gui"
+	"officelite/common/proof"
 	"officelite/word/model"
 )
 
@@ -23,6 +25,8 @@ const (
 	_
 	revComment
 	revShowComments
+	_
+	revSpelling
 )
 
 // revCache remembers whether the edited story has tracked changes, for
@@ -58,6 +62,9 @@ func (d *window) reviewMenu() gui.Menu {
 		9:               {Separator: true},
 		revComment:      {Label: "New Comment", Shortcut: "Ctrl+Alt+M", Disabled: d.hf.on, Tip: "Add a note about the selection in the Comments pane."},
 		revShowComments: {Label: "Show Comments", Checked: d.cm.open, Tip: "Show or hide the Comments pane."},
+		12:              {Separator: true},
+		revSpelling: {Label: "Check Spelling as You Type", Checked: proof.CurrentSettings().Spelling,
+			Tip: "Underline misspelled words in red; right-click one for suggestions. The language and other settings are on File, Info."},
 	}}
 }
 
@@ -85,6 +92,8 @@ func (d *window) reviewChosen(item int) {
 		d.newComment() // comments.go
 	case revShowComments:
 		d.toggleComments()
+	case revSpelling:
+		d.toggleSpelling() // proof.go
 	}
 }
 

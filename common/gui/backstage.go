@@ -96,8 +96,9 @@ type Backstage struct {
 	tiles    []widget.Clickable
 	recents  []widget.Clickable
 	list     widget.List
-	recover  DropDown // the Info page's AutoRecover interval (recovery.go)
-	autosave DropDown // the Info page's AutoSave default (autosave.go)
+	recover  DropDown      // the Info page's AutoRecover interval (recovery.go)
+	autosave DropDown      // the Info page's AutoSave default (autosave.go)
+	proofing proofingDrops // the Info page's Proofing settings (proofing.go)
 }
 
 // Show opens the backstage at page p.

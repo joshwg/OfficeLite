@@ -104,7 +104,10 @@ func visibleText(p *Paragraph) ([]rune, []int) {
 // the reader is to take as gone. Hidden text and runs marked in the file
 // as not to be proofed (w:noProof: code, addresses) are replaced by
 // spaces, so that the words on either side stay apart. A picture or
-// field is U+FFFC, a tab or break is white space.
+// field is U+FFFC, a tab or break is white space. So is every character
+// in subscript or superscript or in a symbol font (C with Hold below it,
+// Symbol-font Greek): it is not a letter of a word, and the checker
+// leaves alone a word with U+FFFC in it.
 func ProofText(p *Paragraph) ([]rune, []int) {
 	all := []rune(p.Text())
 	text, offs := make([]rune, 0, len(all)), make([]int, 0, len(all))
@@ -114,10 +117,14 @@ func ProofText(p *Paragraph) ([]rune, []int) {
 		n := RunLen(r)
 		skip := r.Kind == RunOpaque && r.Text == "" || r.Rev != nil && r.Rev.Kind == RevDelete
 		blank := r.Props.Hidden == On || strings.Contains(r.Props.DocxXML, "<w:noProof")
+		object := r.Props.Vert == VertSuper || r.Props.Vert == VertSub || SymbolFont(r.Props.Font)
 		for k := off; k < off+n && !skip; k++ {
 			c := all[k]
-			if blank {
+			switch {
+			case blank:
 				c = ' '
+			case object && !unicode.IsSpace(c):
+				c = '\uFFFC'
 			}
 			text = append(text, c)
 			offs = append(offs, k)
@@ -125,6 +132,16 @@ func ProofText(p *Paragraph) ([]rune, []int) {
 		off += n
 	}
 	return text, offs
+}
+
+// SymbolFont reports whether a font is one whose letters stand for
+// symbols: Symbol (Greek and maths), MT Extra, Wingdings and Webdings.
+func SymbolFont(name string) bool {
+	switch n := strings.ToLower(name); {
+	case n == "symbol", n == "mt extra", n == "webdings", strings.HasPrefix(n, "wingdings"):
+		return true
+	}
+	return false
 }
 
 // HasDeletion reports whether the characters [a, b) of p include text

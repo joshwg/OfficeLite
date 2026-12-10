@@ -175,9 +175,13 @@ func TestProofText(t *testing.T) {
 		{Kind: RunTab},
 		{Kind: RunOpaque, Text: "￼"}, // a picture
 		{Text: "end"},
+		{Text: "Hold", Props: RunProps{Vert: VertSub}},
+		{Text: "a b", Props: RunProps{Vert: VertSuper}},
+		{Text: "m", Props: RunProps{Font: "Symbol"}},
+		{Text: "A", Props: RunProps{Vert: VertBaseline}},
 	}}
 	text, offs := ProofText(p)
-	if got, want := string(text), "word new        \t￼end"; got != want {
+	if got, want := string(text), "word new        \t￼end￼￼￼￼￼ ￼￼A"; got != want {
 		t.Errorf("text %q, want %q", got, want)
 	}
 	if len(offs) != len(text) {
@@ -185,7 +189,7 @@ func TestProofText(t *testing.T) {
 	}
 	all := []rune(p.Text())
 	for i, off := range offs {
-		if c := all[off]; c != text[i] && text[i] != ' ' {
+		if c := all[off]; c != text[i] && text[i] != ' ' && text[i] != '\uFFFC' {
 			t.Errorf("character %d is %q, the paragraph has %q at %d", i, text[i], c, off)
 		}
 		if i > 0 && off <= offs[i-1] {
@@ -193,8 +197,8 @@ func TestProofText(t *testing.T) {
 		}
 	}
 	// "end" starts after everything before it, the skipped runs included.
-	if got := offs[len(offs)-3]; got != len(all)-3 {
-		t.Errorf("offset of end = %d, want %d", got, len(all)-3)
+	if got := offs[len(offs)-13]; got != len(all)-13 {
+		t.Errorf("offset of end = %d, want %d", got, len(all)-13)
 	}
 	if text, offs := ProofText(&Paragraph{}); len(text) != 0 || len(offs) != 0 {
 		t.Error("an empty paragraph has text")

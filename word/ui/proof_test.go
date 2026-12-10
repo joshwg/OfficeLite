@@ -273,3 +273,27 @@ func TestSpellingTrackedDeletion(t *testing.T) {
 		t.Errorf("still marked: %v", got)
 	}
 }
+
+// TestSpellingSpecialText checks that a word with part of it in
+// subscript, superscript or a symbol font (C with Hold below it, Symbol
+// "m" for µ) is not marked, whole or in part, while the words around it
+// are checked as usual.
+func TestSpellingSpecialText(t *testing.T) {
+	h := spellHarness(t)
+	p := &model.Paragraph{Runs: []model.Run{
+		{Text: "Teh capacitor C"},
+		{Text: "Hold", Props: model.RunProps{Vert: model.VertSub}},
+		{Text: " and Vinqx"},
+		{Text: "zz", Props: model.RunProps{Vert: model.VertSuper}},
+		{Text: " carry 5 "},
+		{Text: "m", Props: model.RunProps{Font: "Symbol"}},
+		{Text: "Aqz, but wrold is marked."},
+	}}
+	var got []string
+	for _, is := range h.d.spellIssues(p) {
+		got = append(got, is.word)
+	}
+	if want := []string{"Teh", "wrold"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("marked %v, want %v", got, want)
+	}
+}

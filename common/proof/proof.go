@@ -120,6 +120,9 @@ func (c *Checker) Options() Options { return c.opts }
 // anything that is not text (a picture, a field) replaced by a space or
 // by U+FFFC.
 func (c *Checker) Check(s string) []Issue {
+	if text.CodeLine(s) {
+		return nil // a line of a program listing: identifiers, not words
+	}
 	var issues []Issue
 	words := text.Words(s)
 	var runes []rune // s as characters, made if a hyphenated word needs it

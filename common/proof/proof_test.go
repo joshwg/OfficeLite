@@ -62,6 +62,10 @@ func TestCheck(t *testing.T) {
 		{"Prima facie, a priori and de facto, the claim is per se valid; mens rea, vis-à-vis and IN VITRO too. But rea, de and facie alone are marked.",
 			[]string{"rea", "de", "facie"}},
 		{"Teh formula y=mxx+bq, f(xyzq), µAmpz, Δtq, R&Dq, fsq/2 and C\ufffc\ufffc stay; teh is marked.", []string{"Teh", "teh"}},
+		// A line of code is left alone; a list item with a semicolon is not.
+		{"vdd = 1.8; ibias = vdd*fac;", nil},
+		{"for ibias = ib", nil},
+		{"teh first item;", []string{"teh"}},
 		// A mark after a word does not hide a misspelling.
 		{"A wrod* and a recieved® item(s), but item(s) and box(es) are fine.", []string{"wrod", "recieved"}},
 	}

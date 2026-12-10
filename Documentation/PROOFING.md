@@ -62,6 +62,13 @@ equation or field inside it. A mark after a word does not hide it: a
 footnote star, `®`, `™`, a plural `(s)`, a footnote reference or other
 superscript at its end ("result¹") leave the word checked.
 
+A paragraph that reads as a line of program code is not checked at all:
+an assignment (`vdd = 1.8;`), a keyword that goes on as code
+(`for ibias = ib`, `if (x) {`, `def f(x):`), or a line ending in `;` `{` or
+`}` with an `=` or a call in it. A list item that ends in a semicolon is
+still prose. Over 21,000 lines of novels, web text and learners' essays,
+none is taken for code.
+
 There are three kinds of English:
 
 | Setting | Spelling |

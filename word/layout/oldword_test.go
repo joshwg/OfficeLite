@@ -1,13 +1,16 @@
 // oldword_test.go checks the pagination of a long two-column report from
-// Word for Mac: full-page figures under multiple line spacing, a page
-// break at the foot of a full page, and empty paragraphs in a font other
-// than the shaper's first.
+// Word for Mac (Samples/word-tests/Flash-ADC-IEEE-Paper.docx): full-page
+// figures under multiple line spacing, a page break at the foot of a full
+// page, and empty paragraphs in a font other than the shaper's first.
 
 package layout
 
 import (
+	"slices"
 	"testing"
 
+	"officelite/common/gui"
+	"officelite/word/fileio"
 	"officelite/word/model"
 )
 
@@ -119,5 +122,52 @@ func TestLoweredParagraph(t *testing.T) {
 	// line is above the baseline.
 	if want := a.Desc + 13; !near(b.Height, want) {
 		t.Errorf("lowered line %.2f pt tall, want %.2f (descent %.2f + 13)", b.Height, want, a.Desc)
+	}
+}
+
+// The whole paper (Samples/word-tests/Flash-ADC-IEEE-Paper.docx): every
+// equation shows its picture, those Word for Mac stored a PICT with are
+// drawn from it, and the paper lays out on 17 pages as in Word. The page
+// count needs Times New Roman or a font with its metrics (Liberation
+// Serif, Tinos); the test is skipped without one.
+func TestIEEEPaper(t *testing.T) {
+	doc, err := fileio.Open("../../Samples/word-tests/Flash-ADC-IEEE-Paper.docx")
+	if err != nil {
+		t.Skip(err)
+	}
+	fams := []string{"Times New Roman", "Symbol", "Arial", "Courier New"}
+	add := func(f string) {
+		if f != "" && !slices.Contains(fams, f) {
+			fams = append(fams, f)
+		}
+	}
+	equations, vectors := 0, 0
+	doc.Paragraphs(func(p *model.Paragraph) bool {
+		add(p.Mark.Font)
+		for _, r := range p.Runs {
+			add(r.Props.Font)
+			if o := r.Opaque; o != nil && o.Picture != nil {
+				if o.Preview {
+					equations++
+				}
+				if o.Picture.Vector != nil {
+					vectors++
+				}
+			}
+		}
+		return true
+	})
+	if equations != 21 || vectors != 17 {
+		t.Errorf("%d equations shown, %d drawn from a PICT; want 21 and 17", equations, vectors)
+	}
+	lib := gui.NewFontLibrary(gui.DefaultFontDirs()...)
+	if len(lib.Faces("Times New Roman")) == 0 {
+		t.Skip("no Times New Roman or a font with its metrics")
+	}
+	e := New(doc, lib.Shaper(fams...))
+	e.SetShowMarkup(!doc.HideMarkup)
+	e.Layout()
+	if len(e.Pages) != 17 {
+		t.Errorf("%d pages; Word lays the paper out on 17", len(e.Pages))
 	}
 }

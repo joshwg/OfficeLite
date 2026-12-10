@@ -70,10 +70,26 @@ func (r *reader) readHeaders(sects []*node) {
 				if sr, err := parseXML(b); err == nil {
 					hf.EvenOdd = onOff(sr.child("w:evenAndOddHeaders")) == model.On
 					r.doc.TrackChanges = onOff(sr.child("w:trackRevisions")) == model.On
+					r.doc.HideMarkup = hideMarkup(sr.child("w:revisionView"))
 				}
 			}
 		}
 	}
+}
+
+// hideMarkup reports whether a w:revisionView element turns off the
+// marking of tracked changes: markup="0" hides all markup, insDel="0" the
+// insertions and deletions. Each attribute is on when absent.
+func hideMarkup(n *node) bool {
+	if n == nil {
+		return false
+	}
+	for _, a := range []string{"w:markup", "w:insDel"} {
+		if v, ok := n.attrOK(a); ok && !onOffAttr(v) {
+			return true
+		}
+	}
+	return false
 }
 
 // readHF reads one header or footer part, with that part's relationships

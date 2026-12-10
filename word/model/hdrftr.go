@@ -106,7 +106,7 @@ func (d *Document) SubDocument(blocks []Block) *Document {
 		blocks = []Block{&Paragraph{}}
 	}
 	return &Document{Name: d.Name, Styles: d.Styles, Body: blocks, Lists: d.Lists, Section: Section{Page: d.Page},
-		DefaultTabStop: d.DefaultTabStop, SourceFormat: d.SourceFormat, Notes: d.Notes, TrackChanges: d.TrackChanges}
+		DefaultTabStop: d.DefaultTabStop, SourceFormat: d.SourceFormat, Notes: d.Notes, TrackChanges: d.TrackChanges, HideMarkup: d.HideMarkup}
 }
 
 // HFStyleID returns the ID of the "header" (or "footer") style, adding

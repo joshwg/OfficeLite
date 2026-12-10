@@ -629,6 +629,53 @@ func TestRevisionsRoundTrip(t *testing.T) {
 	check("from source", again, false)
 }
 
+// A document whose settings.xml has w:revisionView with markup or insDel
+// off opens with tracked changes not marked, as Word opens it, and the
+// element is still there after a save that rewrites settings.xml.
+func TestRevisionViewRead(t *testing.T) {
+	base := write(t, model.New("x"))
+	withSettings := func(view string) []byte {
+		t.Helper()
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		for name, b := range zipParts(t, base) {
+			if name == "word/settings.xml" {
+				b = bytes.Replace(b, []byte("<w:defaultTabStop"), []byte(view+"<w:defaultTabStop"), 1)
+			}
+			writeZipFile(t, zw, name, b)
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	for _, c := range []struct {
+		view string
+		hide bool
+	}{
+		{"", false},
+		{`<w:revisionView/>`, false},
+		{`<w:revisionView w:markup="1"/>`, false},
+		{`<w:revisionView w:comments="0"/>`, false},
+		{`<w:revisionView w:markup="0"/>`, true},
+		{`<w:revisionView w:markup="false"/>`, true},
+		{`<w:revisionView w:insDel="0"/>`, true},
+	} {
+		if got := mustRead(t, withSettings(c.view)).HideMarkup; got != c.hide {
+			t.Errorf("%q: HideMarkup %v, want %v", c.view, got, c.hide)
+		}
+	}
+	b := mustRead(t, withSettings(`<w:revisionView w:markup="0"/>`))
+	b.TrackChanges = true // saved from the source: settings.xml rewritten
+	out := write(t, b)
+	if s := zipParts(t, out)["word/settings.xml"]; !bytes.Contains(s, []byte(`<w:revisionView w:markup="0"/>`)) {
+		t.Errorf("revisionView lost on save:\n%s", s)
+	}
+	if again := mustRead(t, out); !again.HideMarkup || !again.TrackChanges {
+		t.Errorf("after a save: HideMarkup %v, TrackChanges %v", again.HideMarkup, again.TrackChanges)
+	}
+}
+
 // TestTableStyleRoundTrip saves a table in a built-in style WordLite
 // added, with Total Row on and Banded Rows off: the style's regions and
 // the table's options come back, and the table gets no direct borders

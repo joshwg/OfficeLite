@@ -687,6 +687,11 @@ type Document struct {
 	// TrackChanges is Word's Track Changes: edits are kept as revisions
 	// (see revisions.go).
 	TrackChanges bool
+	// HideMarkup is settings.xml's w:revisionView with markup or insDel
+	// off: the document opens with tracked changes not marked (Word's No
+	// Markup). It only sets how a window first shows the document; the
+	// original settings.xml keeps it when the document is saved.
+	HideMarkup bool
 }
 
 // New returns an empty document with Word's default styles.

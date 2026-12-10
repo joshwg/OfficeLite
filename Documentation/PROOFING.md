@@ -345,7 +345,7 @@ Three measures check that, each a `proofeval` command:
 
 | Measure | Result |
 |---|---|
-| 1,380 correct sentences written to tempt the rules (`testdata/correct.txt`: business and technical prose, acronyms, variables, list items, headings, names, relative clauses, subjunctives) | 29 marked (2.1%): about half use a wrong form to talk about it or are mistakes after all, the rest are false alarms still to cure |
+| 1,382 correct sentences written to tempt the rules (`testdata/correct.txt`: business and technical prose, acronyms, variables, list items, headings, names, relative clauses, subjunctives) | 30 marked (2.2%): about half use a wrong form to talk about it or are mistakes after all, the rest are false alarms still to cure |
 | *The Great Gatsby* and *Pride and Prejudice* (181,678 words) | 3 marks, all period forms (`an union`, `an uniform`) |
 | 1,501 sentences of learners' writing with four human corrections each (JFLEG): each correction applied alone, compared with the human ones | 137 corrections: 116 bring the sentence nearer a human correction (85%), 7 take it further (5%), 14 neither |
 

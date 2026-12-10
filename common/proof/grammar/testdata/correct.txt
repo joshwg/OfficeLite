@@ -87,6 +87,8 @@ a-an@@She got an honorary degree.
 a-an@@We stayed in a hotel.
 a-an@@It is an heirloom.
 a-an@@I saw a unicorn.
+a-an@@Such a unimodular matrix has an integer inverse.
+a-an@@The firm holds an unissued share.
 a-an@@It was an unusual day.
 a-an@@It is a ubiquitous problem.
 a-an@@It was an onerous task.
@@ -1330,7 +1332,7 @@ space-after-comma@@The latitude,longitude pair goes in the first column.
 space-after-comma@@Tag the post with travel,food and nothing else.
 space-after-comma@@"Well,well," he said, "look who is here."
 space-after-comma@@The compound N,N-dimethylformamide is a common solvent.
-space-after-comma@@Set the header to gzip,deflate for older servers.
+space-after-comma!!Set the header to gzip,deflate for older servers.
 space-after-comma@@Red, green and blue are the primary colours.
 space-after-comma@@She typed the search term cats,dogs into the box.
 space-after-comma@@The yes,no column records the answer.

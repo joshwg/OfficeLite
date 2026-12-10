@@ -242,9 +242,12 @@ func repeatedWord(s *Sentence, report func(Issue)) {
 // sound cannot be told from the spelling and so needs a list.
 var (
 	consonantStart = []string{"uni", "unani", "unary", "use", "usa", "usu", "uti", "ute", "uto", "ura", "uri", "ure", "uro", "ubi", "eu", "ew"}
-	vowelStartUni  = []string{"unin", "unim", "unident", "unimp"} // un + i...: uninformed, unimportant
-	vowelStartU    = []string{"un", "up", "um", "ug", "ul", "ud", "urb", "urg", "urn", "ush", "ut", "ult"}
-	vowelStartH    = []string{"hour", "honest", "honor", "honour", "heir"}
+	vowelStartUni  = []string{"unin", "unim", "unident", "unimp", "uniss"} // un + i...: uninformed, unimportant, unissued
+	// Words with uni (you-nee) before letters that vowelStartUni takes as
+	// un + i: unimodal, unimodular, unimolecular, unimorph.
+	consonantUnim = []string{"unimod", "unimol", "unimorph"}
+	vowelStartU   = []string{"un", "up", "um", "ug", "ul", "ud", "urb", "urg", "urn", "ush", "ut", "ult"}
+	vowelStartH   = []string{"hour", "honest", "honor", "honour", "heir"}
 	// Words of which both are said, or of which the spelling misleads.
 	eitherSound = []string{"herb", "histor", "hotel", "homage", "heroic", "habitual", "houri", "onerous", "uku", "uv", "ux"}
 	// Letters whose names start with a vowel sound, for words spelled out.
@@ -302,6 +305,8 @@ func (s *Sentence) vowelSound(i int) (vowel, sure bool) {
 	switch {
 	case hasPrefix(eitherSound):
 		return false, false
+	case hasPrefix(consonantUnim):
+		return false, true
 	case hasPrefix(vowelStartH), hasPrefix(vowelStartUni):
 		return true, true
 	case w == "one" || w == "once" || w == "ones" || w == "oneself" || w == "onetime" || w == "oneness" || strings.HasPrefix(w, "one-"):

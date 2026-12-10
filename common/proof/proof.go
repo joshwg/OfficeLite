@@ -166,7 +166,7 @@ var units = map[string]bool{
 	"Pa": true, "Wb": true, "Wh": true, "VA": true, "var": true, "eV": true, "Hz": true, "Ohm": true,
 	"L": true, "l": true, "rad": true, "sr": true, "lm": true, "lx": true, "Gy": true, "Sv": true, "Bq": true,
 	"b": true, "B": true, "bps": true, "Bps": true, "sps": true, "Sps": true, "flops": true, "FLOPS": true,
-	"dB": true, "dBm": true, "dBc": true, "dBi": true, "dBV": true, "dBFS": true,
+	"dB": true, "dBm": true, "dBc": true, "dBi": true, "dBV": true, "dBW": true, "dBu": true, "dBFS": true, "VAr": true,
 	"bar": true, "atm": true, "Torr": true, "psi": true, "rpm": true, "ppm": true, "ppb": true,
 	"min": true, "h": true, "d": true, "yr": true, "mph": true, "ft": true, "lb": true, "lbs": true, "oz": true,
 }

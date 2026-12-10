@@ -58,7 +58,9 @@ func TestCheck(t *testing.T) {
 		// Unit symbols after a number, and "et al", are correct only there.
 		{"A 10 ns edge, 3.3 mV, 50 kOhm, 2 GSps, a 3-ns delay, 12 dBm and 5 ppm; Murmann et al. found it, but ns, et and al alone are marked, and 10 nx is too.",
 			[]string{"Murmann", "ns", "et", "al", "nx"}},
-		{"Teh formula y=mxx+bq, f(xyzq), µAmpz, Δtq, R&Dq, C\ufffc\ufffc and wrod* stay; teh is marked.", []string{"Teh", "teh"}},
+		{"Teh formula y=mxx+bq, f(xyzq), µAmpz, Δtq, R&Dq, fsq/2 and C\ufffc\ufffc stay; teh is marked.", []string{"Teh", "teh"}},
+		// A mark after a word does not hide a misspelling.
+		{"A wrod* and a recieved® item(s), but item(s) and box(es) are fine.", []string{"wrod", "recieved"}},
 	}
 	for _, tc := range tests {
 		if got := flagged(c, tc.in); !reflect.DeepEqual(got, tc.want) {
@@ -93,7 +95,7 @@ func TestOptions(t *testing.T) {
 	if got, want := flagged(strict, "XYZZY mp33x at exmaple.com 22th 21st 2024 2ND the 1990s IPHONE ١٢٣"), []string{"XYZZY", "mp33x", "exmaple", "22th"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("with nothing ignored: %v, want %v", got, want)
 	}
-	if got := flagged(strict, "y=mxx+bq f(xyzq) wrod*"); got != nil {
+	if got := flagged(strict, "y=mxx+bq f(xyzq) fsq/2"); got != nil {
 		t.Errorf("with nothing ignored, special characters: %v", got)
 	}
 	if got := flagged(checker(t, Options{Lang: EnglishGB}, nil), "colour color organise organize"); !reflect.DeepEqual(got, []string{"color", "organize"}) {

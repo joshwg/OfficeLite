@@ -49,13 +49,15 @@ These are never marked: numbers, correct ordinals (`21st`, `113th`),
 decades (`1990s`), a unit symbol after a number (`10 ns`, `5 mV`, `3 dB`),
 `et al`, and words in other scripts than the Latin one (Привет, 你好).
 
-Nothing with a special character in it is marked, in whole or in part,
-whatever the options: a run of text without spaces that holds a maths,
-currency or other symbol (`y=mx+b`, `Vgs≈Vth`, `Word®`), one of `# % & *`
-(`R&D`, a footnote star), a bracket against a letter (`f(x)`, `word(s)`),
-or a letter of another script (`µA`, `Δt`). In WordLite the same goes for
-a word with part of it in subscript or superscript (C<sub>Hold</sub>) or
-in a symbol font, or with a picture, equation or field inside it.
+Notation is never marked, whatever the options: a word with a maths,
+currency or code symbol against it (`y=mx+b`, `Vgs≈Vth`, `R&D`, `x^2`), a
+bracket opened straight after it (`f(x)`, `H(s)`, `a[i]`), a slash with a
+digit on its other side (`fs/2`, `1/f`), or a letter of another script
+(`µA`, `Δt`). In WordLite the same goes for a word with part of it in
+subscript or in a symbol font (C<sub>Hold</sub>), or with a picture,
+equation or field inside it. A mark after a word does not hide it: a
+footnote star, `®`, `™`, a plural `(s)`, a footnote reference or other
+superscript at its end ("result¹") leave the word checked.
 
 There are three kinds of English:
 

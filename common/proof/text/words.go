@@ -19,7 +19,7 @@ type Word struct {
 	HasDigit   bool   // B2B, mp3, 21st
 	Upper      bool   // all capitals, two letters or more: NASA
 	Literal    bool   // part of an address, file name or identifier
-	Special    bool   // part of a run with a symbol in it: y=mx+b, f(x), R&D, U+FFFC
+	Special    bool   // notation: a symbol against it (y=mx+b, f(x), R&D, fs/2, U+FFFC)
 }
 
 // Words returns the words of s in order. A word is a run of letters and
@@ -35,11 +35,15 @@ type Word struct {
 // (report.docx, example.com, e.g.), a path or an identifier (C:\Users,
 // max_len).
 //
-// Words inside a stretch without spaces that has a special character in
-// it are marked Special (see special): a maths, currency or other symbol,
-// a bracket against a letter, a private-use character (Symbol font) or
-// U+FFFC, which stands for an object or for text in a symbol font or in
-// subscript or superscript.
+// A word that is part of a notation, a formula or code rather than prose
+// is marked Special (see notationAround): one with a maths, currency or
+// code symbol against it (y=mx+b, R&D, $x, x^2), a bracket opened straight
+// after it or closed straight before it (f(x), H(s), a[i]), a slash with
+// a digit on its other side (fs/2, 1/f), a private-use character (Symbol
+// font) or U+FFFC, which stands for an object or for text in a symbol font
+// or in subscript inside a word. A mark after a word leaves it a word: a
+// footnote star, ®, ™, °, a dagger, a plural "(s)" or "(es)", a closing
+// bracket or quotation mark.
 func Words(s string) []Word {
 	var words []Word
 	pos := 0           // character index of the start of the current chunk
@@ -71,7 +75,6 @@ func Words(s string) []Word {
 func appendChunk(words []Word, chunk string, pos int, openQuote bool) ([]Word, bool) {
 	literal := isLiteral(chunk)
 	runes := []rune(chunk)
-	spec := special(runes)
 	for i := 0; i < len(runes); {
 		r := runes[i]
 		// A word starts with a letter or digit: a lone combining mark
@@ -87,7 +90,7 @@ func appendChunk(words []Word, chunk string, pos int, openQuote bool) ([]Word, b
 			continue
 		}
 		start := i
-		w := Word{Literal: literal, Special: spec}
+		w := Word{Literal: literal}
 		letters, uppers := 0, 0
 		for i < len(runes) {
 			r = runes[i]
@@ -113,6 +116,7 @@ func appendChunk(words []Word, chunk string, pos int, openQuote bool) ([]Word, b
 			i++
 		}
 	done:
+		w.Special = notationAround(runes, start, i)
 		w.Start, w.End = pos+start, pos+i
 		w.Text = string(runes[start:i])
 		w.Upper = letters >= 2 && uppers == letters
@@ -154,21 +158,62 @@ func isLiteral(chunk string) bool {
 	return slashes >= 2 || (slashes == 1 && strings.HasPrefix(chunk, "/"))
 }
 
-// special reports whether a run without white space has a character in
-// it that marks it as a formula, a code or a name rather than a word: a
-// maths sign or modifier (= + < > ^ ~ ±), a currency or other symbol ($ €
-// © ° and emoji), one of # % & *, a bracket opened straight after a letter
-// or digit or closed straight before one (f(x), word(s)), a private-use
-// character (a Symbol-font character a file kept as U+F0xx) or U+FFFC.
-func special(runes []rune) bool {
-	for i, r := range runes {
-		switch {
-		case unicode.In(r, unicode.Sm, unicode.Sk, unicode.Sc, unicode.So, unicode.Co),
-			r == '#' || r == '%' || r == '&' || r == '*' || r == '\uFFFC':
-			return true
-		case (r == '(' || r == '[' || r == '{') && i > 0 && isWordRune(runes[i-1]),
-			(r == ')' || r == ']' || r == '}') && i+1 < len(runes) && isWordRune(runes[i+1]):
-			return true
+// notationAround reports whether the word runes[a:b] of a run without
+// white space is part of a notation (see Words).
+func notationAround(runes []rune, a, b int) bool {
+	at := func(i int) rune {
+		if i < 0 || i >= len(runes) {
+			return 0
+		}
+		return runes[i]
+	}
+	before, after := at(a-1), at(b)
+	switch {
+	case notation(before), notation(after):
+		return true
+	case isOpen(before) && isWordRune(at(a-2)): // the x of f(x)
+		return true
+	case isClose(before) && a >= 2: // the b of (a)b
+		return true
+	case isOpen(after) && !pluralMark(runes, a, b): // the f of f(x), the H of H(s)
+		return true
+	case isClose(after) && isWordRune(at(b+1)): // the a of (a)b
+		return true
+	case before == '/' && unicode.IsDigit(at(a-2)), after == '/' && unicode.IsDigit(at(b+1)): // 1/f, fs/2
+		return true
+	}
+	return false
+}
+
+// notation reports whether r is a character of a notation rather than of
+// prose: a maths sign or modifier (= + < > ^ ~ ±), a currency sign, one of
+// # % & _ \, a private-use character (a Symbol-font character a file kept
+// as U+F0xx) or U+FFFC. Marks written after words (® ™ ° * †) are not.
+func notation(r rune) bool {
+	switch {
+	case r == 0:
+		return false
+	case unicode.In(r, unicode.Sm, unicode.Sk, unicode.Sc, unicode.Co):
+		return true
+	}
+	return strings.ContainsRune("#%&_\\\uFFFC", r)
+}
+
+func isOpen(r rune) bool  { return r == '(' || r == '[' || r == '{' }
+func isClose(r rune) bool { return r == ')' || r == ']' || r == '}' }
+
+// pluralMark reports whether the bracket after the word runes[a:b] opens
+// a plural ending, "(s)" or "(es)", at the end of the run: word(s),
+// box(es). After a single letter it is a function's argument: H(s).
+func pluralMark(runes []rune, a, b int) bool {
+	rest := string(runes[b:])
+	if b-a < 2 {
+		return false
+	}
+	for _, m := range []string{"(s)", "(es)", "(S)", "(ES)"} {
+		if strings.HasPrefix(rest, m) {
+			next, _ := utf8.DecodeRuneInString(rest[len(m):])
+			return len(rest) == len(m) || !isWordRune(next)
 		}
 	}
 	return false

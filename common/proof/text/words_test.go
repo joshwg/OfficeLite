@@ -44,22 +44,28 @@ func TestWords(t *testing.T) {
 		{"jo@example.org", []w{{"jo", 0, 2, "l"}, {"example", 3, 10, "l"}, {"org", 11, 14, "l"}}},
 		{"report.docx.", []w{{"report", 0, 6, "l"}, {"docx", 7, 11, "l"}}},
 		{"end. Start", []w{{"end", 0, 3, ""}, {"Start", 5, 10, ""}}},
-		{"max_len", []w{{"max", 0, 3, "l"}, {"len", 4, 7, "l"}}},
-		{`C:\Users\jo`, []w{{"C", 0, 1, "l"}, {"Users", 3, 8, "l"}, {"jo", 9, 11, "l"}}},
+		{"max_len", []w{{"max", 0, 3, "ls"}, {"len", 4, 7, "ls"}}},
+		{`C:\Users\jo`, []w{{"C", 0, 1, "l"}, {"Users", 3, 8, "ls"}, {"jo", 9, 11, "ls"}}},
 		{"/usr/lib usr/lib/x", []w{{"usr", 1, 4, "l"}, {"lib", 5, 8, "l"}, {"usr", 9, 12, "l"}, {"lib", 13, 16, "l"}, {"x", 17, 18, "l"}}},
 		{"www.example.com", []w{{"www", 0, 3, "l"}, {"example", 4, 11, "l"}, {"com", 12, 15, "l"}}},
-		// Special: a symbol anywhere in the run marks all of its words.
+		// Notation: a symbol, a glued bracket or a slash with a digit
+		// against a word makes it Special.
 		{"y=mx+b", []w{{"y", 0, 1, "s"}, {"mx", 2, 4, "s"}, {"b", 5, 6, "s"}}},
-		{"f(x) vs (see) word(s)", []w{{"f", 0, 1, "s"}, {"x", 2, 3, "s"}, {"vs", 5, 7, ""}, {"see", 9, 12, ""},
-			{"word", 14, 18, "s"}, {"s", 19, 20, "s"}}},
-		{"[Smith] R&D Qx#", []w{{"Smith", 1, 6, ""}, {"R", 8, 9, "s"}, {"D", 10, 11, "s"}, {"Qx", 12, 14, "s"}}},
-		{"Vgs≈Vth x^ab ±vdd", []w{{"Vgs", 0, 3, "s"}, {"Vth", 4, 7, "s"}, {"x", 8, 9, "s"}, {"ab", 10, 12, "s"},
-			{"vdd", 14, 17, "s"}}},
-		{"€uro Wordz® °Cfoo", []w{{"uro", 1, 4, "s"}, {"Wordz", 5, 10, "s"}, {"Cfoo", 13, 17, "s"}}},
-		// An object or symbol-font text (U+FFFC) or a kept Symbol-font
-		// character (U+F06D) inside a word, and footnote stars.
-		{"C\ufffc\ufffc m\uf06dA note*", []w{{"C", 0, 1, "s"}, {"m", 4, 5, "s"}, {"A", 6, 7, "s"}, {"note", 8, 12, "s"}}},
-		// Prose punctuation is not special.
+		{"f(x) H(s) a[i] vs (see)", []w{{"f", 0, 1, "s"}, {"x", 2, 3, "s"}, {"H", 5, 6, "s"}, {"s", 7, 8, "s"},
+			{"a", 10, 11, "s"}, {"i", 12, 13, "s"}, {"vs", 15, 17, ""}, {"see", 19, 22, ""}}},
+		{"R&D Qx# $x fs/2 1/f and/or", []w{{"R", 0, 1, "s"}, {"D", 2, 3, "s"}, {"Qx", 4, 6, "s"}, {"x", 9, 10, "s"},
+			{"fs", 11, 13, "s"}, {"2", 14, 15, "d"}, {"1", 16, 17, "d"}, {"f", 18, 19, "s"}, {"and", 20, 23, ""}, {"or", 24, 26, ""}}},
+		{"Vgs≈Vth x^ab ±vdd €uro", []w{{"Vgs", 0, 3, "s"}, {"Vth", 4, 7, "s"}, {"x", 8, 9, "s"}, {"ab", 10, 12, "s"},
+			{"vdd", 14, 17, "s"}, {"uro", 19, 22, "s"}}},
+		// An object or symbol-font text inside a word (U+FFFC), a kept
+		// Symbol-font character (U+F06D).
+		{"C￼￼ mA", []w{{"C", 0, 1, "s"}, {"m", 4, 5, "s"}, {"A", 6, 7, "s"}}},
+		// Marks after a word leave it a word: a footnote star, ®, ™, °,
+		// a dagger, a plural (s) or (es), a closing bracket.
+		{"note* Wordz® Acme™ 90° ref† word(s) box(es) (aside)", []w{{"note", 0, 4, ""}, {"Wordz", 6, 11, ""},
+			{"Acme", 13, 17, ""}, {"90", 19, 21, "d"}, {"ref", 23, 26, ""}, {"word", 28, 32, ""}, {"s", 33, 34, "s"},
+			{"box", 36, 39, ""}, {"es", 40, 42, "s"}, {"aside", 45, 50, ""}}},
+		// Prose punctuation is not notation.
 		{`(well-known), "quoted"; end: 'yes'!`, []w{{"well", 1, 5, ""}, {"known", 6, 11, ""}, {"quoted", 15, 21, ""},
 			{"end", 24, 27, ""}, {"yes", 30, 33, ""}}},
 	}

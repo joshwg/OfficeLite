@@ -104,12 +104,16 @@ About 123,000 words, from the [SCOWL](http://wordlist.aspell.net/) word
 lists (size 60, the size of the standard Hunspell English dictionaries),
 plus two lists of our own: a few dozen recent words
 ([`cmd/proofdata/words-extra.txt`](../cmd/proofdata/words-extra.txt):
-dropdown, tooltip, Wi-Fi) and about 9,900 technical words
+dropdown, tooltip, Wi-Fi) and about 9,600 technical words
 ([`cmd/proofdata/words-technical.txt`](../cmd/proofdata/words-technical.txt))
 from electrical engineering, software, machine learning, mathematics,
 physics, business and finance (comparator, capacitances, tokenizer,
-backpropagation, eigenstate, contango), with unit symbols in mixed case
-(mV, nF, kOhm). Each word is
+backpropagation, eigenstate, contango). The list holds words of prose
+only, never the tokens of a notation: variable and signal names (Vdd),
+keywords (const, posedge), function names (tanh, argmax), commands
+(kubectl) and unit symbols (mV) are left out, and are left alone by the
+checker where their context shows them (code lines, formulas, a unit
+after a number). Each word is
 marked with the kinds of English it belongs to. Frequencies for ordering
 suggestions come from the Google Books Ngram counts, by way of the SymSpell
 frequency list. The sources and their licences are in
@@ -123,7 +127,7 @@ word (a likely typo of it) were left out of the list unless their field
 writes them all the time. With the list, the scores below moved by at most
 half a point and suggestions take about 1 ms longer.
 
-The dictionary is embedded in the program: 428 KB compressed, about 3.5 MB
+The dictionary is embedded in the program: 427 KB compressed, about 3.5 MB
 of memory once loaded and used for suggestions, 30 ms to load on first use.
 The browser build uses the same file.
 

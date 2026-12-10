@@ -124,7 +124,7 @@ func (c *Checker) Check(s string) []Issue {
 	words := text.Words(s)
 	var runes []rune // s as characters, made if a hyphenated word needs it
 	for i, w := range words {
-		if !c.wrong(w) {
+		if !c.wrong(w) || inContext(words, i) {
 			continue
 		}
 		// A word the dictionary only has with its hyphen: Wi-Fi.
@@ -139,6 +139,49 @@ func (c *Checker) Check(s string) []Issue {
 		issues = append(issues, Issue{Start: w.Start, End: w.End, Kind: Spelling, Word: w.Text})
 	}
 	return issues
+}
+
+// inContext reports whether word i is correct only where it stands: a
+// unit symbol written after a number (10 ns, 5 mV, 3 dB) or either half
+// of "et al".
+func inContext(words []text.Word, i int) bool {
+	w := words[i]
+	spaced := func(a, b text.Word) bool { return b.Start == a.End+1 } // one space (or a hyphen: a 3-ns delay) between
+	switch {
+	case i > 0 && spaced(words[i-1], w) && isNumber(words[i-1].Text) && unitSymbol(w.Text):
+		return true
+	case w.Text == "et" || w.Text == "Et":
+		return i+1 < len(words) && spaced(w, words[i+1]) && words[i+1].Text == "al"
+	case w.Text == "al":
+		return i > 0 && spaced(words[i-1], w) && (words[i-1].Text == "et" || words[i-1].Text == "Et")
+	}
+	return false
+}
+
+// units are the unit symbols accepted after a number, with or without an
+// SI prefix (unitPrefixes): SI units and the others engineers write.
+var units = map[string]bool{
+	"m": true, "g": true, "s": true, "A": true, "K": true, "mol": true, "cd": true,
+	"V": true, "W": true, "F": true, "H": true, "J": true, "C": true, "S": true, "T": true, "N": true,
+	"Pa": true, "Wb": true, "Wh": true, "VA": true, "var": true, "eV": true, "Hz": true, "Ohm": true,
+	"L": true, "l": true, "rad": true, "sr": true, "lm": true, "lx": true, "Gy": true, "Sv": true, "Bq": true,
+	"b": true, "B": true, "bps": true, "Bps": true, "sps": true, "Sps": true, "flops": true, "FLOPS": true,
+	"dB": true, "dBm": true, "dBc": true, "dBi": true, "dBV": true, "dBFS": true,
+	"bar": true, "atm": true, "Torr": true, "psi": true, "rpm": true, "ppm": true, "ppb": true,
+	"min": true, "h": true, "d": true, "yr": true, "mph": true, "ft": true, "lb": true, "lbs": true, "oz": true,
+}
+
+// unitPrefixes are the SI prefixes, micro written u as on a keyboard.
+const unitPrefixes = "qryzafpnumcdhkMGTPEZYRQ"
+
+// unitSymbol reports whether w is a unit symbol: a unit, or an SI prefix
+// and a unit (ns, kOhm, GHz, MSps).
+func unitSymbol(w string) bool {
+	if units[w] {
+		return true
+	}
+	return len(w) > 1 && strings.IndexByte(unitPrefixes, w[0]) >= 0 && units[w[1:]] ||
+		strings.HasPrefix(w, "da") && units[w[2:]]
 }
 
 // prefixes are the prefixes that are written with a hyphen before a word

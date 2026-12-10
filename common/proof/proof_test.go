@@ -55,6 +55,9 @@ func TestCheck(t *testing.T) {
 		{"Wi-Fi, WI-FI and a Wi-Fi-enabled dropdown, but not Wi or Fi or wi-fi.", []string{"Wi", "Fi", "wi", "fi"}},
 		// Anything with a special character in it is left alone, whole and
 		// in part: formulas, symbols, objects and symbol-font text (U+FFFC).
+		// Unit symbols after a number, and "et al", are correct only there.
+		{"A 10 ns edge, 3.3 mV, 50 kOhm, 2 GSps, a 3-ns delay, 12 dBm and 5 ppm; Murmann et al. found it, but ns, et and al alone are marked, and 10 nx is too.",
+			[]string{"Murmann", "ns", "et", "al", "nx"}},
 		{"Teh formula y=mxx+bq, f(xyzq), µAmpz, Δtq, R&Dq, C\ufffc\ufffc and wrod* stay; teh is marked.", []string{"Teh", "teh"}},
 	}
 	for _, tc := range tests {

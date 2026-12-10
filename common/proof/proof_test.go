@@ -58,6 +58,9 @@ func TestCheck(t *testing.T) {
 		// Unit symbols after a number, and "et al", are correct only there.
 		{"A 10 ns edge, 3.3 mV, 50 kOhm, 2 GSps, a 3-ns delay, 12 dBm and 5 ppm; Murmann et al. found it, but ns, et and al alone are marked, and 10 nx is too.",
 			[]string{"Murmann", "ns", "et", "al", "nx"}},
+		// Latin phrases: each word only within its phrase, in any case.
+		{"Prima facie, a priori and de facto, the claim is per se valid; mens rea, vis-à-vis and IN VITRO too. But rea, de and facie alone are marked.",
+			[]string{"rea", "de", "facie"}},
 		{"Teh formula y=mxx+bq, f(xyzq), µAmpz, Δtq, R&Dq, fsq/2 and C\ufffc\ufffc stay; teh is marked.", []string{"Teh", "teh"}},
 		// A mark after a word does not hide a misspelling.
 		{"A wrod* and a recieved® item(s), but item(s) and box(es) are fine.", []string{"wrod", "recieved"}},

@@ -142,20 +142,70 @@ func (c *Checker) Check(s string) []Issue {
 }
 
 // inContext reports whether word i is correct only where it stands: a
-// unit symbol written after a number (10 ns, 5 mV, 3 dB) or either half
-// of "et al".
+// unit symbol written after a number (10 ns, 5 mV, 3 dB), or a word of a
+// Latin phrase within that phrase (et al, de facto, mens rea).
 func inContext(words []text.Word, i int) bool {
 	w := words[i]
-	spaced := func(a, b text.Word) bool { return b.Start == a.End+1 } // one space (or a hyphen: a 3-ns delay) between
-	switch {
-	case i > 0 && spaced(words[i-1], w) && isNumber(words[i-1].Text) && unitSymbol(w.Text):
+	if i > 0 && spaced(words[i-1], w) && isNumber(words[i-1].Text) && unitSymbol(w.Text) {
 		return true
-	case w.Text == "et" || w.Text == "Et":
-		return i+1 < len(words) && spaced(w, words[i+1]) && words[i+1].Text == "al"
-	case w.Text == "al":
-		return i > 0 && spaced(words[i-1], w) && (words[i-1].Text == "et" || words[i-1].Text == "Et")
+	}
+	for _, p := range phraseIndex[strings.ToLower(w.Text)] {
+		first := i - p.at
+		if first < 0 || first+len(p.words) > len(words) {
+			continue
+		}
+		match := true
+		for k, pw := range p.words {
+			x := words[first+k]
+			if !strings.EqualFold(x.Text, pw) || k > 0 && !spaced(words[first+k-1], x) {
+				match = false
+				break
+			}
+		}
+		if match {
+			return true
+		}
 	}
 	return false
+}
+
+// spaced reports whether word b follows word a with one character, a
+// space or a hyphen, between them (a 3-ns delay, vis-à-vis).
+func spaced(a, b text.Word) bool { return b.Start == a.End+1 }
+
+// phrases are the Latin and French phrases of English prose whose words
+// the dictionary does not have alone. Each such word is correct only
+// within its phrase, so that "rea" or "de" typed for "are" or "be" is
+// still marked.
+var phrases = []string{
+	"et al", "a fortiori", "a posteriori", "a priori", "ab initio", "ad infinitum", "ad nauseam",
+	"amicus curiae", "bona fide", "bona fides", "bona vacantia", "caveat emptor", "ceteris paribus",
+	"de facto", "de jure", "de minimis", "de novo", "en banc", "ex officio", "ex parte",
+	"forum non conveniens", "in camera", "in limine", "in personam", "in silico", "in toto",
+	"in vitro", "in vivo", "inter alia", "inter vivos", "ipso facto", "mala fide", "mea culpa",
+	"mens rea", "modus operandi", "mutatis mutandis", "nolo contendere", "nunc pro tunc",
+	"obiter dictum", "pari passu", "per annum", "per curiam", "per diem", "per se", "prima facie",
+	"pro bono", "pro forma", "pro rata", "pro se", "quantum meruit", "qui tam", "ratio decidendi",
+	"res ipsa loquitur", "res judicata", "stare decisis", "sub judice", "sub rosa", "sui generis",
+	"terra incognita", "ultra vires", "vis a vis", "vis à vis", "voir dire",
+}
+
+// phraseIndex maps each word of the phrases to where it stands in them.
+var phraseIndex = func() map[string][]phrasePlace {
+	m := map[string][]phrasePlace{}
+	for _, p := range phrases {
+		words := strings.Fields(p)
+		for k, w := range words {
+			m[w] = append(m[w], phrasePlace{words, k})
+		}
+	}
+	return m
+}()
+
+// phrasePlace is a phrase and the place of one of its words in it.
+type phrasePlace struct {
+	words []string
+	at    int
 }
 
 // units are the unit symbols accepted after a number, with or without an

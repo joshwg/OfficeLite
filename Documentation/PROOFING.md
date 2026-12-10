@@ -47,7 +47,10 @@ Three kinds of word are left alone unless the option is turned off:
 
 These are never marked: numbers, correct ordinals (`21st`, `113th`),
 decades (`1990s`), a unit symbol after a number (`10 ns`, `5 mV`, `3 dB`),
-`et al`, and words in other scripts than the Latin one (Привет, 你好).
+Latin phrases of English prose (`et al`, `de facto`, `per se`, `mens rea`,
+`prima facie`: each word only within its phrase, so `rea` typed for `are`
+is still marked), and words in other scripts than the Latin one (Привет,
+你好).
 
 Notation is never marked, whatever the options: a word with a maths,
 currency or code symbol against it (`y=mx+b`, `Vgs≈Vth`, `R&D`, `x^2`), a

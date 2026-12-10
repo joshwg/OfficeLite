@@ -116,6 +116,8 @@ func (r *reader) decodeChp(c *chpInfo, g []byte) {
 			case 2:
 				c.props.Vert = model.VertSub
 			}
+		case sprmCHpsPos:
+			c.props.Position = float64(i16(a)) / 2
 		case sprmCIstd:
 			c.istd = int(u16(a))
 		case sprmCFSpec:

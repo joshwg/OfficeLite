@@ -16,6 +16,10 @@ type Note struct {
 	// Mark is a custom reference mark ("*"); "" numbers the note
 	// automatically.
 	Mark string
+	// MarkFollows is set when the custom mark is not text but the run
+	// after the reference (a symbol-font character, w:sym), which stays a
+	// run of its own: the reference then shows nothing, as in Word.
+	MarkFollows bool
 	// DocxID is the note's w:id in the .docx it was read from, so an
 	// unchanged notes part can be written back as it was.
 	DocxID string
@@ -92,7 +96,7 @@ func (d *Document) NumberNotes() []*Paragraph {
 			k = 1
 		}
 		text := note.Mark
-		if text == "" {
+		if text == "" && !note.MarkFollows {
 			text = FormatNumber(n[k], d.Notes.Format(note.Endnote))
 			n[k]++
 		}

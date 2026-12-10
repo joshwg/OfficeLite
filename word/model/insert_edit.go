@@ -133,7 +133,7 @@ func (e *Editor) PictureAt(p Pos) *Run {
 	p = e.clamp(p)
 	para := e.locs[p.Para].P
 	if i := para.RunAt(p.Off); i >= 0 {
-		if r := &para.Runs[i]; r.Kind == RunOpaque && r.Opaque != nil && r.Opaque.Picture != nil {
+		if r := &para.Runs[i]; r.Kind == RunOpaque && r.Opaque != nil && r.Opaque.Picture != nil && !r.Opaque.Preview {
 			return r
 		}
 	}

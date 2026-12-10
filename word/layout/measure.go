@@ -11,6 +11,7 @@ package layout
 
 import (
 	"image/color"
+	"math"
 	"strings"
 	"unicode"
 
@@ -96,13 +97,22 @@ func (m *measurer) measure(st *TextStyle, s string) *measured {
 		return r
 	}
 	sc := shapeScale(st.Size, measureScale) // shaping is linear: any scale measures the same
+	shaped := s
+	if s == "" {
+		// An empty string (a paragraph mark, an empty paragraph, an object's
+		// line metrics) is shaped by Gio in the shaper's first font, not in
+		// st.Font: Calibri's taller lines on every empty paragraph of a Times
+		// document. A space gives the metrics of the font asked for; it has
+		// no runes to measure, so the width stays 0.
+		shaped = " "
+	}
 	m.shaper.LayoutString(text.Parameters{
 		Font:             st.Font,
 		PxPerEm:          fixed.Int26_6(st.Size * sc * 64),
 		MaxWidth:         word.LayoutUnwrappedWidth,
 		MaxLines:         1,
 		DisableSpaceTrim: true,
-	}, s)
+	}, shaped)
 	i := 0
 	var cluster float64
 	first := true
@@ -214,6 +224,9 @@ func styleOf(rp model.RunProps) *TextStyle {
 		st.Shift = -rp.Size * 0.14
 		st.Size = rp.Size * 0.65
 	}
+	if p := rp.Position; p != 0 && !math.IsNaN(p) && !math.IsInf(p, 0) {
+		st.Shift += max(min(p, word.LayoutMaxPosition), -word.LayoutMaxPosition)
+	}
 	return st
 }
 
@@ -223,6 +236,47 @@ func styleOf(rp model.RunProps) *TextStyle {
 var symbolMap = map[rune]rune{
 	0xF0B7: '•', 0xF0A7: '▪', 0xF06F: '○', 0xF0D8: '➢', 0xF0FC: '✓',
 	0xF076: '❖', 0xF0E8: '➔', 0xF0A8: '□', 0xF06E: '■', 0xF071: '❑',
+}
+
+// symbolLow and symbolHigh are the characters of the Symbol font, which
+// has its own code for each instead of Unicode's: the Greek alphabet on
+// the letters (m is μ, W is Ω) and mathematical signs elsewhere.
+// symbolLow starts at code 0x20 and symbolHigh at 0xA0; U+FFFD is a code
+// with no character.
+var (
+	symbolLow  = []rune(" !\u2200#\u2203%&\u220B()\u2217+,\u2212./0123456789:;<=>?\u2245\u0391\u0392\u03A7\u0394\u0395\u03A6\u0393\u0397\u0399\u03D1\u039A\u039B\u039C\u039D\u039F\u03A0\u0398\u03A1\u03A3\u03A4\u03A5\u03C2\u03A9\u039E\u03A8\u0396[\u2234]\u22A5_\u203E\u03B1\u03B2\u03C7\u03B4\u03B5\u03C6\u03B3\u03B7\u03B9\u03D5\u03BA\u03BB\u03BC\u03BD\u03BF\u03C0\u03B8\u03C1\u03C3\u03C4\u03C5\u03D6\u03C9\u03BE\u03C8\u03B6{|}\u223C")
+	symbolHigh = []rune("\u20AC\u03D2\u2032\u2264\u2044\u221E\u0192\u2663\u2666\u2665\u2660\u2194\u2190\u2191\u2192\u2193\u00B0\u00B1\u2033\u2265\u00D7\u221D\u2202\u2022\u00F7\u2260\u2261\u2248\u2026\u23D0\u23AF\u21B5\u2135\u2111\u211C\u2118\u2297\u2295\u2205\u2229\u222A\u2283\u2287\u2284\u2282\u2286\u2208\u2209\u2220\u2207\u00AE\u00A9\u2122\u220F\u221A\u22C5\u00AC\u2227\u2228\u21D4\u21D0\u21D1\u21D2\u21D3\u25CA\u2329\u00AE\u00A9\u2122\u2211\u239B\u239C\u239D\u23A1\u23A2\u23A3\u23A7\u23A8\u23A9\u23AA\uFFFD\u232A\u222B\u2320\u23AE\u2321\u239E\u239F\u23A0\u23A4\u23A5\u23A6\u23AB\u23AC\u23AD")
+)
+
+// symbolText returns text as it is to be drawn, given the font it is
+// in. Text in the Symbol font is put into Unicode, whether Word stored
+// it by the font's codes (m) or in the private-use range it keeps symbol
+// fonts' characters in (U+F06D): no font has anything to draw there but
+// the old Symbol itself, and today's Symbol goes by Unicode. Other text
+// has only the private-use characters used for bullets translated
+// (mapSymbols).
+func symbolText(s, font string) string {
+	if !strings.EqualFold(font, "Symbol") {
+		return mapSymbols(s)
+	}
+	return strings.Map(func(r rune) rune {
+		if r >= 0xF000 && r <= 0xF0FF {
+			r -= 0xF000
+		}
+		var m rune = 0xFFFD
+		switch {
+		case r >= 0x20 && r < 0x7F:
+			m = symbolLow[r-0x20]
+		case r >= 0xA0 && r < 0xFF:
+			m = symbolHigh[r-0xA0]
+		default:
+			return r
+		}
+		if m == 0xFFFD {
+			return r
+		}
+		return m
+	}, s)
 }
 
 func mapSymbols(s string) string {

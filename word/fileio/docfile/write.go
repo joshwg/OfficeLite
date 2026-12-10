@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"io"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -1040,6 +1041,9 @@ func (w *writer) encRun(g *grpprl, p model.RunProps) {
 		g.b(sprmCIss, 1)
 	case model.VertSub:
 		g.b(sprmCIss, 2)
+	}
+	if hp := math.Round(p.Position * 2); hp != 0 && hp >= math.MinInt16 && hp <= math.MaxInt16 {
+		g.w(sprmCHpsPos, uint16(int16(hp)))
 	}
 }
 

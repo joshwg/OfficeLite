@@ -203,6 +203,10 @@ func parseRPr(kids []*node, th *theme) (model.RunProps, string) {
 			}
 		case "w:shd":
 			p.Shading = shdColor(k, th)
+		case "w:position":
+			if v, err := strconv.ParseFloat(k.attr("w:val"), 64); err == nil {
+				p.Position = v / 2 // half-points
+			}
 		case "w:vertAlign":
 			switch k.attr("w:val") {
 			case "superscript":
@@ -379,6 +383,10 @@ func rPrXML(style string, p model.RunProps, th *theme) string {
 	case model.VertBaseline:
 		vertGen = valXML("vertAlign", "baseline")
 	}
+	var posGen string
+	if p.Position != 0 {
+		posGen = valXML("position", strconv.FormatFloat(math.Round(p.Position*2), 'f', -1, 64))
+	}
 	groups := []propGroup{
 		{[]string{"w:rStyle"}, style == ostyle, valXML("rStyle", style)},
 		{[]string{"w:rFonts"}, p.Font == o.Font, fontsGen},
@@ -394,6 +402,7 @@ func rPrXML(style string, p model.RunProps, th *theme) string {
 		{[]string{"w:shd"}, shd == oshd, shdGen},
 		{[]string{"w:u"}, p.Underline == o.Underline, valXML("u", valByUnderline[p.Underline])},
 		{[]string{"w:vertAlign"}, p.Vert == o.Vert, vertGen},
+		{[]string{"w:position"}, p.Position == o.Position, posGen},
 	}
 	return mergeProps(orig, groups, rPrOrder)
 }
@@ -409,6 +418,9 @@ func parsePPr(kids []*node, th *theme) (model.ParaProps, string) {
 		switch k.name {
 		case "w:pStyle":
 			style = k.attr("w:val")
+		case "w:framePr":
+			f := parseFrame(k)
+			p.Frame = &f
 		case "w:jc":
 			switch k.attr("w:val") {
 			case "left", "start":
@@ -515,6 +527,89 @@ func parsePPr(kids []*node, th *theme) (model.ParaProps, string) {
 }
 
 // eqF compares two optional values: both nil, or both set and equal.
+// frameLengths and frameWords are w:framePr's attributes: lengths in
+// twips, and words kept as they are.
+var frameLengths = []struct {
+	attr string
+	set  model.FrameAttr
+	val  func(*model.Frame) *float64
+}{
+	{"w:w", model.FrameW, func(f *model.Frame) *float64 { return &f.W }},
+	{"w:h", model.FrameH, func(f *model.Frame) *float64 { return &f.H }},
+	{"w:hSpace", model.FrameHSpace, func(f *model.Frame) *float64 { return &f.HSpace }},
+	{"w:vSpace", model.FrameVSpace, func(f *model.Frame) *float64 { return &f.VSpace }},
+	{"w:x", model.FrameX, func(f *model.Frame) *float64 { return &f.X }},
+	{"w:y", model.FrameY, func(f *model.Frame) *float64 { return &f.Y }},
+}
+
+var frameWords = []struct {
+	attr string
+	set  model.FrameAttr
+	val  func(*model.Frame) *string
+}{
+	{"w:hRule", model.FrameHRule, func(f *model.Frame) *string { return &f.HRule }},
+	{"w:wrap", model.FrameWrap, func(f *model.Frame) *string { return &f.Wrap }},
+	{"w:hAnchor", model.FrameHAnchor, func(f *model.Frame) *string { return &f.HAnchor }},
+	{"w:vAnchor", model.FrameVAnchor, func(f *model.Frame) *string { return &f.VAnchor }},
+	{"w:xAlign", model.FrameXAlign, func(f *model.Frame) *string { return &f.XAlign }},
+	{"w:yAlign", model.FrameYAlign, func(f *model.Frame) *string { return &f.YAlign }},
+	{"w:dropCap", model.FrameDropCap, func(f *model.Frame) *string { return &f.DropCap }},
+}
+
+// parseFrame reads a <w:framePr>.
+func parseFrame(k *node) model.Frame {
+	var f model.Frame
+	for _, a := range frameLengths {
+		if v, ok := twipsPt(k.attr(a.attr)); ok {
+			*a.val(&f) = v
+			f.Set |= a.set
+		}
+	}
+	for _, a := range frameWords {
+		if v := k.attr(a.attr); v != "" {
+			*a.val(&f) = v
+			f.Set |= a.set
+		}
+	}
+	if n, err := strconv.Atoi(k.attr("w:lines")); err == nil {
+		f.Lines = max(min(n, 10), 1) // Word's range
+		f.Set |= model.FrameLines
+	}
+	return f
+}
+
+// frameXML writes a <w:framePr> for f ("" for nil).
+func frameXML(f *model.Frame) string {
+	if f == nil {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("<w:framePr")
+	if f.Set&model.FrameDropCap != 0 {
+		b.WriteString(` w:dropCap="` + escAttr(f.DropCap) + `"`)
+	}
+	if f.Set&model.FrameLines != 0 {
+		b.WriteString(` w:lines="` + strconv.Itoa(f.Lines) + `"`)
+	}
+	for _, a := range frameLengths {
+		if f.Set&a.set != 0 {
+			b.WriteString(" " + a.attr + `="` + ptTwips(*a.val(f)) + `"`)
+		}
+	}
+	for _, a := range frameWords {
+		if a.set != model.FrameDropCap && f.Set&a.set != 0 {
+			b.WriteString(" " + a.attr + `="` + escAttr(*a.val(f)) + `"`)
+		}
+	}
+	b.WriteString("/>")
+	return b.String()
+}
+
+// eqFrame reports whether two paragraphs' frames are the same.
+func eqFrame(a, b *model.Frame) bool {
+	return a == nil && b == nil || a != nil && b != nil && *a == *b
+}
+
 func eqF(a, b *float64) bool {
 	if a == nil || b == nil {
 		return a == b
@@ -642,6 +737,7 @@ func pPrXML(style string, p model.ParaProps, mark string, th *theme) string {
 	groups := []propGroup{
 		{[]string{"w:pStyle"}, style == ostyle, valXML("pStyle", style)},
 		{[]string{"w:keepNext"}, p.KeepNext == o.KeepNext, triXML("keepNext", p.KeepNext)},
+		{[]string{"w:framePr"}, eqFrame(p.Frame, o.Frame), frameXML(p.Frame)},
 		{[]string{"w:keepLines"}, p.KeepLines == o.KeepLines, triXML("keepLines", p.KeepLines)},
 		{[]string{"w:pageBreakBefore"}, p.PageBreakBefore == o.PageBreakBefore, triXML("pageBreakBefore", p.PageBreakBefore)},
 		{[]string{"w:widowControl"}, p.WidowControl == o.WidowControl, triXML("widowControl", p.WidowControl)},

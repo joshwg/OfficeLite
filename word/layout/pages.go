@@ -11,6 +11,7 @@ import (
 
 	"officelite/common/colors"
 	"officelite/common/gui"
+	"officelite/common/wmf"
 	"officelite/word"
 	"officelite/word/model"
 )
@@ -81,6 +82,9 @@ type Page struct {
 	// Floats are the floating objects (text boxes, shapes, pictures)
 	// anchored on the page; see float.go.
 	Floats []*FloatBox
+	// frames are the areas of the page's paragraph frames, which text keeps
+	// out of or runs beside like a floating object's (frame.go).
+	frames []keepOut
 }
 
 // TableRowBox is a table row placed on a page: its top and bottom and the
@@ -114,13 +118,18 @@ type Engine struct {
 	LastRelaid   int
 	LastDuration time.Duration
 
-	m      measurer
-	glyphs []text.Glyph
-	adv    []float32
-	styles map[TextStyle]*TextStyle
-	pics   gui.PictureCache // pictures scaled for drawing (picture.go)
-	cache  map[*model.Paragraph]*Para
-	used   map[*model.Paragraph]bool
+	m       measurer
+	glyphs  []text.Glyph
+	adv     []float32
+	styles  map[TextStyle]*TextStyle
+	pics    gui.PictureCache             // pictures scaled for drawing (picture.go)
+	metas   map[*model.Picture]*wmf.Meta // metafile pictures read (wmf.go)
+	vectors map[*model.Picture]*wmf.Meta // pictures' Vector drawings read (wmf.go)
+	cache   map[*model.Paragraph]*Para
+	used    map[*model.Paragraph]bool
+	// framed are the framed paragraphs already placed in this pass: a
+	// frame goes ahead of the paragraph it is anchored to (frame.go).
+	framed map[*model.Paragraph]bool
 	// cellRun is the table style's character formatting for the cell
 	// being laid out (nil outside one) and cellRunKey names it (the
 	// style and the cell's regions) for the paragraph cache.
@@ -172,6 +181,7 @@ type Engine struct {
 	}
 
 	showHidden bool // hidden text is laid out (see marks.go)
+	hideMarkup bool // tracked changes are not marked (see revisions.go)
 	showCodes  bool // fields show their codes, not their results (SetShowFieldCodes)
 }
 
@@ -229,6 +239,7 @@ func (e *Engine) Layout() {
 	e.paraLines = make([][]LineRef, len(e.locs))
 	e.order = e.order[:0]
 	e.used = make(map[*model.Paragraph]bool, len(e.locs))
+	e.framed = map[*model.Paragraph]bool{}
 
 	e.secs = e.Doc.Sections()
 	e.breaks = map[*model.Paragraph]model.SectionBreak{}
@@ -246,15 +257,22 @@ func (e *Engine) Layout() {
 	for bi, b := range body {
 		switch b := b.(type) {
 		case *model.Paragraph:
-			next := 0.0
-			if bi+1 < len(body) && b.Sect == nil {
-				next = e.firstLineHeight(body[bi+1])
+			switch f := e.frameOf(b); {
+			case e.framed[b]: // placed with its frame (frame.go)
+			case f.IsDropCap() && b.Sect == nil && bi+1 < len(body) && e.frameOf(body[bi+1]) == nil:
+				if next, ok := body[bi+1].(*model.Paragraph); ok {
+					e.placeDropCap(b, *f, next)
+					break
+				}
+				fallthrough
+			case f != nil && !f.IsDropCap():
+				e.placeFrames(body, bi, e.y)
+				if !e.framed[b] { // a drop cap with nothing to drop into
+					e.placeFlow(body, bi)
+				}
+			default:
+				e.placeFlow(body, bi)
 			}
-			pl := e.para(b, e.textWidth(), nil)
-			sp := e.spacing(pl, body, bi)
-			pl, ahead := e.wrapLayout(pl, sp) // wrap.go
-			e.placePara(pl, sp, next)
-			e.dropOrphanFloats(ahead)
 			if b.Sect != nil && e.sec+1 < len(e.secs) {
 				e.breaks[b] = e.secs[e.sec+1].Break
 				e.startSection(e.sec + 1)
@@ -294,6 +312,28 @@ func (e *Engine) Layout() {
 		e.LastRelaid += relaid
 	}
 	e.LastDuration = time.Since(start)
+}
+
+// placeFlow places paragraph body[i] in the text flow, after the frames
+// anchored to it (frame.go).
+func (e *Engine) placeFlow(body []model.Block, i int) {
+	b := body[i].(*model.Paragraph)
+	next := 0.0
+	if i+1 < len(body) && b.Sect == nil {
+		next = e.firstLineHeight(body[i+1])
+	}
+	pl := e.para(b, e.textWidth(), nil)
+	sp := e.spacing(pl, body, i)
+	if e.anchoredFrames(body, i) {
+		top := e.y
+		if !e.empty || e.page.Index == 0 || e.hardBreak {
+			top += sp.before
+		}
+		e.placeFrames(body, i+1, top)
+	}
+	pl, ahead := e.wrapLayout(pl, sp) // wrap.go
+	e.placePara(pl, sp, next)
+	e.dropOrphanFloats(ahead)
 }
 
 // colState is the text columns of the section being laid out.
@@ -418,7 +458,7 @@ func (e *Engine) textTop() float64 { return max(math.Abs(e.setup.MarginTop), e.h
 // textBottom is where the body text must end on the page: above the
 // bottom margin (or a footer reaching higher) and the page's footnotes.
 func (e *Engine) textBottom() float64 {
-	return max(e.areaBottom()-e.notes.footH, e.textTop()+72)
+	return max(e.areaBottom()-e.notes.height(e.cols.i), e.textTop()+72)
 }
 
 // areaBottom is the bottom of the text area without the footnotes.
@@ -638,7 +678,7 @@ func (e *Engine) place(pl Placed) {
 		pl.colX = pl.X - pl.Box.Left
 	}
 	pg.Lines = append(pg.Lines, pl)
-	if pl.Box != nil && changedLine(pl.Box.P, pl.Line) {
+	if pl.Box != nil && !e.hideMarkup && changedLine(pl.Box.P, pl.Line) {
 		x := e.textLeft() - word.LayoutChangeBarGap
 		pg.Rules = append(pg.Rules, Rect{x, pl.Y, x + word.LayoutChangeBarWidth, pl.Y + pl.Line.Height})
 	}
@@ -680,7 +720,7 @@ func (e *Engine) placePara(pl *Para, sp paraSpacing, nextFirst float64) {
 		before = 0 // Word drops space before at the top of a page
 	}
 	lines := pl.Lines
-	if !e.empty {
+	if !e.empty && !breaksInside(lines) {
 		need := 0.0
 		if pp.KeepLines.Bool(false) {
 			need = before + topB + pl.Height + botB
@@ -709,7 +749,7 @@ func (e *Engine) placePara(pl *Para, sp paraSpacing, nextFirst float64) {
 		lx0, lx1 := e.textLeft()+l.Left, e.textLeft()+l.Right
 		e.y = e.clearFloats(e.y, l.Height, lx0, lx1)
 		bottom = e.textBottom() - e.footNeed(l)
-		if !e.empty {
+		if !e.empty && !breakOnly(l) {
 			breakHere := e.y+l.Height > bottom+0.01
 			// Widow/orphan control: never leave the first or the last line
 			// of a paragraph alone on a page.
@@ -769,6 +809,34 @@ func (e *Engine) placePara(pl *Para, sp paraSpacing, nextFirst float64) {
 		e.y += botB
 	}
 	e.y += after
+}
+
+// breaksInside reports whether a page or column break ends a line of the
+// paragraph before its last: the paragraph is split there anyway, so
+// Keep lines together and Keep with next cannot hold it on one page.
+func breaksInside(lines []*Line) bool {
+	for _, l := range lines[:max(len(lines)-1, 0)] {
+		if l.PageBreak || l.ColumnBreak {
+			return true
+		}
+	}
+	return false
+}
+
+// breakOnly reports whether a line holds nothing but a page or column
+// break. Word leaves such a line at the foot of a full page or column
+// instead of carrying it to the next one, where it would break again and
+// leave that page empty.
+func breakOnly(l *Line) bool {
+	if !l.PageBreak && !l.ColumnBreak {
+		return false
+	}
+	for k := range l.Items {
+		if it := &l.Items[k]; !it.Kind.isBreak() && !it.St.Hidden && it.W > 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // Tables.

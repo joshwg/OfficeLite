@@ -155,7 +155,7 @@ func (e *Engine) drawLine(ops *op.Ops, pl *Placed, s float64) {
 				e.decorate(ops, it.St, pl.X+it.X, base, it.W, s)
 			}
 		case ItemObject:
-			e.drawObject(ops, it, pl.X+it.X, base, s)
+			e.drawObject(ops, it, pl.X+it.X, objectBase(it, base), s)
 		}
 	}
 }

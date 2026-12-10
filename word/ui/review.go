@@ -22,6 +22,7 @@ const (
 	_
 	revPrev
 	revNext
+	revShowMarkup
 	_
 	revComment
 	revShowComments
@@ -50,19 +51,21 @@ func (d *window) hasRevisions() bool {
 func (d *window) reviewMenu() gui.Menu {
 	none := !d.hasRevisions()
 	return gui.Menu{Label: "Review", Items: []gui.MenuItem{
-		revTrack:        {Label: "Track Changes", Shortcut: "Ctrl+Shift+E", Checked: d.doc.TrackChanges, Tip: "Keep track of the changes made to this document."},
-		1:               {Separator: true},
-		revAccept:       {Label: "Accept", Disabled: none, Tip: "Keep the selected change (or the one at the cursor) and move to the next one."},
-		revAcceptAll:    {Label: "Accept All Changes", Disabled: none, Tip: "Keep every change in the document."},
-		revReject:       {Label: "Reject", Disabled: none, Tip: "Undo the selected change (or the one at the cursor) and move to the next one."},
-		revRejectAll:    {Label: "Reject All Changes", Disabled: none, Tip: "Undo every change in the document."},
-		6:               {Separator: true},
-		revPrev:         {Label: "Previous Change", Disabled: none, Tip: "Go to the previous tracked change."},
-		revNext:         {Label: "Next Change", Disabled: none, Tip: "Go to the next tracked change."},
-		9:               {Separator: true},
+		revTrack:     {Label: "Track Changes", Shortcut: "Ctrl+Shift+E", Checked: d.doc.TrackChanges, Tip: "Keep track of the changes made to this document."},
+		1:            {Separator: true},
+		revAccept:    {Label: "Accept", Disabled: none, Tip: "Keep the selected change (or the one at the cursor) and move to the next one."},
+		revAcceptAll: {Label: "Accept All Changes", Disabled: none, Tip: "Keep every change in the document."},
+		revReject:    {Label: "Reject", Disabled: none, Tip: "Undo the selected change (or the one at the cursor) and move to the next one."},
+		revRejectAll: {Label: "Reject All Changes", Disabled: none, Tip: "Undo every change in the document."},
+		6:            {Separator: true},
+		revPrev:      {Label: "Previous Change", Disabled: none, Tip: "Go to the previous tracked change."},
+		revNext:      {Label: "Next Change", Disabled: none, Tip: "Go to the next tracked change."},
+		revShowMarkup: {Label: "Show Markup", Checked: !d.hideMarkup, Disabled: none && !d.hideMarkup,
+			Tip: "Mark tracked changes in color (inserted text underlined, deleted text struck through), or show the text as it will read once they are all accepted. The changes stay in the document either way."},
+		10:              {Separator: true},
 		revComment:      {Label: "New Comment", Shortcut: "Ctrl+Alt+M", Disabled: d.hf.on, Tip: "Add a note about the selection in the Comments pane."},
 		revShowComments: {Label: "Show Comments", Checked: d.cm.open, Tip: "Show or hide the Comments pane."},
-		12:              {Separator: true},
+		13:              {Separator: true},
 		revSpelling: {Label: "Check Spelling as You Type", Checked: proof.CurrentSettings().Spelling,
 			Tip: "Underline misspelled words in red; right-click one for suggestions. The language and other settings are on File, Info."},
 	}}
@@ -88,12 +91,29 @@ func (d *window) reviewChosen(item int) {
 		d.ed.NextRevision(-1)
 	case revNext:
 		d.ed.NextRevision(1)
+	case revShowMarkup:
+		d.toggleMarkup()
 	case revComment:
 		d.newComment() // comments.go
 	case revShowComments:
 		d.toggleComments()
 	case revSpelling:
 		d.toggleSpelling() // proof.go
+	}
+}
+
+// toggleMarkup shows tracked changes marked (Word's All Markup) or the
+// text as it will read with all of them accepted (No Markup). It is a
+// way of looking at this window, not saved, and changes nothing in the
+// document.
+func (d *window) toggleMarkup() {
+	d.hideMarkup = !d.hideMarkup
+	d.eng.SetShowMarkup(!d.hideMarkup)
+	d.laidOut = -1
+	if d.hideMarkup {
+		d.notice = "Tracked changes are not marked; they are still in the document"
+	} else {
+		d.notice = "Tracked changes are marked"
 	}
 }
 

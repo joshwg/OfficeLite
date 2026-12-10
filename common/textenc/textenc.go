@@ -75,6 +75,16 @@ func Windows1252(b []byte) string {
 	return string(r)
 }
 
+// MacRoman decodes Mac OS Roman text, the 8-bit encoding of classic Mac
+// files (QuickDraw pictures, old Word for Mac documents).
+func MacRoman(b []byte) string {
+	r := make([]rune, len(b))
+	for i, c := range b {
+		r[i] = charmap.Macintosh.DecodeByte(c)
+	}
+	return string(r)
+}
+
 // Latin1 decodes 8-bit "compressed" strings from binary Office formats, which
 // store the low byte of each UTF-16 code unit (i.e. ISO-8859-1).
 func Latin1(b []byte) string {

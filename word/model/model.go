@@ -87,6 +87,11 @@ type RunProps struct {
 	Highlight string // Word highlight name ("yellow"); RRGGBB is read as Shading
 	Shading   string // RRGGBB character shading (w:shd), drawn behind the text
 	Vert      VertAlign
+	// Position raises the text above the baseline (positive) or lowers it
+	// (negative) by this many points without changing its size: Word's
+	// Font > Advanced > Position, w:position. 0 = none or inherited; a
+	// style's position cannot be cancelled by a run (rare in practice).
+	Position float64
 	// DocxXML is the original <w:rPr> content of a run read from .docx, so
 	// the .docx writer can keep properties the model doesn't cover (language,
 	// kerning, complex-script sizes...). Fields above override it where they
@@ -122,6 +127,9 @@ func (p RunProps) Merge(over RunProps) RunProps {
 	}
 	if over.Vert != VertUnset {
 		p.Vert = over.Vert
+	}
+	if over.Position != 0 {
+		p.Position = over.Position
 	}
 	return p
 }
@@ -183,8 +191,85 @@ type ParaProps struct {
 	Tabs         []TabStop
 	List         *ListRef
 	OutlineLevel int // 0 = body text, 1..9 = heading levels (from styles)
+	// Frame puts the paragraph in a frame (w:framePr): positioned on the
+	// page rather than in the flow, with text kept clear of it or running
+	// beside it, or as a drop cap. Consecutive paragraphs with the same
+	// frame share one. Nil: not in a frame.
+	Frame *Frame
 	// DocxXML is the original <w:pPr> content (as RunProps.DocxXML).
 	DocxXML string
+}
+
+// FrameAttr marks which of a Frame's settings a style or paragraph sets.
+type FrameAttr uint16
+
+const (
+	FrameW FrameAttr = 1 << iota
+	FrameH
+	FrameHRule
+	FrameHSpace
+	FrameVSpace
+	FrameWrap
+	FrameHAnchor
+	FrameVAnchor
+	FrameX
+	FrameY
+	FrameXAlign
+	FrameYAlign
+	FrameDropCap
+	FrameLines
+)
+
+// Frame is a paragraph frame, Word's legacy positioned text block
+// (w:framePr): title blocks spanning columns, drop caps, page numbers in
+// headers. A paragraph's frame settings add to its style's, setting by
+// setting, as in Word (a Title paragraph that only says "not beside"
+// keeps its style's width and centering). Lengths are points; the string
+// settings keep their OOXML values.
+type Frame struct {
+	Set            FrameAttr // which settings are given
+	W, H           float64   // size; 0 = as wide or as tall as the text
+	HRule          string    // auto, atLeast, exact: how H applies
+	HSpace, VSpace float64   // distance from the text around it
+	Wrap           string    // auto, notBeside, around, tight, through, none
+	HAnchor        string    // text (the column), margin, page
+	VAnchor        string    // text (the anchor paragraph), margin, page
+	X, Y           float64   // offset from the anchor when not aligned
+	XAlign         string    // left, center, right, inside, outside
+	YAlign         string    // top, center, bottom, inside, outside, inline
+	DropCap        string    // none, drop, margin
+	Lines          int       // a drop cap's height in lines
+}
+
+// Merge returns f with the settings over gives replacing its own.
+func (f Frame) Merge(over Frame) Frame {
+	set := func(a FrameAttr, copy func()) {
+		if over.Set&a != 0 {
+			copy()
+			f.Set |= a
+		}
+	}
+	set(FrameW, func() { f.W = over.W })
+	set(FrameH, func() { f.H = over.H })
+	set(FrameHRule, func() { f.HRule = over.HRule })
+	set(FrameHSpace, func() { f.HSpace = over.HSpace })
+	set(FrameVSpace, func() { f.VSpace = over.VSpace })
+	set(FrameWrap, func() { f.Wrap = over.Wrap })
+	set(FrameHAnchor, func() { f.HAnchor = over.HAnchor })
+	set(FrameVAnchor, func() { f.VAnchor = over.VAnchor })
+	set(FrameX, func() { f.X = over.X })
+	set(FrameY, func() { f.Y = over.Y })
+	set(FrameXAlign, func() { f.XAlign = over.XAlign })
+	set(FrameYAlign, func() { f.YAlign = over.YAlign })
+	set(FrameDropCap, func() { f.DropCap = over.DropCap })
+	set(FrameLines, func() { f.Lines = over.Lines })
+	return f
+}
+
+// IsDropCap reports whether the frame holds a drop cap (in the text or in
+// the margin) rather than a positioned block.
+func (f *Frame) IsDropCap() bool {
+	return f != nil && (f.DropCap == "drop" || f.DropCap == "margin")
 }
 
 // Merge returns p with every property set in over replacing it.
@@ -227,6 +312,14 @@ func (p ParaProps) Merge(over ParaProps) ParaProps {
 	}
 	if over.OutlineLevel != 0 {
 		p.OutlineLevel = over.OutlineLevel
+	}
+	if over.Frame != nil {
+		var f Frame
+		if p.Frame != nil {
+			f = *p.Frame
+		}
+		f = f.Merge(*over.Frame)
+		p.Frame = &f
 	}
 	return p
 }
@@ -389,6 +482,15 @@ type Opaque struct {
 	Look      PictureLook
 	Line      string
 	LineWidth float64
+	// Preview says that Picture is the picture an embedded object (an
+	// equation, a spreadsheet) carries of itself: it is drawn in the
+	// object's place, but it is not a picture to crop, size or replace,
+	// which would leave the picture and lose the object.
+	Preview bool
+	// Symbol says that the content is one character of a symbol font
+	// (Word's Insert Symbol): Text is the character and the run's font
+	// its font. It is laid out as text.
+	Symbol bool
 	// Note is the footnote or endnote this run references (Text is its
 	// mark); NoteMark is set on the mark that starts a note's own text.
 	Note     *Note
@@ -585,6 +687,11 @@ type Document struct {
 	// TrackChanges is Word's Track Changes: edits are kept as revisions
 	// (see revisions.go).
 	TrackChanges bool
+	// HideMarkup is settings.xml's w:revisionView with markup or insDel
+	// off: the document opens with tracked changes not marked (Word's No
+	// Markup). It only sets how a window first shows the document; the
+	// original settings.xml keeps it when the document is saved.
+	HideMarkup bool
 }
 
 // New returns an empty document with Word's default styles.

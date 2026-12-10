@@ -269,3 +269,31 @@ func TestTableDownAndHyphenEnd(t *testing.T) {
 		t.Error("affinity kept after typing")
 	}
 }
+
+// A document saved with Word's No Markup view (model.Document.HideMarkup)
+// opens with Review ▸ Show Markup off; the menu still turns it on, and
+// the next document opened in the window follows its own setting.
+func TestOpenWithMarkupHidden(t *testing.T) {
+	h := newHarness(t)
+	d := h.d
+	if d.hideMarkup || !d.eng.ShowMarkup() {
+		t.Fatal("a new document opens with markup hidden")
+	}
+	doc := model.New("Hidden")
+	doc.HideMarkup = true
+	d.setDoc(doc, d.th.Shaper, nil)
+	if !d.hideMarkup || d.eng.ShowMarkup() {
+		t.Fatalf("HideMarkup document: hideMarkup %v, engine shows markup %v", d.hideMarkup, d.eng.ShowMarkup())
+	}
+	if d.reviewMenu().Items[revShowMarkup].Checked {
+		t.Error("Show Markup is checked")
+	}
+	d.toggleMarkup()
+	if d.hideMarkup || !d.eng.ShowMarkup() {
+		t.Error("Show Markup did not turn markup on")
+	}
+	d.setDoc(model.New("Other"), d.th.Shaper, nil)
+	if d.hideMarkup {
+		t.Error("the next document inherited hidden markup")
+	}
+}

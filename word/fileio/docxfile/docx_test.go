@@ -535,6 +535,48 @@ func TestColumnBreakRoundTrip(t *testing.T) {
 	}
 }
 
+// A paragraph frame (w:framePr) set in WordLite is written and read back
+// with every setting it gives, and only those.
+func TestFrameRoundTrip(t *testing.T) {
+	f := &model.Frame{Set: model.FrameW | model.FrameHSpace | model.FrameWrap | model.FrameHAnchor | model.FrameXAlign | model.FrameY | model.FrameDropCap | model.FrameLines,
+		W: 468, HSpace: 9.35, Wrap: "notBeside", HAnchor: "page", XAlign: "center", Y: 0.05, DropCap: "none", Lines: 2}
+	doc := model.New("x")
+	p := &model.Paragraph{Runs: []model.Run{{Text: "Title"}}}
+	p.Props.Frame = f
+	doc.Body = []model.Block{p, &model.Paragraph{Runs: []model.Run{{Text: "text"}}}}
+	b, err := Read(write(t, doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps := paras(b)
+	if got := ps[0].Props.Frame; got == nil || *got != *f {
+		t.Errorf("frame after a save:\n got %+v\nwant %+v", got, f)
+	}
+	if ps[1].Props.Frame != nil {
+		t.Errorf("unframed paragraph read with frame %+v", ps[1].Props.Frame)
+	}
+}
+
+// A run raised or lowered (Font > Advanced > Position) keeps its position
+// through a save: written as w:position in half-points, also when it was
+// set in WordLite rather than read from a file.
+func TestPositionRoundTrip(t *testing.T) {
+	doc := model.New("x")
+	doc.Body = []model.Block{&model.Paragraph{Runs: []model.Run{
+		{Text: "up", Props: model.RunProps{Position: 3}}, {Text: "down", Props: model.RunProps{Position: -1.5}}, {Text: "level"}}}}
+	b, err := Read(write(t, doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []float64
+	for _, r := range paras(b)[0].Runs {
+		got = append(got, r.Props.Position)
+	}
+	if len(got) != 3 || got[0] != 3 || got[1] != -1.5 || got[2] != 0 {
+		t.Errorf("positions after a save: %v, want [3 -1.5 0]", got)
+	}
+}
+
 // Tracked insertions and deletions are read from w:ins and w:del with
 // their author and date, written back as them (deleted text as
 // w:delText), and Track Changes round-trips through settings.xml, both
@@ -585,6 +627,53 @@ func TestRevisionsRoundTrip(t *testing.T) {
 	b.TrackChanges = false // saved from the source: settings.xml changes
 	again := mustRead(t, write(t, b))
 	check("from source", again, false)
+}
+
+// A document whose settings.xml has w:revisionView with markup or insDel
+// off opens with tracked changes not marked, as Word opens it, and the
+// element is still there after a save that rewrites settings.xml.
+func TestRevisionViewRead(t *testing.T) {
+	base := write(t, model.New("x"))
+	withSettings := func(view string) []byte {
+		t.Helper()
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		for name, b := range zipParts(t, base) {
+			if name == "word/settings.xml" {
+				b = bytes.Replace(b, []byte("<w:defaultTabStop"), []byte(view+"<w:defaultTabStop"), 1)
+			}
+			writeZipFile(t, zw, name, b)
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	for _, c := range []struct {
+		view string
+		hide bool
+	}{
+		{"", false},
+		{`<w:revisionView/>`, false},
+		{`<w:revisionView w:markup="1"/>`, false},
+		{`<w:revisionView w:comments="0"/>`, false},
+		{`<w:revisionView w:markup="0"/>`, true},
+		{`<w:revisionView w:markup="false"/>`, true},
+		{`<w:revisionView w:insDel="0"/>`, true},
+	} {
+		if got := mustRead(t, withSettings(c.view)).HideMarkup; got != c.hide {
+			t.Errorf("%q: HideMarkup %v, want %v", c.view, got, c.hide)
+		}
+	}
+	b := mustRead(t, withSettings(`<w:revisionView w:markup="0"/>`))
+	b.TrackChanges = true // saved from the source: settings.xml rewritten
+	out := write(t, b)
+	if s := zipParts(t, out)["word/settings.xml"]; !bytes.Contains(s, []byte(`<w:revisionView w:markup="0"/>`)) {
+		t.Errorf("revisionView lost on save:\n%s", s)
+	}
+	if again := mustRead(t, out); !again.HideMarkup || !again.TrackChanges {
+		t.Errorf("after a save: HideMarkup %v, TrackChanges %v", again.HideMarkup, again.TrackChanges)
+	}
 }
 
 // TestTableStyleRoundTrip saves a table in a built-in style WordLite

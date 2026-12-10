@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"officelite/common/opc"
+	"officelite/common/pict"
+	"officelite/common/wmf"
 	"officelite/word/model"
 )
 
@@ -668,9 +670,16 @@ func (r *reader) runToken(rn *node, span *model.Span) token {
 	for i := 0; i < len(tok.runs); i++ {
 		if o := tok.runs[i].Opaque; o != nil && o.Note != nil && o.Note.Mark == customMark {
 			o.Note.Mark = "*"
-			if i+1 < len(tok.runs) && tok.runs[i+1].Kind == model.RunText {
-				o.Note.Mark = tok.runs[i+1].Text
-				tok.runs = append(tok.runs[:i+1], tok.runs[i+2:]...)
+			if i+1 < len(tok.runs) {
+				switch next := tok.runs[i+1]; {
+				case next.Kind == model.RunText:
+					o.Note.Mark = next.Text
+					tok.runs = append(tok.runs[:i+1], tok.runs[i+2:]...)
+				case next.Opaque != nil && next.Opaque.Symbol:
+					// A symbol character (often the Symbol font's space, so
+					// that the note has no visible mark) stays as it is.
+					o.Note.Mark, o.Note.MarkFollows = "", true
+				}
 			}
 		}
 	}
@@ -746,11 +755,25 @@ func (r *reader) describe(k *node, run *model.Run) {
 		run.Text = "[picture]"
 		if k.name == "w:object" {
 			run.Text = "[object]"
-			if w, ok := twipsPt(k.attr("w:dxaOrig")); ok {
-				o.Width = w
+			if ole := k.find("o:OLEObject"); ole != nil && strings.HasPrefix(ole.attr("ProgID"), "Equation") {
+				run.Text = "[equation]"
 			}
-			if h, ok := twipsPt(k.attr("w:dyaOrig")); ok {
-				o.Height = h
+			// The size it is shown at (the shape's), or else the size
+			// it was made at.
+			if r.vmlSize(k, run); o.Width == 0 {
+				if w, ok := twipsPt(k.attr("w:dxaOrig")); ok {
+					o.Width = w
+				}
+				if h, ok := twipsPt(k.attr("w:dyaOrig")); ok {
+					o.Height = h
+				}
+			}
+			// An embedded object carries a picture of itself, which is
+			// what Word shows until the object is opened.
+			if im := k.find("v:imagedata"); im != nil {
+				if o.Picture = r.vmlPicture(im); o.Picture != nil {
+					o.Preview = true
+				}
 			}
 		}
 		if k.find("v:imagedata") == nil && k.name == "w:pict" {
@@ -762,7 +785,7 @@ func (r *reader) describe(k *node, run *model.Run) {
 		r.vmlSize(k, run)
 		if run.Text == "[picture]" {
 			if im := k.find("v:imagedata"); im != nil {
-				o.Picture = r.picture(im.attr("r:id"))
+				o.Picture = r.vmlPicture(im)
 			}
 		}
 		if o.Picture == nil {
@@ -780,6 +803,7 @@ func (r *reader) describe(k *node, run *model.Run) {
 			r.warn(warnComments)
 		}
 	case "w:sym":
+		o.Symbol = true
 		if v, err := strconv.ParseUint(k.attr("w:char"), 16, 32); err == nil {
 			if v < 0x100 && v >= 0x20 {
 				v += 0xF000
@@ -1515,8 +1539,32 @@ func (r *reader) picture(id string) *model.Picture {
 		return nil
 	}
 	pic := &model.Picture{Data: data, Ext: model.PictureExt(part), Name: path.Base(part)}
-	if !pic.Decodable() {
-		return nil // EMF, WMF...: a placeholder
+	if !pic.Decodable() && !wmf.Drawable(data) && !pict.Drawable(data) {
+		return nil // EMF...: a placeholder (WMF and PICT are drawn by word/layout)
 	}
 	return pic
+}
+
+// vmlPicture reads the picture of a v:imagedata: its r:id image, with
+// the QuickDraw picture Word for Mac adds beside it (r:pict) as the
+// picture's Vector when package pict draws it whole, so that it is shown
+// sharp. A PICT with no r:id image is the picture itself.
+func (r *reader) vmlPicture(im *node) *model.Picture {
+	pic := r.picture(im.attr("r:id"))
+	vec := r.picture(im.attr("r:pict"))
+	switch {
+	case vec == nil || !pictWhole(vec.Data):
+		return pic
+	case pic == nil:
+		return vec
+	}
+	pic.Vector = vec.Data
+	return pic
+}
+
+// pictWhole reports whether data is a QuickDraw picture that package
+// pict draws whole (no bitmap in it that it would leave out).
+func pictWhole(data []byte) bool {
+	m, err := pict.Parse(data)
+	return err == nil && len(m.Ops) > 0 && !m.Partial
 }

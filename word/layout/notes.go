@@ -9,7 +9,9 @@ import (
 // Footnotes and endnotes. A footnote goes at the bottom of the text area
 // of the page whose line references it, under a separator line; the body
 // text ends higher to make room (a line whose footnotes don't fit moves
-// to the next page with them). Endnotes follow the last section's text,
+// to the next page with them). In a section of several columns, as in
+// Word, a footnote goes at the foot of the column referencing it, as wide
+// as the column, and only that column ends higher. Endnotes follow the last section's text,
 // under a separator. The notes' lines are kept in bands (Page.Notes) like
 // headers' (their Placed.Para doesn't index the body).
 
@@ -18,7 +20,8 @@ const separatorWidth = 144
 
 type noteState struct {
 	foot  []*model.Note // footnotes on the page being filled
-	footH float64       // the height of their area (0 without)
+	col   []int         // the column each one's reference is in
+	footH []float64     // per column, the height of its notes' area (0 without)
 	sep   *model.Paragraph
 	end   *Band // the endnote band of the page being filled
 }
@@ -55,15 +58,16 @@ func (e *Engine) noteFlow(n *model.Note, width float64) *flow {
 // what the page's footnotes take already.
 func (e *Engine) footNeed(l *Line) float64 {
 	need := 0.0
+	col := e.cols.i
 	for k := range l.Items {
 		it := &l.Items[k]
 		if it.Kind != ItemObject || it.Obj == nil || it.Obj.Note == nil || it.Obj.Note.Endnote || e.onPage(it.Obj.Note) {
 			continue
 		}
-		if len(e.notes.foot) == 0 && need == 0 {
+		if e.notes.height(col) == 0 && need == 0 {
 			need += e.sepHeight()
 		}
-		need += e.noteFlow(it.Obj.Note, e.areaWidth()).height
+		need += e.noteFlow(it.Obj.Note, e.textWidth()).height
 	}
 	return need
 }
@@ -82,11 +86,29 @@ func (e *Engine) addFootnote(n *model.Note) {
 	if e.onPage(n) {
 		return
 	}
-	if len(e.notes.foot) == 0 {
-		e.notes.footH += e.sepHeight()
+	col := e.cols.i
+	for len(e.notes.footH) <= col {
+		e.notes.footH = append(e.notes.footH, 0)
+	}
+	if e.notes.footH[col] == 0 {
+		e.notes.footH[col] += e.sepHeight()
 	}
 	e.notes.foot = append(e.notes.foot, n)
-	e.notes.footH += e.noteFlow(n, e.areaWidth()).height
+	e.notes.col = append(e.notes.col, col)
+	e.notes.footH[col] += e.noteFlow(n, e.textWidth()).height
+}
+
+// height is the height of the footnote area at the foot of column col.
+func (s *noteState) height(col int) float64 {
+	if col < len(s.footH) {
+		return s.footH[col]
+	}
+	return 0
+}
+
+// reset empties the footnotes when a page is done.
+func (s *noteState) reset() {
+	s.foot, s.col, s.footH, s.end = nil, nil, nil, nil
 }
 
 // finishPage puts the footnotes of the page being filled at the bottom
@@ -94,23 +116,34 @@ func (e *Engine) addFootnote(n *model.Note) {
 func (e *Engine) finishPage() {
 	pg := e.page
 	if pg == nil || len(e.notes.foot) == 0 {
-		e.notes.foot, e.notes.footH, e.notes.end = nil, 0, nil
+		e.notes.reset()
 		return
 	}
-	left, w := e.marginLeft(), e.areaWidth()
-	y := e.areaBottom() - e.notes.footH
-	b := &Band{Top: y}
-	e.separator(b, left, y)
-	y += e.sepHeight()
-	for _, n := range e.notes.foot {
-		f := e.noteFlow(n, w)
-		addFlow(b, f, left, y)
-		e.placeNote(n, w, whole(pg.Index, left, y, Rect{left, y, left + w, y + f.height}))
-		y += f.height
+	for col, h := range e.notes.footH {
+		if h == 0 {
+			continue
+		}
+		left, w := e.marginLeft(), e.areaWidth()
+		if col < len(e.cols.x) {
+			left, w = left+e.cols.x[col], e.cols.w[col]
+		}
+		y := e.areaBottom() - h
+		b := &Band{Top: y}
+		e.separator(b, left, y)
+		y += e.sepHeight()
+		for k, n := range e.notes.foot {
+			if e.notes.col[k] != col {
+				continue
+			}
+			f := e.noteFlow(n, w)
+			addFlow(b, f, left, y)
+			e.placeNote(n, w, whole(pg.Index, left, y, Rect{left, y, left + w, y + f.height}))
+			y += f.height
+		}
+		b.Bottom = y
+		pg.Notes = append(pg.Notes, b)
 	}
-	b.Bottom = y
-	pg.Notes = append(pg.Notes, b)
-	e.notes.foot, e.notes.footH, e.notes.end = nil, 0, nil
+	e.notes.reset()
 }
 
 // marginLeft is the left edge of the page's text area.

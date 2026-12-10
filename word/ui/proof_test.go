@@ -277,23 +277,30 @@ func TestSpellingTrackedDeletion(t *testing.T) {
 // TestSpellingSpecialText checks that a word with part of it in
 // subscript, superscript or a symbol font (C with Hold below it, Symbol
 // "m" for µ) is not marked, whole or in part, while the words around it
-// are checked as usual.
+// are checked as usual, and so is a word with a superscript or a
+// footnote reference after it.
 func TestSpellingSpecialText(t *testing.T) {
 	h := spellHarness(t)
 	p := &model.Paragraph{Runs: []model.Run{
 		{Text: "Teh capacitor C"},
 		{Text: "Hold", Props: model.RunProps{Vert: model.VertSub}},
 		{Text: " and Vinqx"},
-		{Text: "zz", Props: model.RunProps{Vert: model.VertSuper}},
+		{Text: "zz", Props: model.RunProps{Vert: model.VertSub}},
 		{Text: " carry 5 "},
 		{Text: "m", Props: model.RunProps{Font: "Symbol"}},
-		{Text: "Aqz, but wrold is marked."},
+		{Text: "Aqz, but wrold is marked, and so are recieved"},
+		{Text: "12", Props: model.RunProps{Vert: model.VertSuper}},
+		{Text: " and notd"},
+		{Kind: model.RunOpaque, Text: "\uFFFC"}, // a footnote reference
+		{Text: ", while x"},
+		{Text: "2", Props: model.RunProps{Vert: model.VertSuper}},
+		{Text: "qy is notation."},
 	}}
 	var got []string
 	for _, is := range h.d.spellIssues(p) {
 		got = append(got, is.word)
 	}
-	if want := []string{"Teh", "wrold"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"Teh", "wrold", "recieved", "notd"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("marked %v, want %v", got, want)
 	}
 }

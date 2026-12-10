@@ -107,10 +107,14 @@ func visibleText(p *Paragraph) ([]rune, []int) {
 // field is U+FFFC, a tab or break is white space. So is every character
 // in subscript or superscript or in a symbol font (C with Hold below it,
 // Symbol-font Greek): it is not a letter of a word, and the checker
-// leaves alone a word with U+FFFC in it.
+// leaves alone a word with U+FFFC in it. But superscript or an object
+// (a footnote reference, a field) at the end of a word is a mark after
+// it, not part of it: it becomes spaces, so that "result" in result¹ is
+// checked.
 func ProofText(p *Paragraph) ([]rune, []int) {
 	all := []rune(p.Text())
 	text, offs := make([]rune, 0, len(all)), make([]int, 0, len(all))
+	mark := make([]bool, 0, len(all)) // superscript or an object: a mark if it ends a word
 	off := 0
 	for i := range p.Runs {
 		r := &p.Runs[i]
@@ -118,6 +122,7 @@ func ProofText(p *Paragraph) ([]rune, []int) {
 		skip := r.Kind == RunOpaque && r.Text == "" || r.Rev != nil && r.Rev.Kind == RevDelete
 		blank := r.Props.Hidden == On || strings.Contains(r.Props.DocxXML, "<w:noProof")
 		object := r.Props.Vert == VertSuper || r.Props.Vert == VertSub || SymbolFont(r.Props.Font)
+		markable := r.Kind == RunOpaque || r.Props.Vert == VertSuper && !SymbolFont(r.Props.Font)
 		for k := off; k < off+n && !skip; k++ {
 			c := all[k]
 			switch {
@@ -128,8 +133,28 @@ func ProofText(p *Paragraph) ([]rune, []int) {
 			}
 			text = append(text, c)
 			offs = append(offs, k)
+			mark = append(mark, markable && c == '\uFFFC')
 		}
 		off += n
+	}
+	// A mark straight after a letter, with no letter or digit after it,
+	// ends the word: blank it, so the word is checked (result\u00B9), while
+	// x\u00B2y stays notation.
+	for i := 0; i < len(text); {
+		if !mark[i] || i == 0 || !unicode.IsLetter(text[i-1]) {
+			i++
+			continue
+		}
+		j := i
+		for j < len(text) && mark[j] {
+			j++
+		}
+		if j == len(text) || !unicode.IsLetter(text[j]) && !unicode.IsDigit(text[j]) {
+			for k := i; k < j; k++ {
+				text[k] = ' '
+			}
+		}
+		i = j
 	}
 	return text, offs
 }

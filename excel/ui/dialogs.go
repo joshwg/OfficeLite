@@ -151,8 +151,8 @@ func (a *App) insertDialogInput(gtx layout.Context) {
 			if !ok {
 				break
 			}
-			if e, ok := ev.(key.Event); ok && e.State == key.Press {
-				d.key = -1
+			if e, ok := ev.(key.Event); ok && e.State == key.Press && !a.ui.Spell.Close() {
+				d.key = -1 // Esc closes the note's spelling menu first
 			}
 		}
 	}

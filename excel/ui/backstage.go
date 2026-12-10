@@ -494,6 +494,7 @@ func (a *App) infoPage() []layout.Widget {
 	}
 	rows = append(rows, a.back.AutoRecoverRows(th)...)
 	rows = append(rows, a.back.AutoSaveRows(th, ".xlsx")...)
+	rows = append(rows, a.back.ProofingRows(th)...)
 	rows = append(rows, th.Heading("About"),
 		th.Paragraph(version.String()+" · "+appName+" · MIT License", gui.MutedText))
 	return rows

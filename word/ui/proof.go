@@ -16,16 +16,16 @@ import (
 
 	"gioui.org/layout"
 
-	"officelite/common/colors"
 	"officelite/common/gui"
+	"officelite/common/limits"
 	"officelite/common/proof"
 	"officelite/word"
 	wl "officelite/word/layout"
 	"officelite/word/model"
 )
 
-// spellColor is the underline's red, Word's.
-var spellColor = colors.RGB(0xE81123)
+// spellColor is the underline's red.
+var spellColor = gui.SpellColor
 
 // spellRange is one misspelled word of a paragraph: the caret offsets
 // [a, b) and the word.
@@ -172,7 +172,7 @@ func (d *window) drawSpelling(gtx layout.Context, eng *wl.Engine, cpg *wl.Page, 
 }
 
 // spellMenu adds a misspelled word's commands to the context menu being
-// built, before the others: up to UISpellMenuSuggestions corrections,
+// built, before the others: up to limits.SpellMenuSuggestions corrections,
 // Ignore All and Add to Dictionary.
 func (d *window) spellMenu(add func(gui.MenuItem, func())) {
 	para, is, ok := d.spellIssueAt()
@@ -181,8 +181,8 @@ func (d *window) spellMenu(add func(gui.MenuItem, func())) {
 		return
 	}
 	suggestions := c.Suggest(is.word)
-	if len(suggestions) > word.UISpellMenuSuggestions {
-		suggestions = suggestions[:word.UISpellMenuSuggestions]
+	if len(suggestions) > limits.SpellMenuSuggestions {
+		suggestions = suggestions[:limits.SpellMenuSuggestions]
 	}
 	p := d.ed.Para(para)
 	for _, sug := range suggestions {

@@ -587,6 +587,12 @@ on screen, `common/pdf` for printing).
 - The title shows `•` while there are unsaved changes; closing the window
   then asks to save.
 
+Spelling is checked while an entry is typed: misspelled words get a red
+wavy underline in the cell and in the formula bar, and a right-click on
+one offers corrections, Ignore All and Add to Dictionary. Formulas are not
+checked. Notes, comments and chart titles are checked the same way. The
+settings are on File ▸ Info; see [PROOFING.md](./PROOFING.md).
+
 ### Mouse
 
 - Right-click menus. ExcelLite: cells (cut/copy/paste and paste values,

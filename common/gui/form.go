@@ -95,6 +95,13 @@ func (th *Theme) Radio(e *widget.Enum, key, label string) layout.Widget {
 // TextField draws an editor in a bordered box w wide (at most the
 // available width) and lines tall; hint shows while it is empty.
 func TextField(gtx layout.Context, th *Theme, ed *widget.Editor, w unit.Dp, lines int, hint string) layout.Dimensions {
+	return SpellTextField(gtx, th, ed, nil, w, lines, hint)
+}
+
+// SpellTextField is TextField for a box of prose (a comment, a note):
+// with sp, the box's own SpellField, its misspelled words are underlined
+// and corrected on right-click (spellfield.go).
+func SpellTextField(gtx layout.Context, th *Theme, ed *widget.Editor, sp *SpellField, w unit.Dp, lines int, hint string) layout.Dimensions {
 	pw := min(gtx.Dp(w), gtx.Constraints.Max.X)
 	h := gtx.Dp(unit.Dp(8 + 18*lines))
 	border := ChromeLine
@@ -112,6 +119,9 @@ func TextField(gtx layout.Context, th *Theme, ed *widget.Editor, w unit.Dp, line
 	e.TextSize = 13
 	e.HintColor = MutedText
 	e.Layout(g)
+	if sp != nil {
+		sp.Layout(gtx, th, ed, g.Constraints.Max, true)
+	}
 	off.Pop()
 	cs.Pop()
 	return layout.Dimensions{Size: image.Pt(pw, h)}

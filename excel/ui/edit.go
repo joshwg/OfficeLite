@@ -41,10 +41,13 @@ type cellEditor struct {
 	sheet, row, col int
 	orig            string // the text when editing started
 	cell, bar       widget.Editor
-	focus           *widget.Editor // editor to focus at the next frame
-	barText         string         // what bar shows while not editing
-	point           refPoint       // the reference last put in by pointing (mouse.go)
-	checked         bool           // the entry passed its validation alert (validation.go)
+	// The spelling of the entry, in the cell and in the formula bar. A
+	// formula is not checked.
+	cellSpell, barSpell gui.SpellField
+	focus               *widget.Editor // editor to focus at the next frame
+	barText             string         // what bar shows while not editing
+	point               refPoint       // the reference last put in by pointing (mouse.go)
+	checked             bool           // the entry passed its validation alert (validation.go)
 }
 
 // editSelection is the translucent color of selected text in the editors.
@@ -292,6 +295,7 @@ func (a *App) syncEditors() {
 func (a *App) layoutCellEditor(gtx layout.Context, v *render.View) {
 	ed := &a.ed
 	if !ed.active || ed.sheet != a.active {
+		ed.cellSpell.Reset()
 		return
 	}
 	a.syncEditors()
@@ -299,6 +303,7 @@ func (a *App) layoutCellEditor(gtx layout.Context, v *render.View) {
 	if !ok {
 		// Scrolled out of view: keep the editor (and its focus) alive,
 		// invisibly.
+		ed.cellSpell.Reset()
 		cs := clip.Rect{}.Push(gtx.Ops)
 		g := gtx
 		g.Constraints = layout.Exact(image.Pt(1, 1))
@@ -378,8 +383,45 @@ func (a *App) layoutCellEditor(gtx layout.Context, v *render.View) {
 	}
 	off := op.Offset(image.Pt(inner.Min.X, y)).Push(gtx.Ops)
 	ed.cell.Layout(g, a.shaper, fnt, size, gui.Material(gtx.Ops, st.Font.Color), gui.Material(gtx.Ops, editSelection))
+	a.spellHooks()
+	ed.cellSpell.Layout(gtx, a.ui, &ed.cell, g.Constraints.Max, !isFormulaEntry(ed.cell.Text()))
 	off.Pop()
 	cs.Pop()
+}
+
+// spellHooks ties the entry's two spelling fields to its two editors,
+// which show one text: a correction goes into the editor it was asked
+// for in, which becomes the one being typed in, and the word being typed
+// is the one at the caret of whichever editor has it.
+func (a *App) spellHooks() {
+	ed := &a.ed
+	if ed.cellSpell.Before != nil {
+		return
+	}
+	typing := func() (int, bool) {
+		cur := &ed.cell
+		if ed.inBar {
+			cur = &ed.bar
+		}
+		start, end := cur.Selection()
+		return end, start == end
+	}
+	ed.cellSpell.Caret, ed.barSpell.Caret = typing, typing
+	ed.cellSpell.Before = func() { ed.inBar, ed.focus = false, &ed.cell }
+	ed.barSpell.Before = func() { ed.inBar, ed.focus = true, &ed.bar }
+}
+
+// isFormulaEntry reports whether an entry being typed is a formula, by
+// the rule that decides it when the entry is committed (edit.ParseInput):
+// an entry starting with =, or with + or - when what follows is a
+// formula. A formula is not prose, and neither is one still being typed
+// that does not parse yet.
+func isFormulaEntry(s string) bool {
+	if len(s) < 2 || !strings.ContainsRune("=+-", rune(s[0])) {
+		return false
+	}
+	in, err := edit.ParseInput(s, false)
+	return err != nil || in.Formula != ""
 }
 
 // layoutBarEditor lays out the formula bar's editor in an area w×h. When
@@ -404,6 +446,10 @@ func (a *App) layoutBarEditor(gtx layout.Context, content string, w, h int) {
 	cs := clip.Rect{Max: image.Pt(w, h)}.Push(gtx.Ops)
 	off := op.Offset(image.Pt(0, max((h-d.Size.Y)/2, 0))).Push(gtx.Ops)
 	call.Add(gtx.Ops)
+	// Only an entry being typed is checked, not the content shown for
+	// the active cell.
+	a.spellHooks()
+	ed.barSpell.Layout(gtx, a.ui, &ed.bar, d.Size, ed.active && !isFormulaEntry(ed.bar.Text()))
 	off.Pop()
 	cs.Pop()
 }

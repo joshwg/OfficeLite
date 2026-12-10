@@ -40,6 +40,7 @@ var (
 // the text is the new post, and base the thread being replied to.
 type noteDialog struct {
 	ed              widget.Editor
+	spell           gui.SpellField // ed's spelling
 	sheet, row, col int
 	existing        bool
 	author          string
@@ -186,7 +187,7 @@ func (a *App) layoutNoteDialog(gtx layout.Context, k int) {
 				return layout.Inset{Bottom: 6}.Layout(gtx, a.ui.Label(13, d.author+":", chromeText, font.Bold).Layout)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return gui.TextField(gtx, a.ui, &d.ed, 380, 6, "Type the note")
+				return gui.SpellTextField(gtx, a.ui, &d.ed, &d.spell, 380, 6, "Type the note")
 			}),
 		)
 	}
@@ -263,7 +264,7 @@ func (a *App) layoutCommentDialog(gtx layout.Context, k int, del, resolve bool) 
 				})
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return gui.TextField(gtx, a.ui, &d.ed, 380, 4, hint)
+				return gui.SpellTextField(gtx, a.ui, &d.ed, &d.spell, 380, 4, hint)
 			}),
 		)
 	}

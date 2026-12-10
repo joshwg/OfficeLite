@@ -243,7 +243,8 @@ func (d *window) layout(gtx layout.Context) {
 	if d.lossy.Visible {
 		d.lossyLayout(gtx)
 	}
-	d.lockLayout(gtx) // lock.go
+	d.lockLayout(gtx)            // lock.go
+	d.th.Spell.Layout(gtx, d.th) // the text boxes' spelling menu, over everything
 	d.updateTitle()
 }
 
@@ -291,6 +292,9 @@ func (d *window) globalKeys(gtx layout.Context) {
 		e, ok := ev.(key.Event)
 		if !ok || e.State != key.Press {
 			continue
+		}
+		if e.Name == key.NameEscape && d.th.Spell.Close() {
+			continue // Esc closed a text box's spelling menu, and nothing else
 		}
 		switch e.Name {
 		case "O", "S", "P", key.NameF12:

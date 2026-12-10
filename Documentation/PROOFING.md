@@ -4,11 +4,12 @@ OfficeLite has a spelling checker of its own. It works offline: the
 dictionary is inside the program, nothing is sent anywhere, and there is no
 service behind it.
 
-WordLite checks spelling as you type. ExcelLite and the small text boxes
-(comments, find, dialogs) come next, and grammar checking and text
-prediction are planned behind the same interface.
+WordLite checks spelling as you type, and so do ExcelLite's cell entry and
+the boxes where prose is typed (comments, notes, alternative text). Grammar
+checking and text prediction are planned behind the same interface.
 
 - [In WordLite](#in-wordlite)
+- [In ExcelLite and in text boxes](#in-excellite-and-in-text-boxes)
 - [Settings](#settings)
 - [What is checked](#what-is-checked)
 - [Suggestions](#suggestions)
@@ -42,6 +43,25 @@ word with such a deletion inside it is left alone until the change is
 accepted or rejected. Hidden text is not checked, nor text the file marks
 as not to be proofed (as Word does for code and addresses it formats
 itself).
+
+## In ExcelLite and in text boxes
+
+The same underlines and the same right-click menu (suggestions, Ignore
+All, Add to Dictionary; no other commands) are in:
+
+- ExcelLite's **cell entry**, in the cell and in the formula bar, while
+  the entry is being typed. A formula (an entry starting with `=`, or
+  with `+` or `-` before a formula) is not checked. Cells that are not being edited are not marked, as
+  in Excel;
+- ExcelLite's **notes and comments** and a chart's **title** while it is
+  typed over;
+- WordLite's **comments** and a picture's **alternative text**.
+
+The word the caret is at the end of is not underlined, since it may still
+be being typed. Esc closes the menu and leaves the entry or the dialog as
+it was. An entry is a formula, and so not checked, by the rule ExcelLite
+stores it by: `- recieved item` is text and is checked. Boxes that take something other than prose (find and
+replace, names, cell references, numbers) are not checked.
 
 ## Settings
 
@@ -197,7 +217,10 @@ user.Add(issue.Word)                       // "Add to Dictionary"
 A window does not make a `Checker` itself: `proof.Shared()` returns the one
 for the current settings, with a number that changes whenever earlier
 answers may be out of date (`common/proof/shared.go`). WordLite's side is
-`word/ui/proof.go`.
+`word/ui/proof.go`. A box made of a Gio editor gets its spelling from a
+`gui.SpellField` kept beside it: draw the box with `gui.SpellTextField`,
+or call the field's `Layout` after the editor's own
+(`common/gui/spellfield.go`).
 
 `Check` takes the plain text of one paragraph, cell or text box and counts
 positions in characters, as WordLite's document model does. A 50-word
@@ -268,7 +291,8 @@ the new file. To add words of our own, edit
   while they are being edited. The document's own language and
   "do not check spelling" marks on styles are not read yet: everything is
   checked in the language set on File ▸ Info.
-- There is no Spelling dialog that steps through the document (F7) yet.
+- There is no Spelling dialog that steps through the document or the
+  workbook (F7) yet, so text already in cells is not checked.
 - One word at a time: a wrong word that is itself a word (`form` for
   `from`) is not marked.
 - A word with accents is accepted whenever it is a word without them, so

@@ -304,6 +304,10 @@ const (
 	// a word.
 	ProofMaxSuggestions = 8
 
+	// SpellMenuSuggestions is how many corrections a right-click menu
+	// offers for a misspelled word: Word shows up to five.
+	SpellMenuSuggestions = 5
+
 	// ProofDictMaxBytes caps the decompressed size of a dictionary file,
 	// so that a damaged one cannot exhaust memory. The English dictionary
 	// is under 2 MB.

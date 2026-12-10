@@ -257,8 +257,9 @@ func (a *App) layout(gtx layout.Context) {
 		}
 	}
 	defer a.dialog.Layout(gtx, a.ui)
-	defer a.layoutPivotDialog(gtx) // pivotdlg.go
-	defer a.layoutChartDialog(gtx) // chartdlg.go
+	defer a.layoutPivotDialog(gtx)     // pivotdlg.go
+	defer a.layoutChartDialog(gtx)     // chartdlg.go
+	defer a.ui.Spell.Layout(gtx, a.ui) // the text boxes' spelling menu, over everything
 	defer a.layoutDialogs(gtx)
 	defer a.layoutInsertDialogs(gtx)
 	a.dialogInput(gtx) // before the shortcuts: Esc and Enter go to an open dialog
@@ -346,6 +347,9 @@ func (a *App) globalKeys(gtx layout.Context) {
 		e, ok := ev.(key.Event)
 		if !ok || e.State != key.Press {
 			continue
+		}
+		if e.Name == key.NameEscape && a.ui.Spell.Close() {
+			continue // Esc closed a spelling menu, and nothing else
 		}
 		if e.Name != key.NameEscape {
 			if a.modalOpen() {

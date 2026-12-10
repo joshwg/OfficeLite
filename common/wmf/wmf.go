@@ -93,10 +93,15 @@ type Op struct {
 }
 
 // Meta is a metafile read into operations. Width and Height are its size
-// in points when the file says (a placeable header), else 0.
+// in points when the file says (a placeable header), else 0. Partial is
+// set when the file holds something the reader skips that changes the
+// picture (a bitmap), so that a caller with another picture of the same
+// thing can prefer that one. Package pict reads QuickDraw pictures into
+// the same form.
 type Meta struct {
 	Ops           []Op
 	Width, Height float64
+	Partial       bool
 }
 
 // IsWMF reports whether data starts like a Windows Metafile.

@@ -60,7 +60,7 @@ func (e *Engine) drawPicture(ops *op.Ops, it *Item, x, base, s float64) bool {
 		return true
 	}
 	// The image, cropped, is common/gui's (shared with ExcelLite).
-	if m := e.metafile(o.Picture); m != nil {
+	if m := e.shownMeta(o); m != nil {
 		e.drawMeta(ops, m, Rect{x, base - o.Height, x + o.Width, base}, s)
 	} else if !e.pics.Draw(ops, o.Picture, o.Look, x*s, (base-o.Height)*s, (x+o.Width)*s, base*s) {
 		return false

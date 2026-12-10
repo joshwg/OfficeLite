@@ -19,20 +19,30 @@ import (
 
 	"officelite/common/gui"
 	"officelite/common/pdf"
+	"officelite/common/pict"
 	"officelite/common/wmf"
 	"officelite/word/model"
 )
 
 // metafile returns picture p read as a metafile (read once, cached), or
-// nil when it isn't one.
+// nil when it isn't one: a Windows Metafile, or a QuickDraw picture
+// (PICT), which package pict reads into the same operations.
 func (e *Engine) metafile(p *model.Picture) *wmf.Meta {
-	if p == nil || !wmf.IsWMF(p.Data) {
+	if p == nil {
+		return nil
+	}
+	parse := wmf.Parse
+	switch {
+	case wmf.IsWMF(p.Data):
+	case pict.IsPICT(p.Data):
+		parse = pict.Parse
+	default:
 		return nil
 	}
 	if m, ok := e.metas[p]; ok {
 		return m
 	}
-	m, err := wmf.Parse(p.Data)
+	m, err := parse(p.Data)
 	if err != nil {
 		m = nil
 	}
@@ -41,6 +51,32 @@ func (e *Engine) metafile(p *model.Picture) *wmf.Meta {
 	}
 	e.metas[p] = m
 	return m
+}
+
+// shownMeta returns the metafile object o is drawn from: its picture's
+// Vector (a PICT beside a bitmap) while the picture is not cropped, else
+// the picture itself when it is a metafile; nil for a bitmap.
+func (e *Engine) shownMeta(o *model.Opaque) *wmf.Meta {
+	if o == nil || o.Picture == nil {
+		return nil
+	}
+	if v := o.Picture.Vector; v != nil && o.Look.Crop == [4]float64{} {
+		if m, ok := e.vectors[o.Picture]; ok {
+			return m
+		}
+		m, err := pict.Parse(v)
+		if err != nil {
+			m = nil
+		}
+		if e.vectors == nil {
+			e.vectors = map[*model.Picture]*wmf.Meta{}
+		}
+		e.vectors[o.Picture] = m
+		if m != nil {
+			return m
+		}
+	}
+	return e.metafile(o.Picture)
 }
 
 // metaSurface is what a metafile is played onto (in points).

@@ -51,11 +51,16 @@ see Pictures below), hyperlinks (Ctrl+K; Ctrl+click opens), symbols, date & time
 breaks. File > Export > PDF writes the pages as laid out; File > Print goes
 through a PDF. Comments are shown and edited in the Comments pane, and
 tracked changes are shown as markup and can be made, accepted and rejected
-(see [Review menu](#review-menu)). Other fields show their last result; EMF/WMF
-pictures, charts and SmartArt show as placeholders. An embedded object (an
+(see [Review menu](#review-menu)). Other fields show their last result. Windows
+Metafile (WMF) pictures and Mac QuickDraw (PICT) pictures are drawn as their
+text and lines, sharp at any zoom and in PDF; EMF pictures, charts and
+SmartArt show as placeholders. An embedded object (an
 equation from Equation Editor, a spreadsheet) shows the picture it carries of
 itself, when that is a picture WordLite can draw, and is kept as it is when the
-document is saved; it cannot be opened or changed. Characters put in with Word's
+document is saved; it cannot be opened or changed. When Word for Mac stored a
+PICT of an equation beside its bitmap, the PICT is what is shown (unless the
+picture is cropped), and the bitmap is what is saved, so other programs see the
+file as before. Characters put in with Word's
 Insert Symbol in the Symbol font (Greek letters, mathematical signs) show as
 those characters.
 
@@ -437,6 +442,11 @@ dialog.
   formulas (`=`, `IF`) show their last result; a field's code can't be
   edited in place (delete it and insert it again), and fields can't be
   locked. The table of contents is plain text (no links to the headings).
+- Equations: Word's own equations (Office Math) show as their text run
+  together, without fraction bars, radicals or raised and lowered parts;
+  they are kept as they were when the document is saved. Equation Editor
+  and MathType objects show the picture they carry and can't be edited.
+  See [Possible future work](#possible-future-work).
 - Find doesn't match across paragraph marks.
   Modify… in the Styles pane edits paragraph styles only.
 - Show/Hide ¶ draws the marks in a mid grey; there are no floating-object
@@ -467,3 +477,30 @@ dialog.
   and shading (their character formatting is lost), and border colors
   are kept exactly for Word 2000 and later (Word 97 shows the nearest of
   its 16 colors) (`docfile.Warnings` lists these before saving).
+
+## Possible future work
+
+Ideas that are not scheduled, kept here so they aren't lost.
+
+### Equations
+
+WordLite could get one model for mathematics, a tree of boxes (fractions,
+radicals, scripts, delimiters, matrices) like Word's Office Math, used for
+every equation a document holds:
+
+1. Office Math (OMML, `m:oMath`) read into the model, laid out and drawn
+   properly, and written back. This alone fixes how modern documents'
+   equations look.
+2. Equation Editor 3.0 and MathType objects imported from their data
+   (MTEF, inside the embedded object), so old documents' equations become
+   editable. Microsoft removed Equation Editor 3.0 from Office in 2018,
+   so Word itself can no longer edit these; old technical papers are full
+   of them.
+3. An editor using Word's linear input (`a/b`, `x^2`, `\alpha` and so on
+   turning into the built-up form as you type).
+
+Layout would follow TeX's rules, with the sizes and spacing from an
+OpenType font's MATH table (the go-text shaper does not read that table
+today). A math font has to be chosen first: the good free ones (STIX Two
+Math, Libertinus Math) are under the SIL Open Font License, so shipping one
+is a licensing decision for the project.

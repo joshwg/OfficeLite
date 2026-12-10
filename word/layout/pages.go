@@ -118,14 +118,15 @@ type Engine struct {
 	LastRelaid   int
 	LastDuration time.Duration
 
-	m      measurer
-	glyphs []text.Glyph
-	adv    []float32
-	styles map[TextStyle]*TextStyle
-	pics   gui.PictureCache             // pictures scaled for drawing (picture.go)
-	metas  map[*model.Picture]*wmf.Meta // metafile pictures read (wmf.go)
-	cache  map[*model.Paragraph]*Para
-	used   map[*model.Paragraph]bool
+	m       measurer
+	glyphs  []text.Glyph
+	adv     []float32
+	styles  map[TextStyle]*TextStyle
+	pics    gui.PictureCache             // pictures scaled for drawing (picture.go)
+	metas   map[*model.Picture]*wmf.Meta // metafile pictures read (wmf.go)
+	vectors map[*model.Picture]*wmf.Meta // pictures' Vector drawings read (wmf.go)
+	cache   map[*model.Paragraph]*Para
+	used    map[*model.Paragraph]bool
 	// framed are the framed paragraphs already placed in this pass: a
 	// frame goes ahead of the paragraph it is anchored to (frame.go).
 	framed map[*model.Paragraph]bool

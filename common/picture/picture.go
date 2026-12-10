@@ -31,6 +31,12 @@ type Picture struct {
 	Data []byte // the image file's bytes (PNG, JPEG, GIF, BMP...)
 	Ext  string // file extension without the dot, lower case: "png", "jpeg", "gif", "bmp"...
 	Name string // original file name or description, "" if unknown
+	// Vector is a drawing of the same image in vectors, when the file
+	// has one beside it: a QuickDraw picture (PICT) that Word for Mac
+	// stores with a bitmap of an equation. It is shown in the bitmap's
+	// place while the picture is not cropped, sharp at any zoom, but it
+	// is never saved: Data is what the file keeps and other programs read.
+	Vector []byte
 
 	once sync.Once
 	img  image.Image

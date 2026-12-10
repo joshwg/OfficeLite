@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"officelite/common/opc"
+	"officelite/common/pict"
 	"officelite/common/wmf"
 	"officelite/word/model"
 )
@@ -770,7 +771,7 @@ func (r *reader) describe(k *node, run *model.Run) {
 			// An embedded object carries a picture of itself, which is
 			// what Word shows until the object is opened.
 			if im := k.find("v:imagedata"); im != nil {
-				if o.Picture = r.picture(im.attr("r:id")); o.Picture != nil {
+				if o.Picture = r.vmlPicture(im); o.Picture != nil {
 					o.Preview = true
 				}
 			}
@@ -784,7 +785,7 @@ func (r *reader) describe(k *node, run *model.Run) {
 		r.vmlSize(k, run)
 		if run.Text == "[picture]" {
 			if im := k.find("v:imagedata"); im != nil {
-				o.Picture = r.picture(im.attr("r:id"))
+				o.Picture = r.vmlPicture(im)
 			}
 		}
 		if o.Picture == nil {
@@ -1538,8 +1539,32 @@ func (r *reader) picture(id string) *model.Picture {
 		return nil
 	}
 	pic := &model.Picture{Data: data, Ext: model.PictureExt(part), Name: path.Base(part)}
-	if !pic.Decodable() && !wmf.Drawable(data) {
-		return nil // EMF...: a placeholder (WMF is drawn by word/layout)
+	if !pic.Decodable() && !wmf.Drawable(data) && !pict.Drawable(data) {
+		return nil // EMF...: a placeholder (WMF and PICT are drawn by word/layout)
 	}
 	return pic
+}
+
+// vmlPicture reads the picture of a v:imagedata: its r:id image, with
+// the QuickDraw picture Word for Mac adds beside it (r:pict) as the
+// picture's Vector when package pict draws it whole, so that it is shown
+// sharp. A PICT with no r:id image is the picture itself.
+func (r *reader) vmlPicture(im *node) *model.Picture {
+	pic := r.picture(im.attr("r:id"))
+	vec := r.picture(im.attr("r:pict"))
+	switch {
+	case vec == nil || !pictWhole(vec.Data):
+		return pic
+	case pic == nil:
+		return vec
+	}
+	pic.Vector = vec.Data
+	return pic
+}
+
+// pictWhole reports whether data is a QuickDraw picture that package
+// pict draws whole (no bitmap in it that it would leave out).
+func pictWhole(data []byte) bool {
+	m, err := pict.Parse(data)
+	return err == nil && len(m.Ops) > 0 && !m.Partial
 }

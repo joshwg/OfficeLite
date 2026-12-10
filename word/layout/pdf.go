@@ -217,7 +217,7 @@ func (x *pdfExport) object(it *Item, pl *Placed, base float64) {
 	p := x.p
 	xpos := pl.X + it.X
 	if o := it.Obj; o != nil && o.Width > 0 && o.Height > 0 {
-		if m := x.e.metafile(o.Picture); m != nil {
+		if m := x.e.shownMeta(o); m != nil {
 			r := PictureBox(pl, it)
 			x.meta(m, r)
 			if c, ok := floatColor(o.Line); ok {

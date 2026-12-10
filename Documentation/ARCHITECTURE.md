@@ -183,7 +183,10 @@ common/            shared by Excel and Word
   ole/               OLE2 compound files (.xls, .doc containers)
   iwork/             Apple iWork (.numbers/.pages) archives: Snappy, protobuf
                      fields, object index, styles, text storages, tables
-  textenc/           text decoding (BOMs, UTF-16, Windows-1252)
+  textenc/           text decoding (BOMs, UTF-16, Windows-1252, Mac Roman)
+  wmf/               Windows Metafile pictures read into drawing operations
+  pict/              Mac QuickDraw (PICT) pictures read into the same
+                     operations as wmf
   opc/               OPC package part names (.docx/.xlsx relationships)
 excel/
   model/             workbook/sheet/cell/style model, size limits, units;

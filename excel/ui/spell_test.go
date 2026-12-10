@@ -91,10 +91,11 @@ func TestCellSpelling(t *testing.T) {
 		t.Errorf("committed %q, active %v", got, a.ed.active)
 	}
 
-	// Formulas are not prose; what ExcelLite stores as text is checked.
+	// Formulas are not prose; what ExcelLite stores as text is checked,
+	// but for a word with a symbol against it (=teh), which never is.
 	for f, want := range map[string]int{
 		"=SUMM(A1)+teh": 0, "=teh": 0, "+A1*teh": 0, "-SUM(teh)": 0, "=SUM(": 0,
-		"- recieved item": 1, "+ teh": 1, " =teh": 1, "'=teh": 1,
+		"- recieved item": 1, "+ teh": 1, " = teh": 1, "'= teh": 1, " =teh": 0,
 	} {
 		h.typeText(f + " ")
 		if cell, bar := count(); cell != want || bar != want {

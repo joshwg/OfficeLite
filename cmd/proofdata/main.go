@@ -114,7 +114,7 @@ func parseOurWords(list string) ([]ourWord, error) {
 func main() {
 	log.SetFlags(0)
 	cache := flag.String("cache", "", "directory for the downloads (default: the user cache directory)")
-	out := flag.String("out", "common/proof/spell/data/en.dict.gz", "dictionary file to write")
+	out := flag.String("out", "", "file to write (default: the embedded file's place in the source tree)")
 	flag.Parse()
 	if *cache == "" {
 		dir, err := os.UserCacheDir()
@@ -126,12 +126,16 @@ func main() {
 	if err := os.MkdirAll(*cache, 0o755); err != nil {
 		log.Fatal(err)
 	}
+	if *out == "" {
+		*out = "common/proof/spell/data/en.dict.gz"
+	}
 
 	// word → the variants that have it, and whether it is offered as a
 	// suggestion.
 	type entry struct {
 		variants  spell.Variant
 		noSuggest bool
+		forms     spell.Forms
 	}
 	words := map[string]*entry{}
 	for _, v := range []struct {
@@ -154,6 +158,7 @@ func main() {
 			}
 			e.variants |= v.variant
 			e.noSuggest = e.noSuggest || w.noSuggest
+			e.forms |= w.forms
 		}
 		log.Printf("%s: %d words", v.src.name, len(list))
 	}
@@ -209,7 +214,7 @@ func main() {
 		if n > 0 {
 			ranked++
 		}
-		fmt.Fprintf(&text, "%s\t%c%c\n", w, spell.EncodeFlags(flags), spell.EncodeRank(rank(n)))
+		fmt.Fprintf(&text, "%s\t%c%c%02x\n", w, spell.EncodeFlags(flags), spell.EncodeRank(rank(n)), uint8(e.forms))
 	}
 
 	var gz bytes.Buffer

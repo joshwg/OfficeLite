@@ -346,6 +346,10 @@ nFET
 pFET
 nFETs
 pFETs
+NFET
+PFET
+NFETs
+PFETs
 backgate
 reoxidation
 metallization	metallisation

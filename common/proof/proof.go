@@ -27,6 +27,7 @@ import (
 	"unicode/utf8"
 
 	"officelite/common/limits"
+	"officelite/common/proof/grammar"
 	"officelite/common/proof/spell"
 	"officelite/common/proof/text"
 )
@@ -55,13 +56,20 @@ type Kind uint8
 
 const (
 	Spelling Kind = iota // a word that is not in the dictionary
+	Grammar              // a mistake a rule of package grammar found
 )
 
 // Issue is one problem found in a text.
 type Issue struct {
 	Start, End int // the characters [Start, End) of the text
 	Kind       Kind
-	Word       string // the text of the range, for Suggest and IgnoreAll
+	Word       string // the text of the range; for Spelling, give it to Suggest and IgnoreAll
+
+	// For Grammar: the rule's name, what is wrong as a sentence, and
+	// the texts to put in place of the range, best first.
+	Rule        string
+	Message     string
+	Suggestions []string
 }
 
 // Options are the user's settings.
@@ -75,6 +83,10 @@ type Options struct {
 	// IgnoreLiterals leaves internet addresses, file names, paths and
 	// identifiers alone.
 	IgnoreLiterals bool
+
+	// Grammar also runs the grammar rules (package grammar). It is off
+	// by default until the windows show its issues apart from spelling.
+	Grammar bool
 }
 
 // DefaultOptions are the settings of a new installation: Word's defaults.
@@ -87,6 +99,7 @@ func DefaultOptions() Options {
 type Checker struct {
 	opts    Options
 	speller *spell.Speller
+	grammar *grammar.Checker // nil unless opts.Grammar
 
 	mu      sync.RWMutex
 	ignored map[string]struct{} // IgnoreAll words, until the Checker is dropped
@@ -109,7 +122,13 @@ func NewChecker(opts Options, user *spell.UserDict) (*Checker, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Checker{opts: opts, speller: sp, ignored: map[string]struct{}{}}, nil
+	c := &Checker{opts: opts, speller: sp, ignored: map[string]struct{}{}}
+	if opts.Grammar {
+		if c.grammar, err = grammar.New(nil); err != nil {
+			return nil, err
+		}
+	}
+	return c, nil
 }
 
 // Options returns the options the Checker was made with.
@@ -141,7 +160,34 @@ func (c *Checker) Check(s string) []Issue {
 		}
 		issues = append(issues, Issue{Start: w.Start, End: w.End, Kind: Spelling, Word: w.Text})
 	}
-	return issues
+	if c.grammar == nil {
+		return issues
+	}
+	// Grammar issues go in among the spelling ones, in order; one that
+	// touches a misspelled word is left out, since the word may not be
+	// what the rule took it for.
+	found := c.grammar.Check(s)
+	if len(found) == 0 {
+		return issues
+	}
+	if runes == nil {
+		runes = []rune(s)
+	}
+	spelling := issues
+	issues = make([]Issue, 0, len(spelling)+len(found))
+	k := 0
+	for _, g := range found {
+		for k < len(spelling) && spelling[k].End <= g.Start {
+			issues = append(issues, spelling[k])
+			k++
+		}
+		if k < len(spelling) && spelling[k].Start < g.End {
+			continue
+		}
+		issues = append(issues, Issue{Start: g.Start, End: g.End, Kind: Grammar, Word: string(runes[g.Start:g.End]),
+			Rule: g.Rule, Message: g.Message, Suggestions: g.Suggestions})
+	}
+	return append(issues, spelling[k:]...)
 }
 
 // inContext reports whether word i is correct only where it stands: a

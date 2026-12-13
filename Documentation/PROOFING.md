@@ -17,6 +17,7 @@ checking and text prediction are planned behind the same interface.
 - [Using it from code](#using-it-from-code)
 - [How good it is](#how-good-it-is)
 - [Rebuilding the dictionary](#rebuilding-the-dictionary)
+- [Grammar rules](#grammar-rules)
 - [Limitations](#limitations)
 
 ## In WordLite
@@ -200,9 +201,9 @@ word (a likely typo of it) were left out of the list unless their field
 writes them all the time. With the list, the scores below moved by at most
 half a point and suggestions take about 1 ms longer.
 
-The dictionary is embedded in the program: 427 KB compressed, about 3.5 MB
+The dictionary is embedded in the program: 478 KB compressed, about 4 MB
 of memory once loaded and used for suggestions, 30 ms to load on first use.
-The browser build uses the same file; with the checker it adds about 450 KB
+The browser build uses the same file; with the checker it adds about 500 KB
 to the compressed download.
 
 The user's own words ("Add to Dictionary") are kept in a text file, one
@@ -292,6 +293,131 @@ checksums in `cmd/proofdata/main.go`, run it, run `proofeval`, and commit
 the new file. To add words of our own, edit
 `cmd/proofdata/words-extra.txt` or `cmd/proofdata/words-technical.txt`
 (a tab between an American and a British -ise spelling) and do the same.
+
+## Grammar rules
+
+`common/proof/grammar` has the grammar rules. With `proof.Options.Grammar`
+a `Checker` returns their issues among the spelling ones, each with the
+rule's name, a message and the corrected text. It is off by
+default, and the apps do not show grammar yet: that comes next.
+
+The rules, by group (`go run ./cmd/proofeval -grammar` lists them):
+
+| Group | Rule | Finds |
+|---|---|---|
+| Confused words | `should-of` | should of gone |
+| | `their-there` | their is, on there own |
+| | `its-its` | its a nice day, of it's own |
+| | `your-youre` | your the best, on you're own |
+| | `then-than` | taller then me |
+| | `than-that` | the fact than there are |
+| | `to-too` | it is to much |
+| | `lose-loose` | to loose the game |
+| | `affect-effect` | an affect on, side affects |
+| Agreement | `noun-agreement` | the dogs is, this list are |
+| | `pronoun-agreement` | he don't, they was, she have |
+| Verb forms | `verb-after-helper` | didn't went, can goes |
+| | `past-participle` | have went, I seen |
+| | `double-comparative` | more better, the most fastest |
+| Articles | `a-an` | a apple, an teacher, a hour, an unique |
+| Typing slips | `repeated-word` | went to the the shop |
+| Punctuation | `space-before-mark` | Hello there , world |
+| | `space-after-comma` | red,green and blue |
+| Capitals | `sentence-capital` | It rained. we stayed in. |
+| | `lowercase-i` | then i went |
+
+A rule is a Go function over a sentence, registered with sentences it
+must mark (and what they become) and near misses it must leave alone;
+`go test ./common/proof/grammar` runs every rule against every example.
+To add a rule, write it with its examples in one of the `rules_*.go`
+files.
+
+### Right when they speak
+
+A wrong underline costs the reader more than a missed one, so a rule
+fires only on a pattern that is a mistake nearly every time: `its a`, but
+not `its going rate`; `He don't` at the start of a clause, but not
+`everything he did went wrong`. The rules go by the words themselves and
+by what the dictionary says they can be, far more than by parts of
+speech. Sentences that read as code or formulas are left alone by the
+rules about spacing and single letters.
+
+Three measures check that, each a `proofeval` command:
+
+| Measure | Result |
+|---|---|
+| 1,382 correct sentences written to tempt the rules (`testdata/correct.txt`: business and technical prose, acronyms, variables, list items, headings, names, relative clauses, subjunctives) | 30 marked (2.2%): about half use a wrong form to talk about it or are mistakes after all, the rest are false alarms still to cure |
+| *The Great Gatsby* and *Pride and Prejudice* (181,678 words) | 3 marks, all period forms (`an union`, `an uniform`) |
+| 1,501 sentences of learners' writing with four human corrections each (JFLEG): each correction applied alone, compared with the human ones | 137 corrections: 116 bring the sentence nearer a human correction (85%), 7 take it further (5%), 14 neither |
+
+```sh
+go run ./cmd/proofeval -grammar -good common/proof/grammar/testdata/correct.txt
+go run ./cmd/proofeval -grammar -clean book.txt
+go run ./cmd/proofeval -grammar -src learners.txt -ref corrected1.txt -ref corrected2.txt
+```
+
+The first of them is also a test. Each line of the file is
+`rule@@sentence` for a sentence no rule may mark, or `rule!!sentence` for
+one of the 29 that are marked today, and `TestCorrectSentences` checks
+both, so a new false alarm cannot hide behind a cured one. The sentences
+were written in two reviews of the rules, with the rules to hand, to
+find what they get wrong, so the share marked says
+which kinds of false alarm exist, not how often they turn up in a
+document: the novels are the measure of that.
+
+In the third, a human correction that leaves the sentence as it was
+written is not counted when another person did correct it: against it
+every correction counts as taking the sentence further.
+
+Some choices follow from wanting to be right:
+
+- `sentence-capital` marks the first word of a paragraph only when the
+  paragraph reads as a sentence (six words or more, a full stop, a verb
+  such as is, has or will, or a subject pronoun) and starts with a word
+  that seldom carries on from the line above. List items, captions and
+  lines that continue after a formula are left alone, and so are some
+  real sentences.
+- `noun-agreement` speaks about a singular noun only after this, a or
+  an. After the or my, a noun for a body of people takes either verb
+  (the club are, the cast are).
+- `lowercase-i` takes a small i for the pronoun after a verb that only a
+  person does (i think, i went). After was, will, can and the like it
+  does so only in a sentence with no figure, no other single letter and
+  no word such as loop, vowel or suffix.
+- When two rules mark the same word, one is shown, and its correction
+  carries the other's capital (their is, at the start, becomes There
+  is).
+
+They catch a small part of what a writer gets wrong: the learners'
+sentences have two or three mistakes each, and the rules speak up in one
+sentence in twelve. Mistakes that need the sense of the sentence, such as
+a wrong tense or a missing word, are for the model planned as an optional
+download, not for rules.
+
+Checking costs about 40 microseconds for a paragraph of 50 words.
+
+### Sentences, tokens and parts of speech
+
+The rules work on text that `common/proof/tag` has cut into sentences and
+tokens (contractions come apart, as in the Penn Treebank: `do` `n't`,
+`it` `'s`) and given parts of speech. The tagger has no trained model. It
+goes by lists of the words whose part of speech never changes (the, of,
+he, can, is), by what the spelling dictionary says a word can be, and by
+the tag before. The dictionary records that from the word lists' affix
+rules: whether a word takes -ed or -ing (so is a verb), and whether it is
+an -s, -ed, -ing, -ly, -er or -est form (`spell.Forms`). The affix rules
+mislead about some words (they make `thing` an -ing form and `number` a
+comparative, and give `easily` no form), so the tagger has a short list
+of those.
+
+On a treebank of web text (`go run ./cmd/proofeval -tagger`, after
+`-fetch`; the treebank is only measured against, and nothing made from it
+is in the repository) it gives 80% of tokens the right tag, and cuts
+tokens as the treebank does 98% of the time. A tagger trained on that
+treebank reached 95% and was tried in its place: it changed none of the
+rules' results on the three measures above, would have put a file under
+another licence (CC BY-SA) into the repository, and was taken out again.
+Rules that lean on parts of speech more than these do would want it back.
 
 ## Limitations
 

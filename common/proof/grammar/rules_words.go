@@ -153,6 +153,25 @@ func init() {
 		},
 	})
 	register(&Rule{
+		Name: "than-that", Title: "Than or that", Group: "Confused words",
+		About: `"than" written for "that" before a clause, with nothing compared.`,
+		Check: thanThat,
+		Bad: [][2]string{
+			{"Due to the fact than there are 31 comparators, it is slow.", "Due to the fact that there are 31 comparators, it is slow."},
+			{"I think than we should go.", "I think that we should go."},
+			{"The results show than the model works.", "The results show that the model works."},
+			{"Make sure than it is closed.", "Make sure that it is closed."},
+		},
+		Good: []string{
+			"I think more than we should.", "It is easier said than done.", "No sooner said than done.",
+			"He knew better than to ask.", "I would rather think than talk.", "Nobody knows it better than they do.",
+			"It shows nothing other than the date.", "They believe in it less than we do.", "The fact is that it works.",
+			"It is more a fact than a theory.", "I am no more sure than you are.", "Hardly had he said it than she left.",
+			"I think that we should go.", "He says more than he knows.", "It is truer than we think.", "It fell to a lesser extent than the control did.",
+			"It was much clear than the last one is.", "The same is known than it was.", "It was noted than the control, which was larger, did.",
+		},
+	})
+	register(&Rule{
 		Name: "to-too", Title: "To or too", Group: "Confused words",
 		About: `"to" written for "too" before "much".`,
 		Check: toToo,
@@ -460,6 +479,60 @@ func thenThan(s *Sentence, report func(Issue)) {
 			continue
 		}
 		report(s.Replace(i, i+1, "Use \"than\" in a comparison; \"then\" is about time.", "than"))
+	}
+}
+
+// thatClause are the words that "that" follows before a clause: the
+// fact that, I think that, make sure that. "Than" right after one of them
+// is a slip for "that" unless something earlier in the sentence is being
+// compared (more said than done, rather think than talk).
+var thatClause = []string{
+	"fact", "idea", "belief", "hope", "sense", "evidence", "assumption", "claim", "notion", "possibility", "proof", "news",
+	"such",
+	"think", "thinks", "thought", "believe", "believes", "believed", "know", "knows", "knew", "known",
+	"say", "says", "said", "show", "shows", "showed", "shown", "ensure", "ensures", "ensured", "mean", "means", "meant",
+	"note", "notes", "noted", "find", "finds", "found", "suggest", "suggests", "suggested", "indicate", "indicates", "indicated",
+	"realise", "realised", "realize", "realized", "assume", "assumed", "hoped", "demonstrate", "demonstrates", "demonstrated",
+	"confirm", "confirms", "confirmed", "sure", "clear", "certain", "aware", "glad", "likely", "true",
+}
+
+// compared are words that set up a comparison which "than" may finish
+// later in the sentence, beside the -er words.
+var compared = []string{
+	"more", "less", "fewer", "rather", "other", "otherwise", "else", "different", "differently", "sooner", "prefer",
+	"prefers", "preferred", "preferable", "superior", "inferior", "hardly", "scarcely", "barely", "twice", "lesser",
+	"another", "same", "similar", "similarly",
+}
+
+func thanThat(s *Sentence, report func(Issue)) {
+	for i := 1; i+2 < s.Len(); i++ {
+		if !s.Is(i, "than") || !s.Is(i-1, thatClause...) {
+			continue
+		}
+		// "much clear than": a comparison with its "more" left out.
+		if s.Is(i-2, "much", "far", "even", "so", "as", "no") {
+			continue
+		}
+		comparison := false
+		for k := 0; k < i && !comparison; k++ {
+			f, _ := s.Forms(k)
+			comparison = s.Is(k, compared...) || s.HasTag(k, "JJR", "RBR") || f&spell.FormDegree != 0
+		}
+		if comparison {
+			continue
+		}
+		// A clause follows: a subject, then its verb, close by and before
+		// any comma (not "was noted than the control, which ...").
+		if !s.HasTag(i+1, "PRP", "EX", "DT", "PRP$", "CD", "NNP", "NNPS") {
+			continue
+		}
+		verb := false
+		for k := i + 2; k < s.Len() && k <= i+8 && !verb && !s.Is(k, ",", ";", ":", "(", "."); k++ {
+			verb = s.HasTag(k, "VB*", "MD")
+		}
+		if verb {
+			report(s.Replace(i, i+1, "Use \"that\" before a clause; \"than\" makes a comparison.", "that"))
+		}
 	}
 }
 

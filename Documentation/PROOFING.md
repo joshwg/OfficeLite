@@ -310,6 +310,7 @@ The rules, by group (`go run ./cmd/proofeval -grammar` lists them):
 | | `its-its` | its a nice day, of it's own |
 | | `your-youre` | your the best, on you're own |
 | | `then-than` | taller then me |
+| | `than-that` | the fact than there are |
 | | `to-too` | it is to much |
 | | `lose-loose` | to loose the game |
 | | `affect-effect` | an affect on, side affects |

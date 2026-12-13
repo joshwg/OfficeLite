@@ -54,6 +54,7 @@ notice but no save warning, since the template keeps its macros.
 ./officelite.sh --excel notes.txt          # force a spreadsheet
 ./officelite.sh --linux file.csv           # native Linux build (needs GUI headers)
 ./officelite.sh --apple                    # build only, for Apple Silicon
+./officelite.sh --app --install            # on a Mac: build OfficeLite.app and put it in Applications
 ./officelite.sh --build                    # build only
 ```
 
@@ -68,6 +69,17 @@ When launching the native Linux build, the script defaults Mesa to software
 rendering to avoid DRI3 warnings on displays without a DRI3 device. Set
 `LIBGL_ALWAYS_SOFTWARE=0` to enable hardware rendering on a supported display:
 `LIBGL_ALWAYS_SOFTWARE=0 ./officelite.sh --linux`.
+
+On a Mac, `--app` builds `bin/OfficeLite.app`, an application like any
+other: it can be kept in the Dock, started from Launchpad or Spotlight, and
+the Finder offers it under Open With for documents and spreadsheets.
+`--app --install` also copies it to Applications. To make it the
+application that opens a kind of file, select such a file in the Finder,
+choose File ▸ Get Info, pick OfficeLite under Open with, and click Change
+All. Installing it takes no kind of file away from the application that
+opens it now. The application is signed for the Mac that built it only;
+giving it to someone else needs a Developer ID signature and Apple's
+notarization.
 
 For macOS builds, install Apple's command-line developer tools if needed and
 enable CGO:

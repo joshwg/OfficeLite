@@ -1,7 +1,8 @@
 // Command mkicon draws the OfficeLite icon and writes it out as a PNG, a
 // Windows .ico and the .syso resource object that go build links into
 // officelite.exe (Gio loads icon resource 1 for the window and taskbar;
-// Explorer shows the same icon for the file).
+// Explorer shows the same icon for the file), and as the .icns file of
+// the Mac application (officelite.sh --app).
 //
 //	go generate ./cmd/officelite    (runs: go run ../mkicon)
 //
@@ -52,9 +53,14 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	icns, err := icnsFile()
+	if err != nil {
+		log.Fatal(err)
+	}
 	for name, data := range map[string][]byte{
 		"officelite.png":          big.Bytes(),
 		"officelite.ico":          icoFile(entries),
+		"officelite.icns":         icns,
 		"rsrc_windows_amd64.syso": syso,
 	} {
 		if err := os.WriteFile(filepath.Join(*dir, name), data, 0o644); err != nil {

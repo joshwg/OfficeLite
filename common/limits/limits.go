@@ -84,6 +84,12 @@ const (
 
 // ---- cmd/officelite ----
 
+// MacOpenFileWait is how long the program, started on a Mac with no file
+// named, waits for the system to hand it the file it was started for
+// before it opens an empty workbook. The file comes within the first few
+// milliseconds; a person does not notice the wait.
+const MacOpenFileWait = 300 * time.Millisecond
+
 // ExitFlushTimeout is how long the program, once its last window closes,
 // waits for each of AutoRecover's deletions and AutoSave's saves still
 // being written before it exits, so that exiting doesn't cut one short

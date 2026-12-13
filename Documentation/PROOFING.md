@@ -1,12 +1,12 @@
-# Proofing: spelling
+# Proofing: spelling and grammar
 
-OfficeLite has a spelling checker of its own. It works offline: the
-dictionary is inside the program, nothing is sent anywhere, and there is no
-service behind it.
+OfficeLite has a spelling checker and a grammar checker of its own. They
+work offline: the dictionary and the rules are inside the program, nothing
+is sent anywhere, and there is no service behind them.
 
-WordLite checks spelling as you type, and so do ExcelLite's cell entry and
-the boxes where prose is typed (comments, notes, alternative text). Grammar
-checking and text prediction are planned behind the same interface.
+WordLite checks spelling and grammar as you type, and so do ExcelLite's
+cell entry and the boxes where prose is typed (comments, notes,
+alternative text). Text prediction is planned behind the same interface.
 
 - [In WordLite](#in-wordlite)
 - [In ExcelLite and in text boxes](#in-excellite-and-in-text-boxes)
@@ -22,8 +22,10 @@ checking and text prediction are planned behind the same interface.
 
 ## In WordLite
 
-A misspelled word gets a red wavy underline. The word you are typing or
-correcting is not marked until the caret leaves it.
+A misspelled word gets a red wavy underline and a grammar mistake a blue
+double one. The word you are typing or correcting is not marked until the
+caret leaves it, and neither is a grammar mistake just before it that may
+depend on it (`an ho`, on the way to `an hour`).
 
 Right-click a marked word and the menu starts with:
 
@@ -35,20 +37,30 @@ Right-click a marked word and the menu starts with:
 - **Add to Dictionary**: the word is correct from now on, in every
   document.
 
-**Review ▸ Check Spelling as You Type** turns the underlines off and on.
+Right-click a grammar mistake and the menu starts with what kind of
+mistake it is (hold the pointer over it for the explanation), the
+**correction** to put in its place (one step for Undo, "Grammar"), and
+**Don't Check This Rule**, which stops that kind of mistake being marked,
+in every window, until it is turned on again on File ▸ Info.
+
+**Review ▸ Check Spelling as You Type** and **Check Grammar as You Type**
+turn the two kinds of underline off and on.
 
 The text being edited is checked: the body, or a header, footer, note or
 text box while you are in it (the body's underlines are not drawn
 meanwhile). Text that Track Changes shows as deleted is not checked, and a
 word with such a deletion inside it is left alone until the change is
-accepted or rejected. Hidden text is not checked, nor text the file marks
+accepted or rejected. A grammar mistake is not marked where its
+correction would take a picture, a field or hidden text with it. Hidden
+text is not checked, nor text the file marks
 as not to be proofed (as Word does for code and addresses it formats
 itself).
 
 ## In ExcelLite and in text boxes
 
-The same underlines and the same right-click menu (suggestions, Ignore
-All, Add to Dictionary; no other commands) are in:
+The same underlines and the same right-click commands (for a word:
+suggestions, Ignore All, Add to Dictionary; for a grammar mistake: its
+kind, the correction, Don't Check This Rule; no other commands) are in:
 
 - ExcelLite's **cell entry**, in the cell and in the formula bar, while
   the entry is being typed. A formula (an entry starting with `=`, or
@@ -70,12 +82,17 @@ On **File ▸ Info**, under Proofing. They apply to every open window (another
 window shows the change when it is next drawn) and are kept in
 `settings.json` in the user's config directory (keys
 `proofSpelling`, `proofLanguage`, `proofIgnoreUpper`, `proofIgnoreDigits`,
-`proofIgnoreAddresses`):
+`proofIgnoreAddresses`, `proofGrammar`, `proofRulesOff`):
 
 - **Check spelling as you type**: On or Off
 - **Dictionary language**: one of the three kinds of English below
 - **Ignore words in UPPERCASE**, **Ignore words that contain numbers**,
   **Ignore internet and file addresses**: On or Off, see below
+- **Check grammar as you type**: On or Off. It is on unless you turned
+  spelling off before grammar checking existed: then it stays off until
+  you turn it on
+- **Grammar rules turned off**: the rules turned off with Don't Check
+  This Rule; choose one to turn it on again
 
 The words you add are in `dictionary.txt` in the same directory, one per
 line; it can be edited by hand while OfficeLite is closed.
@@ -203,8 +220,8 @@ half a point and suggestions take about 1 ms longer.
 
 The dictionary is embedded in the program: 478 KB compressed, about 4 MB
 of memory once loaded and used for suggestions, 30 ms to load on first use.
-The browser build uses the same file; with the checker it adds about 500 KB
-to the compressed download.
+The browser build uses the same file. Spelling and grammar together add
+about 630 KB to its compressed download (11.1 MB without them).
 
 The user's own words ("Add to Dictionary") are kept in a text file, one
 word per line. A word added in lower case is then correct with any
@@ -297,9 +314,9 @@ the new file. To add words of our own, edit
 ## Grammar rules
 
 `common/proof/grammar` has the grammar rules. With `proof.Options.Grammar`
-a `Checker` returns their issues among the spelling ones, each with the
-rule's name, a message and the corrected text. It is off by
-default, and the apps do not show grammar yet: that comes next.
+(on by default) a `Checker` returns their issues among the spelling ones,
+each with the rule's name and title, a message and the corrected text;
+`Options.RulesOff` names the rules left out.
 
 The rules, by group (`go run ./cmd/proofeval -grammar` lists them):
 

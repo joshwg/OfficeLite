@@ -172,6 +172,7 @@ func TestRemoteLoadFails(t *testing.T) {
 	if err := AddToDictionary("delta"); err != nil {
 		t.Fatal(err)
 	}
+	// Spelling was off on the server and grammar never chosen: off too.
 	want := Settings{Spelling: false, Options: Options{Lang: EnglishGB, IgnoreUpper: false, IgnoreDigits: false, IgnoreLiterals: true}}
 	if got := CurrentSettings(); got != want {
 		t.Errorf("settings %+v, want %+v", got, want)
@@ -284,7 +285,7 @@ func TestRemoteKeepsUnknown(t *testing.T) {
 	useRemote(t, f)
 	start()
 	want := DefaultSettings()
-	want.Spelling = false
+	want.Spelling, want.Grammar = false, false
 	if got := CurrentSettings(); got != want {
 		t.Errorf("settings %+v, want %+v", got, want)
 	}
@@ -347,5 +348,65 @@ func TestRemoteReloadDuringSync(t *testing.T) {
 	start()
 	if got := CurrentSettings(); got.Lang != EnglishGB {
 		t.Errorf("after Reload: %+v", got)
+	}
+}
+
+// The grammar switch and the rules turned off are settings like the
+// others: stored when changed, read back, and merged by field.
+func TestRemoteGrammar(t *testing.T) {
+	f := &fakeRemote{data: []byte(`{"grammar":false,"rulesOff":"a-an,no-such-rule,then-than"}`)}
+	useRemote(t, f)
+	start()
+	// A name that is no rule here is kept: another version may know it.
+	if got := CurrentSettings(); got.Grammar || got.RulesOff != "then-than,a-an,no-such-rule" {
+		t.Fatalf("read %+v", got)
+	}
+	SetRuleOff("a-an", false)
+	SetRuleOff("its-its", true)
+	if !RuleOff("its-its") || RuleOff("a-an") || !RuleOff("then-than") {
+		t.Errorf("rules off: %q", CurrentSettings().RulesOff)
+	}
+	if err := SaveSettings(); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.get(); got != `{"grammar":false,"rulesOff":"its-its,then-than,no-such-rule"}` {
+		t.Errorf("stored %s", got)
+	}
+	s := CurrentSettings()
+	s.Grammar = true
+	if err := SetSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.get(); got != `{"grammar":true,"rulesOff":"its-its,then-than,no-such-rule"}` {
+		t.Errorf("stored %s", got)
+	}
+
+	// Two pages: the rule another page turned off since this one's last
+	// sync stays off when this one turns another off, and a rule the
+	// other page turned back on stays on.
+	f.put(`{"grammar":true,"rulesOff":"a-an,then-than"}`) // the other page: a-an off, its-its and no-such-rule on again
+	SetRuleOff("to-too", true)
+	if err := SaveSettings(); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.get(); got != `{"grammar":true,"rulesOff":"then-than,to-too,a-an"}` {
+		t.Errorf("after both pages: %s", got)
+	}
+	if !RuleOff("a-an") || !RuleOff("to-too") || RuleOff("its-its") || RuleOff("") {
+		t.Errorf("rules off here: %q", CurrentSettings().RulesOff)
+	}
+}
+
+// Whoever turned spelling off before grammar checking existed gets no
+// grammar marks either, until they turn grammar on.
+func TestRemoteSpellingOffBeforeGrammar(t *testing.T) {
+	f := &fakeRemote{data: []byte(`{"spelling":false}`)}
+	useRemote(t, f)
+	start()
+	if got := CurrentSettings(); got.Spelling || got.Grammar {
+		t.Errorf("settings %+v", got)
+	}
+	if c, _ := Shared(); c != nil {
+		t.Error("a checker for someone who turned checking off")
 	}
 }

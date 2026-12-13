@@ -49,6 +49,15 @@ func WavyLine(ops *op.Ops, x0, x1, y, amp, width int, c color.NRGBA) {
 	paint.FillShape(ops, c, clip.Stroke{Path: p.End(), Width: float32(max(width, 1))}.Op())
 }
 
+// DoubleLine paints two horizontal lines of the given thickness, the
+// upper one's top edge at y, with a gap of the same thickness between
+// them: the underline of a grammar mistake.
+func DoubleLine(ops *op.Ops, x0, x1, y, thickness int, c color.NRGBA) {
+	thickness = max(thickness, 1)
+	HLine(ops, x0, x1, y, thickness, c)
+	HLine(ops, x0, x1, y+2*thickness, thickness, c)
+}
+
 // VLine paints a vertical line of the given thickness whose left edge is x.
 func VLine(ops *op.Ops, x, y0, y1, thickness int, c color.NRGBA) {
 	FillRect(ops, image.Rect(x, y0, x+thickness, y1), c)

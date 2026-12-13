@@ -187,6 +187,7 @@ func main() {
 	start := time.Now()
 	opts := proof.DefaultOptions()
 	opts.Lang = proof.Lang(*lang)
+	opts.Grammar = false // this part measures spelling; -grammar measures the rules
 	checker, err := proof.NewChecker(opts, nil)
 	if err != nil {
 		log.Fatal(err)

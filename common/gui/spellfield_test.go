@@ -170,6 +170,53 @@ func TestSpellField(t *testing.T) {
 		t.Errorf("after Ignore All: %v", got)
 	}
 
+	// A grammar mistake: its menu has the rule's title, the correction
+	// and the rule's switch; the correction replaces the range.
+	ed.SetText("I ate a apple.")
+	frame()
+	if got := sp.Issues(); len(got) != 1 || got[0].Kind != proof.Grammar || got[0].Rule != "a-an" {
+		t.Fatalf("grammar in a box: %+v", got)
+	}
+	rightClick(6, 7)
+	if items := menu.menu.items; !sp.MenuOpen() || items[0].Label != "A or an" || !items[0].Disabled || items[1].Label != "an" ||
+		items[len(items)-1].Label != "Don't Check This Rule" {
+		t.Fatalf("grammar menu: %+v", menu.menu.items)
+	}
+	choose(1)
+	if got := ed.Text(); got != "I ate an apple." {
+		t.Errorf("after the correction: %q", got)
+	}
+	ed.SetText("I ate a apple.")
+	frame()
+	rightClick(6, 7)
+	choose(len(menu.menu.items) - 1)
+	proof.Wait()
+	frame()
+	if got := sp.Issues(); len(got) != 0 || !proof.RuleOff("a-an") {
+		t.Errorf("after Don't Check This Rule: %+v", got)
+	}
+	ed.SetText("The quick brwon fox zorblax")
+	frame()
+
+	// A grammar mistake just before the word being typed is not
+	// underlined yet: "an ho", on the way to "an hour".
+	proof.SetRuleOff("a-an", false)
+	ed.SetText("It took an ho")
+	sp.Caret = func() (int, bool) { return 13, true }
+	frame()
+	if len(sp.Issues()) != 1 || sp.Marked() != 0 {
+		t.Errorf("an ho, caret after it: %d found, %d underlined", len(sp.Issues()), sp.Marked())
+	}
+	sp.Caret = func() (int, bool) { return 2, true }
+	frame()
+	if sp.Marked() != 1 {
+		t.Errorf("an ho, caret elsewhere: %d underlined", sp.Marked())
+	}
+	sp.Caret = nil
+	proof.SetRuleOff("a-an", true)
+	ed.SetText("The quick brwon fox zorblax")
+	frame()
+
 	// A box that is no longer laid out loses its menu.
 	rightClick(10, 15)
 	if !sp.MenuOpen() {

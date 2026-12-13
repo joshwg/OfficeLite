@@ -65,9 +65,11 @@ type Issue struct {
 	Kind       Kind
 	Word       string // the text of the range; for Spelling, give it to Suggest and IgnoreAll
 
-	// For Grammar: the rule's name, what is wrong as a sentence, and
-	// the texts to put in place of the range, best first.
+	// For Grammar: the rule's name and its title for a menu, what is
+	// wrong as a sentence, and the texts to put in place of the range,
+	// best first.
 	Rule        string
+	Title       string
 	Message     string
 	Suggestions []string
 }
@@ -84,14 +86,20 @@ type Options struct {
 	// identifiers alone.
 	IgnoreLiterals bool
 
-	// Grammar also runs the grammar rules (package grammar). It is off
-	// by default until the windows show its issues apart from spelling.
-	Grammar bool
+	// Grammar also runs the grammar rules (package grammar), but for
+	// those named in RulesOff, which is their names with commas between
+	// (a string, so that Options can be compared).
+	Grammar  bool
+	RulesOff string
+
+	// NoSpelling leaves spelling out: for a Checker that is wanted for
+	// its grammar only.
+	NoSpelling bool
 }
 
 // DefaultOptions are the settings of a new installation: Word's defaults.
 func DefaultOptions() Options {
-	return Options{Lang: EnglishUS, IgnoreUpper: true, IgnoreDigits: true, IgnoreLiterals: true}
+	return Options{Lang: EnglishUS, IgnoreUpper: true, IgnoreDigits: true, IgnoreLiterals: true, Grammar: true}
 }
 
 // Checker checks text with one set of options. Its methods may be called
@@ -124,7 +132,7 @@ func NewChecker(opts Options, user *spell.UserDict) (*Checker, error) {
 	}
 	c := &Checker{opts: opts, speller: sp, ignored: map[string]struct{}{}}
 	if opts.Grammar {
-		if c.grammar, err = grammar.New(nil); err != nil {
+		if c.grammar, err = grammar.New(strings.Split(opts.RulesOff, ",")); err != nil {
 			return nil, err
 		}
 	}
@@ -146,7 +154,7 @@ func (c *Checker) Check(s string) []Issue {
 	words := text.Words(s)
 	var runes []rune // s as characters, made if a hyphenated word needs it
 	for i, w := range words {
-		if !c.wrong(w) || inContext(words, i) {
+		if c.opts.NoSpelling || !c.wrong(w) || inContext(words, i) {
 			continue
 		}
 		// A word the dictionary only has with its hyphen: Wi-Fi.
@@ -185,7 +193,7 @@ func (c *Checker) Check(s string) []Issue {
 			continue
 		}
 		issues = append(issues, Issue{Start: g.Start, End: g.End, Kind: Grammar, Word: string(runes[g.Start:g.End]),
-			Rule: g.Rule, Message: g.Message, Suggestions: g.Suggestions})
+			Rule: g.Rule, Title: g.Title, Message: g.Message, Suggestions: g.Suggestions})
 	}
 	return append(issues, spelling[k:]...)
 }

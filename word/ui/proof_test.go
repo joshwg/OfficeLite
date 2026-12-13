@@ -304,3 +304,141 @@ func TestSpellingSpecialText(t *testing.T) {
 		t.Errorf("marked %v, want %v", got, want)
 	}
 }
+
+// TestGrammarAsYouType checks grammar mistakes in the page: they are
+// found beside the misspelled words, their menu has the rule's title, the
+// correction and Don't Check This Rule, the correction is one undoable
+// step, and the Review menu's switch turns them off alone.
+func TestGrammarAsYouType(t *testing.T) {
+	h := spellHarness(t)
+	d := h.d
+	h.typeText("Their is a apple and teh pear here ")
+	h.frame()
+	var kinds []string
+	for _, is := range d.spellShown(0) {
+		if is.kind == proof.Grammar {
+			kinds = append(kinds, is.rule+":"+is.word)
+		} else {
+			kinds = append(kinds, "spelling:"+is.word)
+		}
+	}
+	if want := []string{"their-there:Their", "a-an:a", "spelling:teh"}; !reflect.DeepEqual(kinds, want) {
+		t.Fatalf("found %v, want %v", kinds, want)
+	}
+
+	// The menu on "a": title, correction, the rule's switch, then Cut.
+	d.ed.SetCaret(model.Pos{Off: 10}, false)
+	d.openContextMenu(h.at(d.ed.Sel.Caret).Round())
+	items := d.v.m.items
+	labels := menuLabels(d)
+	if items[0].Label != "A or an" || !items[0].Disabled || items[0].Tip == "" || items[1].Label != "an" ||
+		labels["Don't Check This Rule"] != 3 || labels["Ignore All"] != 0 || labels["Cut"] < 4 {
+		t.Fatalf("menu on a grammar mistake: %+v", items[:min(len(items), 6)])
+	}
+	d.v.m.acts[1]()
+	d.edited()
+	if got := d.ed.Para(0).Text(); got != "Their is an apple and teh pear here " {
+		t.Errorf("after the correction: %q", got)
+	}
+	if got := d.ed.UndoLabels()[0]; got != "Grammar" {
+		t.Errorf("undo label %q", got)
+	}
+	d.ed.Undo()
+	d.edited()
+
+	// Don't Check This Rule: that rule's marks go, in this and every
+	// window, and the setting is saved.
+	d.ed.SetCaret(model.Pos{Off: 2}, false)
+	d.openContextMenu(h.at(d.ed.Sel.Caret).Round())
+	if d.v.m.items[1].Label != "There" {
+		t.Fatalf("menu on Their: %+v", d.v.m.items[:3])
+	}
+	d.v.m.acts[menuLabels(d)["Don't Check This Rule"]]()
+	d.edited()
+	h.saved()
+	if !proof.RuleOff("their-there") || len(d.spellShown(0)) != 2 {
+		t.Errorf("after Don't Check This Rule: off %v, %d marks", proof.RuleOff("their-there"), len(d.spellShown(0)))
+	}
+	if proof.Reload(); !proof.RuleOff("their-there") {
+		t.Error("the rule's switch was not saved")
+	}
+
+	// Grammar off: only spelling is left; spelling off too: nothing.
+	if !d.reviewMenu().Items[revGrammar].Checked {
+		t.Error("Check Grammar as You Type is not checked")
+	}
+	d.reviewChosen(revGrammar)
+	h.saved()
+	if got := d.spellShown(0); len(got) != 1 || got[0].kind != proof.Spelling {
+		t.Errorf("with grammar off: %+v", got)
+	}
+	d.reviewChosen(revSpelling)
+	h.saved()
+	if got := d.spellShown(0); got != nil {
+		t.Errorf("with both off: %+v", got)
+	}
+	d.reviewChosen(revGrammar)
+	h.saved()
+	if got := d.spellShown(0); len(got) != 1 || got[0].kind != proof.Grammar {
+		t.Errorf("grammar alone: %+v", got)
+	}
+}
+
+// TestGrammarWhileTyping checks that a grammar mistake that may hang on
+// the word being typed is not shown until that word is done: "an ho" on
+// the way to "an hour" is never marked, "an dog" is once the word ends.
+func TestGrammarWhileTyping(t *testing.T) {
+	h := spellHarness(t)
+	d := h.d
+	h.typeText("It took an ")
+	for _, c := range "hour" {
+		h.typeText(string(c))
+		if got := d.spellShown(0); len(got) != 0 {
+			t.Errorf("while typing hour, at %q: %+v", d.ed.Para(0).Text(), got)
+		}
+	}
+	h.typeText(" to see an dog")
+	if got := d.spellShown(0); len(got) != 0 {
+		t.Errorf("while typing dog: %+v", got)
+	}
+	h.typeText(" ")
+	if got := d.spellShown(0); len(got) != 1 || got[0].rule != "a-an" || got[0].word != "an" {
+		t.Errorf("after the word: %+v", got)
+	}
+}
+
+// TestGrammarLeavesObjectsAlone checks that a grammar range holding
+// anything the checker did not see as text (a picture, hidden text) is
+// not marked: its correction would delete it.
+func TestGrammarLeavesObjectsAlone(t *testing.T) {
+	h := spellHarness(t)
+	d := h.d
+	h.typeText("We saw the the cat today ")
+	h.frame()
+	if got := d.spellIssues(d.ed.Para(0)); len(got) != 1 || got[0].rule != "repeated-word" {
+		t.Fatalf("plain text: %+v", got)
+	}
+	for name, between := range map[string]model.Run{
+		"a picture":   {Kind: model.RunOpaque, Text: "\ufffc"},
+		"hidden text": {Text: "secret ", Props: model.RunProps{Hidden: model.On}},
+	} {
+		p := &model.Paragraph{Runs: []model.Run{{Text: "We saw the "}, between, {Text: "the cat today "}}}
+		d.spell = spellState{} // a paragraph the cache has not seen
+		if got := d.spellIssues(p); len(got) != 0 {
+			t.Errorf("with %s between the words: %+v", name, got)
+		}
+	}
+	// A caret at the end of the word before a stray space is not on the
+	// space's mark; one inside the mark is.
+	d.ed.Select(model.Pos{}, model.Pos{Off: d.ed.Para(0).Len()})
+	h.typeText("Hello there , world ")
+	h.frame()
+	d.ed.SetCaret(model.Pos{Off: 11}, false)
+	if _, is, ok := d.spellIssueAt(); ok {
+		t.Errorf("caret at the end of there is on %+v", is)
+	}
+	d.ed.SetCaret(model.Pos{Off: 12}, false)
+	if _, is, ok := d.spellIssueAt(); !ok || is.rule != "space-before-mark" {
+		t.Errorf("caret before the comma: %+v, %v", is, ok)
+	}
+}

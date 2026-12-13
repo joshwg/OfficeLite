@@ -283,6 +283,9 @@ commands and the spelling switch:
   word for suggestions, Ignore All and Add to Dictionary. The language
   and the other settings are on File ▸ Info; see
   [PROOFING.md](./PROOFING.md).
+- **Check Grammar as You Type** does the same for the blue double
+  underlines under grammar mistakes (a apple, their is, he don't).
+  Right-click one for the correction, or Don't Check This Rule.
 
 Tracked insertions and deletions, with their authors and dates, are read
 and saved in `.docx` (`w:ins`, `w:del`) and `.doc` (revision marks).

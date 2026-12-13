@@ -16,6 +16,8 @@
 //	POST   /api/move                {"from": path, "to": path}: move or rename a document or folder
 //	GET    /api/recent              the apps' recent-files list (a JSON array)
 //	PUT    /api/recent              store the body as that list
+//	GET    /api/proofing            the apps' spelling settings and dictionary words (a JSON object)
+//	PUT    /api/proofing            store the body as those
 //
 // API errors are {"error": "message", "code": errno} with 400 (name
 // breaks a rule), 404, 409 (name taken, or a folder isn't empty: code
@@ -222,6 +224,52 @@ func (s *Server) apiSetRecent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.cfg.Files.SetRecent(currentUser(r).Username, data); err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// apiProofing sends the user's proofing settings and the words they added
+// to the dictionary (a JSON object, {} when there is none yet), which the
+// apps keep here in the browser (common/proof).
+func (s *Server) apiProofing(w http.ResponseWriter, r *http.Request) {
+	data, err := s.cfg.Files.Proofing(currentUser(r).Username)
+	if err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	if data == nil {
+		data = []byte("{}")
+	}
+	h := w.Header()
+	h.Set("Content-Type", "application/json")
+	h.Set("Cache-Control", "no-store")
+	if _, err := w.Write(data); err != nil {
+		s.cfg.Log.Printf("write response: %v", err)
+	}
+}
+
+// apiSetProofing stores the request body, a JSON object of at most
+// web.ProofingMaxBytes, as the user's proofing settings and dictionary
+// words. The server does not interpret it further: the apps read it back
+// and take from it only what they understand.
+func (s *Server) apiSetProofing(w http.ResponseWriter, r *http.Request) {
+	data, err := io.ReadAll(io.LimitReader(r.Body, web.ProofingMaxBytes+1))
+	if err != nil {
+		s.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Couldn't read the settings."})
+		return
+	}
+	if len(data) > web.ProofingMaxBytes {
+		s.writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "The dictionary is too long."})
+		return
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(data, &obj); err != nil || obj == nil {
+		s.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "The proofing settings aren't a JSON object."})
+		return
+	}
+	if err := s.cfg.Files.SetProofing(currentUser(r).Username, data); err != nil {
 		s.apiError(w, r, err)
 		return
 	}

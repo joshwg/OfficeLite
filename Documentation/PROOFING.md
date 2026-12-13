@@ -77,9 +77,19 @@ window shows the change when it is next drawn) and are kept in
   **Ignore internet and file addresses**: On or Off, see below
 
 The words you add are in `dictionary.txt` in the same directory, one per
-line; it can be edited by hand while OfficeLite is closed. In the browser
-there is no settings file yet: the settings start at their defaults on
-each visit and added words last until the page is closed.
+line; it can be edited by hand while OfficeLite is closed.
+
+In the browser there are no such files: the settings and the added words
+are kept on the web server for your account (`GET` and `PUT
+/api/proofing`, one JSON object in `.proofing.json` in your folder there),
+so they are the same wherever you log in. They are fetched when the page
+starts, a moment after the first words are checked with the defaults.
+A page never writes its copy over the server's: it reads the server's,
+merges in what was changed on the page (the settings changed, the words
+added or removed) and writes that back, so pages open at once keep each
+other's changes, and a page that could not reach the server writes
+nothing until it can. File ▸ Info says so when the last save did not get
+through.
 
 ## What is checked
 

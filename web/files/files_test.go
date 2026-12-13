@@ -307,3 +307,41 @@ func TestFolderMoveDelete(t *testing.T) {
 		t.Fatalf("delete the top folder: %v", err)
 	}
 }
+
+// TestProofing checks the hidden file of a user's spelling settings and
+// dictionary words: nil until stored, replaced whole, apart from the
+// recent-files list, out of the listing and the quota, and removed with
+// the user.
+func TestProofing(t *testing.T) {
+	s := New(t.TempDir())
+	if data, err := s.Proofing("ann"); err != nil || data != nil {
+		t.Fatalf("nothing stored: %q, %v", data, err)
+	}
+	if err := s.SetProofing("ann", []byte(`{"words":["a"]}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetRecent("ann", []byte(`[]`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetProofing("ann", []byte(`{"words":["b"]}`)); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := s.Proofing("ann"); err != nil || string(data) != `{"words":["b"]}` {
+		t.Errorf("read back %q, %v", data, err)
+	}
+	if data, _ := s.Recent("ann"); string(data) != `[]` {
+		t.Errorf("recent list is %q", data)
+	}
+	if data, _ := s.Proofing("bob"); data != nil {
+		t.Errorf("bob has %q", data)
+	}
+	if l, err := s.List("ann", ""); err != nil || len(l.Files) != 0 || l.Used != 0 {
+		t.Errorf("listing %+v, %v", l, err)
+	}
+	if err := s.RemoveUser("ann"); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := s.Proofing("ann"); err != nil || data != nil {
+		t.Errorf("after removing the user: %q, %v", data, err)
+	}
+}

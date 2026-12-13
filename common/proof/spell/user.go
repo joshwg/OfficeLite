@@ -112,6 +112,21 @@ func (u *UserDict) Add(w string) error {
 	return u.save()
 }
 
+// SetWords replaces the words by a list read from elsewhere (the web
+// server, in the browser), leaving out any that could not be added. It
+// does not save.
+func (u *UserDict) SetWords(words []string) {
+	set := make(map[string]struct{}, len(words))
+	for _, w := range words {
+		if w = normalUserWord(w); validUserWord(w) && len(set) < limits.ProofUserDictMaxWords {
+			set[w] = struct{}{}
+		}
+	}
+	u.mu.Lock()
+	u.words = set
+	u.mu.Unlock()
+}
+
 // Remove removes a word and saves the file.
 func (u *UserDict) Remove(w string) error {
 	w = normalUserWord(w)

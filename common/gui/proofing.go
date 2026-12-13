@@ -81,6 +81,6 @@ func (b *Backstage) ProofingRows(th *Theme) []layout.Widget {
 		row("Ignore internet and file addresses", &b.proofing.addresses, 80, state(cur.IgnoreLiterals), onOff,
 			func(i int) { set(func(s *proof.Settings) { s.IgnoreLiterals = i == 1 }) }),
 		th.Paragraph("Misspelled words get a red wavy underline; right-click one for suggestions. "+
-			"Words you add are kept in "+OrNone(proof.UserDictPath(), "memory until the page is closed")+".", MutedText),
+			"Words you add are kept "+proof.DictionaryPlace()+".", MutedText),
 	}
 }

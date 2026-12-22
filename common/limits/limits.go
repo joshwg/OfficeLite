@@ -42,6 +42,10 @@ const (
 	// interval setting, so that a change to it takes effect soon.
 	RecoveryCheckEvery = 30 * time.Second
 
+	// RecoveryCrashWait is how long Saver.Crash waits for a copy still
+	// being written before it writes the last one, so the two don't race.
+	RecoveryCrashWait = 2 * time.Second
+
 	// RecoveryWaitPoll is how often Saver.Wait (tests) looks whether the
 	// saver's queue has drained.
 	RecoveryWaitPoll = 5 * time.Millisecond
@@ -80,6 +84,13 @@ const (
 	// AutoSaveShown is how long a window's title says "Saved" after an
 	// AutoSave.
 	AutoSaveShown = 4 * time.Second
+)
+
+// ---- crashlog: reports of a window's crash ----
+
+const (
+	// CrashLogKeep is how many crash reports are kept; older ones go.
+	CrashLogKeep = 10
 )
 
 // ---- cmd/officelite ----

@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 
 	"gioui.org/app"
+	"gioui.org/io/system"
 
 	"officelite/common/autorecover"
 	"officelite/common/autosave"
@@ -61,6 +62,9 @@ func main() {
 	}
 
 	fonts := gui.NewFontLibrary(gui.DefaultFontDirs()...)
+	// Quit on a Mac closes every window, each asking about its unsaved
+	// changes, rather than ending the program (quit_darwin.go).
+	handleQuit(openWindows.closeAll)
 	var windows sync.WaitGroup
 	var started atomic.Int32 // windows this process has started
 	// Recovery copies left by an OfficeLite that crashed, found before
@@ -87,6 +91,8 @@ func main() {
 			pages.opened(kind)
 			defer pages.closed(kind)
 			w := new(app.Window)
+			ws := openWindows.add(w)
+			defer ws.remove(w)
 			var err error
 			if kind == doctype.Document {
 				err = wordui.Run(w, wordui.Config{Path: path, Template: template, Fonts: fonts,
@@ -109,6 +115,38 @@ func main() {
 		start(kind, path, "", nil, nil)
 	}
 	openTemplate = func(path string) { start(doctype.Document, "", path, nil, nil) }
+	// offerRecovery shows the Document Recovery window for the orphans, or
+	// releases them when no window started. It must run once the windows
+	// asked for have started: on a Mac without a file that is only after
+	// blankUnlessFile has decided, and before 2026-12-22 the check ran
+	// first, so a Mac started from the Dock or the Finder never offered
+	// recovery and quietly released the copies.
+	offerRecovery := func() {
+		if len(orphans) > 0 && started.Load() == 0 {
+			for _, e := range orphans {
+				if err := autorecover.Release(e); err != nil {
+					log.Printf("release AutoRecover copy %s: %v", e.Copy, err)
+				}
+			}
+		}
+		if len(orphans) > 0 && started.Load() > 0 {
+			windows.Add(1)
+			go func() {
+				defer windows.Done()
+				w := new(app.Window)
+				ws := openWindows.add(w)
+				defer ws.remove(w)
+				runRecovery(w, fonts, orphans, func(e autorecover.Entry) {
+					kind := doctype.Spreadsheet
+					if e.App == autorecover.Word {
+						kind = doctype.Document
+					}
+					start(kind, "", "", &e, nil)
+				})
+			}()
+		}
+	}
+	recoveryLater := false // offerRecovery waits for blankUnlessFile
 	forced := doctype.Unknown
 	switch {
 	case *excel:
@@ -144,11 +182,13 @@ func main() {
 			// program was started for (files_darwin.go). The wait counts
 			// as a window, so that the program does not end during it.
 			windows.Add(1)
+			recoveryLater = true
 			blankUnlessFile(func(file bool) {
 				defer windows.Done()
 				if !file {
 					open(kind, "")
 				}
+				offerRecovery() // a window is up, the blank one or the handed file's
 			})
 		}
 	}
@@ -167,25 +207,8 @@ func main() {
 
 	// Recovery is offered only by an OfficeLite that stays: when every file
 	// went to another one, the copies wait for the next start.
-	if len(orphans) > 0 && started.Load() == 0 {
-		for _, e := range orphans {
-			if err := autorecover.Release(e); err != nil {
-				log.Printf("release AutoRecover copy %s: %v", e.Copy, err)
-			}
-		}
-	}
-	if len(orphans) > 0 && started.Load() > 0 {
-		windows.Add(1)
-		go func() {
-			defer windows.Done()
-			runRecovery(new(app.Window), fonts, orphans, func(e autorecover.Entry) {
-				kind := doctype.Spreadsheet
-				if e.App == autorecover.Word {
-					kind = doctype.Document
-				}
-				start(kind, "", "", &e, nil)
-			})
-		}()
+	if !recoveryLater {
+		offerRecovery()
 	}
 
 	// With every file handed to the OfficeLite that has it open, there is
@@ -197,4 +220,46 @@ func main() {
 		os.Exit(0)
 	}()
 	runApp(openPath)
+}
+
+// windowSet is the program's open windows, for Quit.
+type windowSet struct {
+	mu sync.Mutex
+	ws map[*app.Window]bool
+}
+
+// openWindows is the program's windowSet.
+var openWindows windowSet
+
+// add records w as open and returns the set, so that the caller can defer
+// its remove.
+func (s *windowSet) add(w *app.Window) *windowSet {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ws == nil {
+		s.ws = map[*app.Window]bool{}
+	}
+	s.ws[w] = true
+	return s
+}
+
+// remove forgets w, which has closed.
+func (s *windowSet) remove(w *app.Window) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.ws, w)
+}
+
+// closeAll asks every open window to close, as its close button does: a
+// window with unsaved changes asks first.
+func (s *windowSet) closeAll() {
+	s.mu.Lock()
+	ws := make([]*app.Window, 0, len(s.ws))
+	for w := range s.ws {
+		ws = append(ws, w)
+	}
+	s.mu.Unlock()
+	for _, w := range ws {
+		w.Perform(system.ActionClose)
+	}
 }

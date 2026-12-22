@@ -5,8 +5,11 @@ package ui
 
 import (
 	"io"
+	"log"
+	"runtime/debug"
 
 	"officelite/common/autorecover"
+	"officelite/common/crashlog"
 	"officelite/common/gui"
 	"officelite/word/fileio"
 	"officelite/word/model"
@@ -21,6 +24,33 @@ type autoRecover struct {
 	// document is saved: the title says [Recovered] and Save As starts
 	// from the original file's folder, name and format.
 	recovered *autorecover.Entry
+}
+
+// endRun is deferred by Run. After a normal close (*closed) the recovery
+// copy goes, as the user saved or chose Don't Save. A panic instead keeps
+// it, with the latest edits, for Document Recovery at the next start,
+// writes a crash report (crashlog) and then goes on crashing as before.
+// Before 2026-12-22 Run deferred the normal close unconditionally, so a
+// crash deleted the copy it was meant to leave behind.
+func (d *window) endRun(closed *bool) {
+	if *closed {
+		d.ar.saver.Close()
+		return
+	}
+	r := recover()
+	stack := debug.Stack()
+	if err := d.ar.saver.Crash(); err != nil {
+		log.Print(err)
+	}
+	if r == nil {
+		return // left without a panic or a close (runtime.Goexit): the copy stays
+	}
+	if path, err := crashlog.Write("WordLite", r, stack); err != nil {
+		log.Print(err)
+	} else {
+		log.Printf("WordLite crashed; report in %s", path)
+	}
+	panic(r)
 }
 
 // startAutoRecover starts the window's AutoRecover timer.

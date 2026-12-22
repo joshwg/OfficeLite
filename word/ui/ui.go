@@ -187,7 +187,8 @@ func Run(w *app.Window, cfg Config) error {
 	d.lk.doc = lockfile.NewDoc(gui.Raiser(d.calls, w))
 	defer d.lk.doc.Close()
 	d.startAutoRecover()
-	defer d.ar.saver.Close() // a normal close: the copy goes
+	closed := false         // set when the window really closes (DestroyEvent)
+	defer d.endRun(&closed) // recover.go: a normal close deletes the recovery copy, a crash keeps it
 	d.startAutoSave()
 	defer d.as.Saver.Close()
 	if cfg.Recovered != nil {
@@ -213,6 +214,7 @@ func Run(w *app.Window, cfg Config) error {
 		d.drop.Event(e)
 		switch e := e.(type) {
 		case app.DestroyEvent:
+			closed = true
 			return e.Err
 		case *app.ClosingEvent:
 			if d.modified() && !d.allowClose {

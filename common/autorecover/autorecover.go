@@ -12,6 +12,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -205,6 +206,50 @@ func (s *Saver) Remove() {
 	})
 }
 
+// Crash keeps the window's recovery copy when the window goes down with a
+// panic, and brings it up to date: the timer stops, Close does nothing
+// after it, and a last copy with the latest edits is written at once, on
+// the calling (UI) goroutine. A window's Run must call this instead of
+// Close when it ends with a panic: Close is the normal close, and run
+// while a panic unwinds it deletes the one copy meant to survive (a long,
+// never-saved document was lost that way on a Mac, 2026-12-21). The
+// document may be in a bad state, so a panic in the snapshot or the write
+// is recovered, and the earlier copy is kept as it is.
+func (s *Saver) Crash() (err error) {
+	if s == nil || s.closed {
+		return nil
+	}
+	s.closed = true
+	close(s.done)
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("last AutoRecover copy: %v", r)
+		}
+	}()
+	s.waitFor(limits.RecoveryCrashWait)
+	if s.Dir == "" || s.snapshot == nil {
+		return nil
+	}
+	snap := s.snapshot()
+	if snap == nil {
+		return nil // no unsaved changes: nothing to keep
+	}
+	if s.base == "" {
+		s.base = baseName(snap.Name)
+	}
+	copyPath, side := s.paths()
+	var buf bytes.Buffer
+	if err := snap.Write(&buf); err != nil {
+		return err
+	}
+	if err := atomicfile.WriteFile(copyPath, buf.Bytes(), 0o600); err != nil {
+		return err
+	}
+	s.written, s.rev = true, snap.Rev
+	return writeEntry(side, Entry{Path: snap.Path, Name: snap.Name, App: s.App, Format: snap.Format,
+		Saved: time.Now(), PID: os.Getpid(), Started: selfStart})
+}
+
 // Close deletes the copy and stops the timer, when the window closes
 // normally (after a Save or Don't Save).
 func (s *Saver) Close() {
@@ -234,12 +279,17 @@ func (s *Saver) Adopt(e Entry, rev int) {
 }
 
 // Wait waits for the saver's queued writes and deletions (tests).
-func (s *Saver) Wait() {
+func (s *Saver) Wait() { s.waitFor(0) }
+
+// waitFor waits for the saver's queued jobs, at most timeout (0: as long
+// as they take).
+func (s *Saver) waitFor(timeout time.Duration) {
+	end := time.Now().Add(timeout)
 	for {
 		s.mu.Lock()
 		idle := !s.running && len(s.jobs) == 0
 		s.mu.Unlock()
-		if idle {
+		if idle || (timeout > 0 && time.Now().After(end)) {
 			return
 		}
 		time.Sleep(limits.RecoveryWaitPoll)

@@ -604,3 +604,77 @@ func TestSaveSettingUnreadable(t *testing.T) {
 		t.Error("setting not saved to a new file")
 	}
 }
+
+// TestSaverCrash: a window going down with a panic keeps its copy, brought up
+// to the latest edits; a Close after it deletes nothing; a document never
+// copied gets its first copy; one with no unsaved changes gets none.
+func TestSaverCrash(t *testing.T) {
+	dir := t.TempDir()
+	doc := &fakeDoc{path: "", modified: true, rev: 1}
+	s := NewSaver(Word, func(f func()) { f() }, doc.snapshot)
+	s.Dir = dir
+	s.Tick()
+	s.Wait()
+	copyPath, side := s.paths()
+	doc.rev = 3 // edits after the last tick
+	if err := s.Crash(); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(copyPath); string(b) != "rev 3" {
+		t.Errorf("copy after the crash = %q, want the latest edits", b)
+	}
+	if e, err := readEntry(side); err != nil || e.PID != os.Getpid() || e.App != Word {
+		t.Errorf("sidecar %+v, %v", e, err)
+	}
+	s.Close() // the deferred normal close that used to delete the copy
+	s.Wait()
+	if f := files(t, dir); len(f) != 2 {
+		t.Errorf("files after Crash and Close: %v, want the copy and its sidecar", f)
+	}
+
+	// Never copied yet (crashed before the first tick): first copy now.
+	dir2 := t.TempDir()
+	doc2 := &fakeDoc{modified: true, rev: 2}
+	s2 := NewSaver(Word, func(f func()) { f() }, doc2.snapshot)
+	s2.Dir = dir2
+	if err := s2.Crash(); err != nil || len(files(t, dir2)) != 2 {
+		t.Errorf("crash before the first tick: %v, files %v", err, files(t, dir2))
+	}
+
+	// Nothing unsaved: nothing written.
+	dir3 := t.TempDir()
+	s3 := NewSaver(Word, func(f func()) { f() }, (&fakeDoc{}).snapshot)
+	s3.Dir = dir3
+	if err := s3.Crash(); err != nil || len(files(t, dir3)) != 0 {
+		t.Errorf("unmodified document: %v, files %v", err, files(t, dir3))
+	}
+	var nilSaver *Saver
+	if err := nilSaver.Crash(); err != nil {
+		t.Error(err)
+	}
+}
+
+// TestCrashBadDocument: when the document itself is broken (its snapshot
+// panics), Crash returns an error and keeps the last good copy.
+func TestCrashBadDocument(t *testing.T) {
+	dir := t.TempDir()
+	doc := &fakeDoc{modified: true, rev: 1}
+	broken := false
+	s := NewSaver(Excel, func(f func()) { f() }, func() *Snapshot {
+		if broken {
+			panic("model in a bad state")
+		}
+		return doc.snapshot()
+	})
+	s.Dir = dir
+	s.Tick()
+	s.Wait()
+	copyPath, _ := s.paths()
+	broken = true
+	if err := s.Crash(); err == nil || !strings.Contains(err.Error(), "bad state") {
+		t.Errorf("Crash = %v, want the snapshot's panic as an error", err)
+	}
+	if b, _ := os.ReadFile(copyPath); string(b) != "rev 1" {
+		t.Errorf("copy = %q, want the last good one", b)
+	}
+}

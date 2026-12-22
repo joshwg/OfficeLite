@@ -115,6 +115,38 @@ func main() {
 		start(kind, path, "", nil, nil)
 	}
 	openTemplate = func(path string) { start(doctype.Document, "", path, nil, nil) }
+	// offerRecovery shows the Document Recovery window for the orphans, or
+	// releases them when no window started. It must run once the windows
+	// asked for have started: on a Mac without a file that is only after
+	// blankUnlessFile has decided, and before 2026-12-22 the check ran
+	// first, so a Mac started from the Dock or the Finder never offered
+	// recovery and quietly released the copies.
+	offerRecovery := func() {
+		if len(orphans) > 0 && started.Load() == 0 {
+			for _, e := range orphans {
+				if err := autorecover.Release(e); err != nil {
+					log.Printf("release AutoRecover copy %s: %v", e.Copy, err)
+				}
+			}
+		}
+		if len(orphans) > 0 && started.Load() > 0 {
+			windows.Add(1)
+			go func() {
+				defer windows.Done()
+				w := new(app.Window)
+				ws := openWindows.add(w)
+				defer ws.remove(w)
+				runRecovery(w, fonts, orphans, func(e autorecover.Entry) {
+					kind := doctype.Spreadsheet
+					if e.App == autorecover.Word {
+						kind = doctype.Document
+					}
+					start(kind, "", "", &e, nil)
+				})
+			}()
+		}
+	}
+	recoveryLater := false // offerRecovery waits for blankUnlessFile
 	forced := doctype.Unknown
 	switch {
 	case *excel:
@@ -150,11 +182,13 @@ func main() {
 			// program was started for (files_darwin.go). The wait counts
 			// as a window, so that the program does not end during it.
 			windows.Add(1)
+			recoveryLater = true
 			blankUnlessFile(func(file bool) {
 				defer windows.Done()
 				if !file {
 					open(kind, "")
 				}
+				offerRecovery() // a window is up, the blank one or the handed file's
 			})
 		}
 	}
@@ -173,28 +207,8 @@ func main() {
 
 	// Recovery is offered only by an OfficeLite that stays: when every file
 	// went to another one, the copies wait for the next start.
-	if len(orphans) > 0 && started.Load() == 0 {
-		for _, e := range orphans {
-			if err := autorecover.Release(e); err != nil {
-				log.Printf("release AutoRecover copy %s: %v", e.Copy, err)
-			}
-		}
-	}
-	if len(orphans) > 0 && started.Load() > 0 {
-		windows.Add(1)
-		go func() {
-			defer windows.Done()
-			w := new(app.Window)
-			ws := openWindows.add(w)
-			defer ws.remove(w)
-			runRecovery(w, fonts, orphans, func(e autorecover.Entry) {
-				kind := doctype.Spreadsheet
-				if e.App == autorecover.Word {
-					kind = doctype.Document
-				}
-				start(kind, "", "", &e, nil)
-			})
-		}()
+	if !recoveryLater {
+		offerRecovery()
 	}
 
 	// With every file handed to the OfficeLite that has it open, there is

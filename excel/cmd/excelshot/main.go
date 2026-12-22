@@ -47,6 +47,7 @@ import (
 // (ui.Preview) into a headless Gio window and writes it as a PNG.
 func main() {
 	out := flag.String("o", "excelshot.png", "output PNG")
+	dark := flag.Bool("dark", false, "draw in dark mode")
 	sheet := flag.Int("sheet", 0, "sheet index")
 	w := flag.Int("w", 1280, "width in pixels")
 	h := flag.Int("h", 800, "height in pixels")
@@ -71,6 +72,7 @@ func main() {
 	undo := flag.String("undo", "", "draw the window after a few changes with the Home ribbon's undo (or redo) list open")
 	autoSave := flag.String("autosave", "", "draw the window with the title bar's AutoSave switch on, or on and just saved: on or saved")
 	flag.Parse()
+	gui.UsePalette(*dark)
 	if flag.NArg() != 1 {
 		flag.Usage()
 		os.Exit(2)

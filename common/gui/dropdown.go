@@ -66,7 +66,7 @@ func (d *DropDown) Layout(gtx layout.Context, th *Theme, width unit.Dp, current 
 		w := gtx.Dp(width)
 		h := gtx.Dp(24)
 		gtx.Constraints = layout.Exact(image.Pt(w, h))
-		FillRect(gtx.Ops, image.Rect(0, 0, w, h), colors.White)
+		FillRect(gtx.Ops, image.Rect(0, 0, w, h), Surface)
 		border := ChromeLine
 		if d.btn.Hovered() || d.open {
 			border = th.Accent
@@ -151,9 +151,9 @@ func (d *DropDown) popup(gtx layout.Context, th *Theme, width unit.Dp, items []D
 	}
 	h = min(h+gtx.Dp(8), gtx.Dp(420))
 	sz := image.Pt(w, h)
-	FillRect(gtx.Ops, image.Rect(2, 2, sz.X+3, sz.Y+3), colors.RGBA(0, 0, 0, 0x22))
+	FillRect(gtx.Ops, image.Rect(2, 2, sz.X+3, sz.Y+3), Shadow)
 	FillRect(gtx.Ops, image.Rect(-1, -1, sz.X+1, sz.Y+1), ChromeLine)
-	FillRect(gtx.Ops, image.Rectangle{Max: sz}, colors.White)
+	FillRect(gtx.Ops, image.Rectangle{Max: sz}, Surface)
 	stop := clip.Rect{Max: sz}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &d.items) // absorb clicks between items
 	g := gtx
@@ -272,9 +272,9 @@ func (d *DropDown) LayoutPanel(gtx layout.Context, button layout.Widget, panel f
 	pd, done := panel(g)
 	call := body.Stop()
 	sz := pd.Size
-	FillRect(gtx.Ops, image.Rect(2, 2, sz.X+3, sz.Y+3), colors.RGBA(0, 0, 0, 0x22))
+	FillRect(gtx.Ops, image.Rect(2, 2, sz.X+3, sz.Y+3), Shadow)
 	FillRect(gtx.Ops, image.Rect(-1, -1, sz.X+1, sz.Y+1), ChromeLine)
-	FillRect(gtx.Ops, image.Rectangle{Max: sz}, colors.White)
+	FillRect(gtx.Ops, image.Rectangle{Max: sz}, Surface)
 	stop := clip.Rect{Max: sz}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &d.items) // absorb clicks between the panel's controls
 	stop.Pop()

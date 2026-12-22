@@ -257,6 +257,10 @@ func RecoverySaveName(e autorecover.Entry) (string, []FileFilter) {
 	return name, append(filters, AllFilter)
 }
 
+// Frame starts a frame in the light or dark palette (Theme.Frame); call
+// the returned release once Layout is done.
+func (r *Recovery) Frame() (release func()) { return r.th.Frame() }
+
 // Layout draws the window.
 func (r *Recovery) Layout(gtx layout.Context) layout.Dimensions {
 	th := r.th
@@ -284,7 +288,7 @@ func (r *Recovery) Layout(gtx layout.Context) layout.Dimensions {
 		}
 	}
 	size := gtx.Constraints.Max
-	FillRect(gtx.Ops, image.Rectangle{Max: size}, colors.White)
+	FillRect(gtx.Ops, image.Rectangle{Max: size}, Surface)
 	now := time.Now()
 	rows := []layout.Widget{
 		th.Title("Document Recovery"),

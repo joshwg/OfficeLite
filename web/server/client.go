@@ -36,7 +36,8 @@ func (s *Server) app(kind string) http.HandlerFunc {
 		if kind == "excel" {
 			title = "ExcelLite"
 		}
-		s.render(w, http.StatusOK, "app", page{Title: title, Data: appData{App: kind}})
+		u := currentUser(r)
+		s.render(w, http.StatusOK, "app", page{Title: title, User: &u, Data: appData{App: kind}})
 	}
 }
 

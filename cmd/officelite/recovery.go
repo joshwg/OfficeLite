@@ -36,6 +36,7 @@ func runRecovery(w *app.Window, fonts *gui.FontLibrary, entries []autorecover.En
 		Declined: explorer.ErrUserDecline,
 	})
 	defer r.Release()
+	defer gui.WatchAppearance(w.Invalidate)() // redraw when it turns dark or light
 	var ops op.Ops
 	for {
 		e := w.Event()
@@ -50,8 +51,10 @@ func runRecovery(w *app.Window, fonts *gui.FontLibrary, entries []autorecover.En
 		case app.FrameEvent:
 			r.Run()
 			gtx := app.NewContext(&ops, e)
+			release := r.Frame() // in the light or dark palette
 			r.Layout(gtx)
 			gui.KeepKeyboard(gtx) // keys keep coming in the browser
+			release()
 			e.Frame(gtx.Ops)
 		}
 	}

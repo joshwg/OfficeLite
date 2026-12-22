@@ -29,12 +29,9 @@ import (
 	"officelite/word/model"
 )
 
-var (
-	viewBG     = colors.RGB(0xE3E3E3)
-	pageShadow = colors.RGBA(0, 0, 0, 0x30)
-	selColor   = colors.RGB(0xDDD3F7)
-	caretColor = colors.RGB(0x000000)
-)
+// pageShadow is under each page; the selection and caret colors are the
+// palette's (gui.DocSel, gui.DocInk), as dark mode turns the page dark.
+var pageShadow = colors.RGBA(0, 0, 0, 0x30)
 
 // docView is the page view's state; its address is the input tag.
 type docView struct {
@@ -129,7 +126,7 @@ func (d *window) layoutDoc(gtx layout.Context) layout.Dimensions {
 	size := v.size
 	area := clip.Rect{Max: size}.Push(gtx.Ops)
 	defer area.Pop()
-	gui.FillRect(gtx.Ops, image.Rectangle{Max: size}, viewBG)
+	gui.FillRect(gtx.Ops, image.Rectangle{Max: size}, gui.CanvasBG)
 	event.Op(gtx.Ops, tag)
 	d.docCursor(gtx)
 	key.InputHintOp{Tag: tag, Hint: key.HintText}.Add(gtx.Ops)
@@ -144,6 +141,9 @@ func (d *window) layoutDoc(gtx layout.Context) layout.Dimensions {
 		x0 := px + int(math.Round(pg.X*v.scale))
 		r := image.Rect(x0, int(math.Round(top)), x0+int(math.Round(pg.Width*v.scale)), int(math.Round(top+h)))
 		gui.FillRect(gtx.Ops, r.Add(image.Pt(2, 2)), pageShadow)
+		if gui.IsDark() { // a shadow doesn't show on the dark canvas: outline the page
+			gui.FillRect(gtx.Ops, r.Inset(-1), gui.ChromeLine)
+		}
 		off := op.Offset(r.Min).Push(gtx.Ops)
 		sel := d.ed.Sel
 		if d.hf.on {
@@ -152,12 +152,13 @@ func (d *window) layoutDoc(gtx layout.Context) layout.Dimensions {
 		d.eng.DrawPage(gtx.Ops, pg, wl.DrawOptions{
 			Scale:     v.scale,
 			Sel:       sel,
-			SelColor:  selColor,
+			SelColor:  gui.DocSel,
 			Y0:        max(-top/v.scale, 0),
 			Y1:        (float64(size.Y) - top) / v.scale,
 			HFDim:     !d.editingHF(),
 			BodyDim:   d.editingHF(),
 			ShowMarks: d.showMarks,
+			Ink:       gui.DocColor,
 		})
 		d.drawPageExtras(gtx, pg)
 		off.Pop()
@@ -198,7 +199,7 @@ func (d *window) drawCaret(gtx layout.Context, px int) {
 	x := px + int(math.Round((pg.X+c.X)*v.scale))
 	y := (pg.Top + c.Y - v.scrollY) * v.scale
 	w := max(1, gtx.Dp(1))
-	gui.FillRect(gtx.Ops, image.Rect(x, int(math.Round(y)), x+w, int(math.Round(y+c.H*v.scale))), caretColor)
+	gui.FillRect(gtx.Ops, image.Rect(x, int(math.Round(y)), x+w, int(math.Round(y+c.H*v.scale))), gui.DocInk)
 }
 
 // scrollToCaret scrolls the least amount that shows the caret.

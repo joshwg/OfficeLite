@@ -25,11 +25,10 @@ import (
 	"officelite/word/model"
 )
 
-// Comment highlight colors on the page, and the active card's border.
+// Comment highlight colors on the page.
 var (
 	commentHL       = colors.RGBA(0xF4, 0xB1, 0x83, 0x50)
 	commentHLActive = colors.RGBA(0xF4, 0x8B, 0x45, 0x80)
-	commentBorder   = colors.RGB(0xD0D0D0)
 )
 
 // commentsPane is the pane's state.
@@ -229,12 +228,12 @@ func (d *window) commentsPaneLayout(gtx layout.Context) layout.Dimensions {
 			return layout.UniformInset(8).Layout(gtx, w)
 		})
 		size := m.dims.Size
-		border := commentBorder
+		border := gui.ChromeLine
 		if active {
 			border = th.Accent
 		}
 		gui.FillRect(gtx.Ops, image.Rectangle{Max: size}.Inset(-1), border)
-		gui.FillRect(gtx.Ops, image.Rectangle{Max: size}, colors.White)
+		gui.FillRect(gtx.Ops, image.Rectangle{Max: size}, gui.Surface)
 		m.call.Add(gtx.Ops)
 		return m.dims
 	}

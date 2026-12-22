@@ -11,6 +11,7 @@
 package files
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -753,6 +754,86 @@ func (s *Store) SetRecent(username string, data []byte) error {
 		return err
 	}
 	return writeAtomic(dir, recentName, func(tmp *os.File) error {
+		_, err := tmp.Write(data)
+		return err
+	})
+}
+
+// settingsName is the file in a user's folder holding their settings that
+// follow them from browser to browser (the light or dark mode), a JSON
+// object. The leading '.' keeps it out of their documents.
+const settingsName = ".settings.json"
+
+// The appearance setting's keys in settingsName: the same as in the
+// desktop app's settings file (common/appearance).
+const (
+	appearanceKey = "appearance"
+	darkPageKey   = "darkPage"
+	darkTextKey   = "darkText"
+)
+
+// Appearance is a user's light or dark mode setting, as the server keeps it
+// and as GET and PUT /api/appearance carry it.
+type Appearance struct {
+	Mode     string `json:"mode"`     // "auto", "light" or "dark"; "" when not chosen yet
+	DarkPage string `json:"darkPage"` // dark mode's document page color, "#RRGGBB"; "" = the default
+	DarkText string `json:"darkText"` // and text color
+}
+
+// settings reads the settings file in dir; an empty map when there is
+// none yet.
+func settings(dir string) (map[string]any, error) {
+	data, err := os.ReadFile(filepath.Join(dir, settingsName))
+	if errors.Is(err, fs.ErrNotExist) {
+		return map[string]any{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	m := map[string]any{}
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, fmt.Errorf("%s: %w", settingsName, err)
+	}
+	return m, nil
+}
+
+// Appearance returns username's appearance setting as stored by
+// SetAppearance; its Mode is "" when they haven't chosen one.
+func (s *Store) Appearance(username string) (Appearance, error) {
+	dir, err := s.Dir(username)
+	if err != nil {
+		return Appearance{}, err
+	}
+	m, err := settings(dir)
+	if err != nil {
+		return Appearance{}, err
+	}
+	str := func(key string) string { v, _ := m[key].(string); return v }
+	return Appearance{Mode: str(appearanceKey), DarkPage: str(darkPageKey), DarkText: str(darkTextKey)}, nil
+}
+
+// SetAppearance stores a (checked by the caller) as username's appearance
+// setting, keeping their other settings. It isn't counted against their
+// quota.
+func (s *Store) SetAppearance(username string, a Appearance) error {
+	dir, unlock, err := s.lock(username)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	m, err := settings(dir)
+	if err != nil {
+		return err
+	}
+	m[appearanceKey], m[darkPageKey], m[darkTextKey] = a.Mode, a.DarkPage, a.DarkText
+	data, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeAtomic(dir, settingsName, func(tmp *os.File) error {
 		_, err := tmp.Write(data)
 		return err
 	})

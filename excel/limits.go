@@ -87,6 +87,12 @@ const (
 	ChartCacheSlotsPerPoint = 64
 )
 
+// ChartDarkKeepSaturation is the HSL saturation (0–1) above which a chart's
+// fill or line color is a color (a series) that dark mode shows as it is;
+// grays at or below it (the chart area, gridlines, axes) are turned dark
+// with the cells.
+const ChartDarkKeepSaturation = 0.2
+
 // .xls (BIFF8) sheet, record and string limits: the format's own, which
 // the writer clamps to.
 const (

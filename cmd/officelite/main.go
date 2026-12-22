@@ -57,6 +57,7 @@ func main() {
 		return
 	}
 
+	gui.OfferAppearance() // the first window asks for light or dark, if never chosen
 	fonts := gui.NewFontLibrary(gui.DefaultFontDirs()...)
 	var windows sync.WaitGroup
 	var started atomic.Int32 // windows this process has started

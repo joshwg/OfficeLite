@@ -5,9 +5,10 @@ package ui
 import (
 	"image"
 
-	"gioui.org/font"
 	"slices"
 	"strings"
+
+	"gioui.org/font"
 
 	"gioui.org/io/event"
 	"gioui.org/io/key"
@@ -19,7 +20,6 @@ import (
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
-	"officelite/common/colors"
 	"officelite/common/gui"
 	"officelite/excel/model"
 	"officelite/excel/pivot"
@@ -279,7 +279,7 @@ func (a *App) layoutPivotMenu(gtx layout.Context) {
 		row(func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Top: 2, Bottom: 6, Left: 8, Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(a.ui.Label(13, "Select field:", chromeText, font.Normal).Layout),
+					layout.Rigid(a.ui.Label(13, "Select field:", gui.ChromeText, font.Normal).Layout),
 					layout.Rigid(layout.Spacer{Width: 8}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						labels := make([]string, len(m.fields))
@@ -304,7 +304,7 @@ func (a *App) layoutPivotMenu(gtx layout.Context) {
 		row(a.filterRow(&m.sortDesc, gui.IconSortZA, "Sort Z to A", false, false, pt.Fields[f].Sort == model.SortDescending))
 		row(func(gtx layout.Context) layout.Dimensions {
 			h := gtx.Dp(9)
-			gui.HLine(gtx.Ops, gtx.Dp(8), gtx.Constraints.Min.X-gtx.Dp(8), h/2, 1, chromeLine)
+			gui.HLine(gtx.Ops, gtx.Dp(8), gtx.Constraints.Min.X-gtx.Dp(8), h/2, 1, gui.ChromeLine)
 			return layout.Dimensions{Size: image.Pt(gtx.Constraints.Min.X, h)}
 		})
 	}
@@ -345,9 +345,9 @@ func (a *App) layoutPivotMenu(gtx layout.Context) {
 	m.at = pos
 	off := op.Offset(pos).Push(gtx.Ops)
 	sz := d.Size
-	gui.FillRect(gtx.Ops, image.Rect(2, 2, sz.X+3, sz.Y+3), colors.RGBA(0, 0, 0, 0x22))
-	gui.FillRect(gtx.Ops, image.Rect(-1, -1, sz.X+1, sz.Y+1), chromeLine)
-	gui.FillRect(gtx.Ops, image.Rectangle{Max: sz}, colors.White)
+	gui.FillRect(gtx.Ops, image.Rect(2, 2, sz.X+3, sz.Y+3), gui.Shadow)
+	gui.FillRect(gtx.Ops, image.Rect(-1, -1, sz.X+1, sz.Y+1), gui.ChromeLine)
+	gui.FillRect(gtx.Ops, image.Rectangle{Max: sz}, gui.Surface)
 	stop := clip.Rect{Max: sz}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &m.body)
 	pointer.CursorDefault.Add(gtx.Ops)
@@ -367,8 +367,8 @@ func (a *App) layoutPivotMenu(gtx layout.Context) {
 func (a *App) pivotChecklist(gtx layout.Context, shown []int, allOn bool) layout.Dimensions {
 	m := &a.pv.menu
 	w, h := gtx.Constraints.Max.X, gtx.Dp(filterListH)
-	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), chromeLine)
-	gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), colors.White)
+	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.ChromeLine)
+	gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), gui.Surface)
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w-2, h-2))
 	off := op.Offset(image.Pt(1, 1)).Push(gtx.Ops)

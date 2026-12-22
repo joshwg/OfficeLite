@@ -182,7 +182,7 @@ func (a *App) layoutFindDialog(gtx layout.Context, k int) {
 	tab := func(btn *widget.Clickable, label string, on bool) layout.FlexChild {
 		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return btn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				c, w := mutedText, font.Normal
+				c, w := gui.MutedText, font.Normal
 				if on {
 					c, w = accent, font.SemiBold
 				}
@@ -227,15 +227,15 @@ func (a *App) layoutFindDialog(gtx layout.Context, k int) {
 		rows = append(rows,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(th.Label(13, "Within:", chromeText, font.Normal).Layout),
+					layout.Rigid(th.Label(13, "Within:", gui.ChromeText, font.Normal).Layout),
 					layout.Rigid(layout.Spacer{Width: 6}.Layout),
 					layout.Rigid(drop(&d.within, within[map[bool]int{false: 0, true: 1}[d.workbook]], within, func(i int) { d.workbook = i == 1 })),
 					layout.Rigid(layout.Spacer{Width: 14}.Layout),
-					layout.Rigid(th.Label(13, "Look in:", chromeText, font.Normal).Layout),
+					layout.Rigid(th.Label(13, "Look in:", gui.ChromeText, font.Normal).Layout),
 					layout.Rigid(layout.Spacer{Width: 6}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						if d.replace {
-							return th.Label(13, "Formulas", mutedText, font.Normal).Layout(gtx)
+							return th.Label(13, "Formulas", gui.MutedText, font.Normal).Layout(gtx)
 						}
 						return drop(&d.lookIn, cur, lookIn, func(i int) { d.values = i == 1 })(gtx)
 					}),
@@ -253,7 +253,7 @@ func (a *App) layoutFindDialog(gtx layout.Context, k int) {
 				if d.status == "" {
 					return layout.Dimensions{}
 				}
-				return layout.Inset{Top: 4}.Layout(gtx, th.Label(12, d.status, mutedText, font.Normal).Layout)
+				return layout.Inset{Top: 4}.Layout(gtx, th.Label(12, d.status, gui.MutedText, font.Normal).Layout)
 			}),
 			layout.Rigid(layout.Spacer{Height: 10}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -283,8 +283,8 @@ func (a *App) layoutFindDialog(gtx layout.Context, k int) {
 func (a *App) smallButton(btn *widget.Clickable, label string) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = image.Point{}
-		return gui.Hoverable(gtx, btn, chromeBG, gui.HoverBG, func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 6, Bottom: 6, Left: 10, Right: 10}.Layout(gtx, a.ui.Label(13, label, chromeText, font.Normal).Layout)
+		return gui.Hoverable(gtx, btn, gui.ChromeBG, gui.HoverBG, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: 6, Bottom: 6, Left: 10, Right: 10}.Layout(gtx, a.ui.Label(13, label, gui.ChromeText, font.Normal).Layout)
 		})
 	}
 }
@@ -373,12 +373,12 @@ func (a *App) layoutGoToDialog(gtx layout.Context, k int) {
 	th := a.ui
 	body := func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(th.Label(13, "Go to:", chromeText, font.Normal).Layout),
+			layout.Rigid(th.Label(13, "Go to:", gui.ChromeText, font.Normal).Layout),
 			layout.Rigid(layout.Spacer{Height: 4}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				h := gtx.Dp(140)
 				w := gtx.Constraints.Max.X
-				gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), chromeLine)
+				gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.ChromeLine)
 				gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), colors.White)
 				g := gtx
 				g.Constraints = layout.Exact(image.Pt(w-2, h-2))
@@ -387,7 +387,7 @@ func (a *App) layoutGoToDialog(gtx layout.Context, k int) {
 				material.List(a.th, &d.list).Layout(g, len(names), func(gtx layout.Context, i int) layout.Dimensions {
 					return gui.Hoverable(gtx, &d.names[i], colors.Transparent, gui.HoverBG, func(gtx layout.Context) layout.Dimensions {
 						gtx.Constraints.Min.X = gtx.Constraints.Max.X
-						return layout.Inset{Top: 3, Bottom: 3, Left: 8}.Layout(gtx, th.Label(13, names[i], chromeText, font.Normal).Layout)
+						return layout.Inset{Top: 3, Bottom: 3, Left: 8}.Layout(gtx, th.Label(13, names[i], gui.ChromeText, font.Normal).Layout)
 					})
 				})
 				off.Pop()

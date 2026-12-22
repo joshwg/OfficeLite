@@ -98,6 +98,9 @@ type Backstage struct {
 	list     widget.List
 	recover  DropDown      // the Info page's AutoRecover interval (recovery.go)
 	autosave DropDown      // the Info page's AutoSave default (autosave.go)
+	look     DropDown      // the Info page's light/dark mode (appearance.go)
+	darkPage ColorPicker   // its dark mode page color
+	darkText ColorPicker   // and text color
 	proofing proofingDrops // the Info page's Proofing settings (proofing.go)
 }
 
@@ -116,7 +119,7 @@ func (b *Backstage) Hide() { b.Visible = false }
 func (b *Backstage) Layout(gtx layout.Context, th *Theme, cfg BackstageConfig, handle func(BackstageEvent)) layout.Dimensions {
 	b.update(gtx, cfg, handle)
 	size := gtx.Constraints.Max
-	FillRect(gtx.Ops, image.Rectangle{Max: size}, colors.White)
+	FillRect(gtx.Ops, image.Rectangle{Max: size}, Surface)
 	return layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return b.navColumn(gtx, th) }),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return b.content(gtx, th, cfg) }),

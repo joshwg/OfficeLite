@@ -70,6 +70,30 @@ apps they look like a folder named `/server`:
   themselves a few seconds after each change. (On the desktop it stays off
   until you turn it on.)
 
+## Appearance
+
+The site and both apps have a light and a dark mode: **Automatic** (dark
+at night, 7 p.m. to 7 a.m. by the browser's clock, light during the day),
+**Light** or **Dark**. Until you choose, the first page after logging in
+asks (or WordLite or ExcelLite does, if you go straight to one). The
+**Account** page changes it, and so does File ▸ Info ▸ Appearance in the
+apps. Both also set the page and text colors that documents get in dark
+mode (only on screen; files keep their colors).
+
+The choice belongs to your **account**, so it follows you to every
+computer and browser you log in from. The server keeps it in your folder
+as `.settings.json` (`{"appearance": "dark", "darkPage": "#1E1C2A",
+"darkText": ""}`, an empty color being the default; outside your documents
+and your quota) behind `GET`/`PUT /api/appearance`, and puts it in every
+page it serves you. `static/theme.js` sets `<html data-theme>` from it before
+the page is drawn, so a dark page never flashes light, and keeps a copy in
+`localStorage` (keys `officelite-appearance`, `officelite-dark-page` and
+`officelite-dark-text`) that the apps read and that
+the other open tabs follow. A tab coming back into view asks the server
+again, to catch a change made on another computer. The login page shows
+whatever this browser last had. `style.css` holds the colors; the dark
+ones are the desktop app's.
+
 The **Files** page lists one folder at a time, its folders first, with
 the path to it at the top. It lets you make folders, upload into the
 folder shown (several files at once; tick *Replace* to overwrite files of

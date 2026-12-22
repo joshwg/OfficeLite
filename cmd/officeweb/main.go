@@ -157,19 +157,36 @@ func runResetPassword(svc *auth.Service, name string) error {
 }
 
 // readNewPassword asks for a password twice, without echo when stdin is a
-// terminal (otherwise it reads two lines, for scripts).
+// terminal, and asks again while it is too short, too long or the two
+// don't match. From a script (stdin not a terminal) it reads two lines and
+// fails on the first problem, since asking again would misread the script.
 func readNewPassword() (string, error) {
-	read := readLine()
+	read, interactive := readLine()
+	for {
+		pw, err := askNewPassword(read)
+		if err == nil || !interactive || errors.Is(err, errRead) {
+			return pw, err
+		}
+		_, _ = fmt.Fprintf(os.Stderr, "%v; try again.\n", err) // a lost hint is harmless
+	}
+}
+
+// errRead marks a failure to read stdin, which asking again won't fix.
+var errRead = errors.New("reading the password")
+
+// askNewPassword asks once for a password and its repeat, returning why it
+// isn't acceptable; a read failure wraps errRead.
+func askNewPassword(read func(prompt string) (string, error)) (string, error) {
 	pw, err := read("Password: ")
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", errRead, err)
 	}
 	if err := auth.ValidatePassword(pw); err != nil {
 		return "", err
 	}
 	again, err := read("Repeat password: ")
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", errRead, err)
 	}
 	if pw != again {
 		return "", errors.New("passwords don't match")
@@ -177,9 +194,9 @@ func readNewPassword() (string, error) {
 	return pw, nil
 }
 
-// readLine returns a function that prompts and reads one line from stdin:
-// hidden on a terminal, plain otherwise.
-func readLine() func(prompt string) (string, error) {
+// readLine returns a function that prompts and reads one line from stdin
+// (hidden on a terminal, plain otherwise) and whether stdin is a terminal.
+func readLine() (read func(prompt string) (string, error), interactive bool) {
 	fd := int(os.Stdin.Fd())
 	if term.IsTerminal(fd) {
 		return func(prompt string) (string, error) {
@@ -187,7 +204,7 @@ func readLine() func(prompt string) (string, error) {
 			b, err := term.ReadPassword(fd)
 			_, _ = fmt.Fprintln(os.Stderr)
 			return string(b), err
-		}
+		}, true
 	}
 	in := bufio.NewReader(os.Stdin)
 	return func(prompt string) (string, error) {
@@ -196,7 +213,7 @@ func readLine() func(prompt string) (string, error) {
 			return "", err
 		}
 		return strings.TrimRight(line, "\r\n"), nil
-	}
+	}, false
 }
 
 // serve runs the web server until SIGINT or SIGTERM, cleaning up expired

@@ -272,7 +272,7 @@ func (a *App) layoutFormatCells(gtx layout.Context) {
 	}
 	text := func(s string) layout.FlexChild {
 		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Bottom: 8}.Layout(gtx, th.Label(12, s, mutedText, font.Normal).Layout)
+			return layout.Inset{Bottom: 8}.Layout(gtx, th.Label(12, s, gui.MutedText, font.Normal).Layout)
 		})
 	}
 
@@ -326,7 +326,7 @@ func (a *App) layoutFormatCells(gtx layout.Context) {
 					layout.Rigid(small(&d.indLess, "−", func() { c.Indent = max(c.Indent-1, 0) })),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						gtx.Constraints.Min.X = gtx.Dp(30)
-						return layout.Center.Layout(gtx, th.Label(13, strconv.Itoa(c.Indent), chromeText, font.Normal).Layout)
+						return layout.Center.Layout(gtx, th.Label(13, strconv.Itoa(c.Indent), gui.ChromeText, font.Normal).Layout)
 					}),
 					layout.Rigid(small(&d.indMore, "+", func() { c.Indent = min(c.Indent+1, 15) })),
 				)
@@ -388,8 +388,8 @@ func (a *App) layoutFormatCells(gtx layout.Context) {
 				if c.Fill.A > 0 {
 					gui.FillRect(gtx.Ops, r, c.Fill)
 				}
-				gui.HLine(gtx.Ops, 0, r.Max.X, 0, 1, chromeLine)
-				gui.HLine(gtx.Ops, 0, r.Max.X, r.Max.Y-1, 1, chromeLine)
+				gui.HLine(gtx.Ops, 0, r.Max.X, 0, 1, gui.ChromeLine)
+				gui.HLine(gtx.Ops, 0, r.Max.X, r.Max.Y-1, 1, gui.ChromeLine)
 				return layout.Dimensions{Size: r.Max}
 			}),
 		)
@@ -405,7 +405,7 @@ func (a *App) layoutFormatCells(gtx layout.Context) {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return layout.Flex{}.Layout(gtx, tabs...) }),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gui.HLine(gtx.Ops, 0, gtx.Constraints.Max.X, 2, 1, chromeLine)
+				gui.HLine(gtx.Ops, 0, gtx.Constraints.Max.X, 2, 1, gui.ChromeLine)
 				return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, gtx.Dp(14))}
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -510,7 +510,7 @@ func (a *App) layoutAsk(gtx layout.Context) {
 	}
 	body := func(gtx layout.Context) layout.Dimensions {
 		children := []layout.FlexChild{
-			layout.Rigid(th.Label(13, d.prompt, chromeText, font.Normal).Layout),
+			layout.Rigid(th.Label(13, d.prompt, gui.ChromeText, font.Normal).Layout),
 			layout.Rigid(layout.Spacer{Height: 6}.Layout),
 		}
 		if d.choices != nil {
@@ -523,8 +523,8 @@ func (a *App) layoutAsk(gtx layout.Context) {
 		} else {
 			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				w, h := gtx.Dp(120), gtx.Dp(26)
-				gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), chromeLine)
-				gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), colors.White)
+				gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.ChromeLine)
+				gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), gui.Surface)
 				g := gtx
 				g.Constraints = layout.Constraints{Min: image.Pt(w-12, 0), Max: image.Pt(w-12, h)}
 				off := op.Offset(image.Pt(gtx.Dp(6), gtx.Dp(4))).Push(gtx.Ops)
@@ -536,7 +536,7 @@ func (a *App) layoutAsk(gtx layout.Context) {
 				return layout.Dimensions{Size: image.Pt(w, h)}
 			}))
 			if d.bad {
-				children = append(children, layout.Rigid(th.Label(12, "Enter a number in the allowed range.", errorText, font.Normal).Layout))
+				children = append(children, layout.Rigid(th.Label(12, "Enter a number in the allowed range.", gui.ErrorText, font.Normal).Layout))
 			}
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)

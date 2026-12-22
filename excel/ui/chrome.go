@@ -30,15 +30,11 @@ import (
 	"officelite/excel/render"
 )
 
+// The accent colors; the chrome colors are gui's palette (gui.ChromeBG…),
+// which switches between light and dark.
 var (
-	accent      = gui.ExcelAccent
-	accentDark  = colors.RGB(0x7E4400)
-	chromeBG    = gui.ChromeBG
-	chromeLine  = gui.ChromeLine
-	chromeText  = gui.ChromeText
-	mutedText   = gui.MutedText
-	errorText   = gui.ErrorText
-	tabActiveBG = colors.White
+	accent     = gui.ExcelAccent
+	accentDark = colors.RGB(0x7E4400)
 )
 
 // Menu bar entries.
@@ -256,6 +252,7 @@ func (a *App) layout(gtx layout.Context) {
 			answer(i)
 		}
 	}
+	defer a.look.Layout(gtx, a.ui) // the first start's light-or-dark question, over all
 	defer a.dialog.Layout(gtx, a.ui)
 	defer a.layoutPivotDialog(gtx)     // pivotdlg.go
 	defer a.layoutChartDialog(gtx)     // chartdlg.go
@@ -275,7 +272,7 @@ func (a *App) layout(gtx layout.Context) {
 		a.editKeys(gtx)
 	}
 	defer a.autoSaveFrame() // after this frame's edits (autosave.go)
-	gui.FillRect(gtx.Ops, image.Rectangle{Max: gtx.Constraints.Max}, chromeBG)
+	gui.FillRect(gtx.Ops, image.Rectangle{Max: gtx.Constraints.Max}, gui.ChromeBG)
 	a.fold.Update(gtx)
 	a.menu.Folded = !a.fold.Shown()
 	title := func(gtx layout.Context) layout.Dimensions { return a.fold.Title(gtx, a.titleBar) }
@@ -520,12 +517,12 @@ func (a *App) formulaBar(gtx layout.Context) layout.Dimensions {
 	h := gtx.Dp(30)
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 	w := gtx.Constraints.Max.X
-	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), colors.White)
-	gui.HLine(gtx.Ops, 0, w, h-1, 1, chromeLine)
+	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.Surface)
+	gui.HLine(gtx.Ops, 0, w, h-1, 1, gui.ChromeLine)
 
 	box := gtx.Dp(100)
-	gui.VLine(gtx.Ops, box, 0, h, 1, chromeLine)
-	gui.VLine(gtx.Ops, box+gtx.Dp(32), gtx.Dp(6), h-gtx.Dp(6), 1, chromeLine)
+	gui.VLine(gtx.Ops, box, 0, h, 1, gui.ChromeLine)
+	gui.VLine(gtx.Ops, box+gtx.Dp(32), gtx.Dp(6), h-gtx.Dp(6), 1, gui.ChromeLine)
 	place := func(x int, l material.LabelStyle) {
 		g := gtx
 		g.Constraints = layout.Constraints{Max: image.Pt(max(w-x-gtx.Dp(8), 0), h)}
@@ -536,8 +533,8 @@ func (a *App) formulaBar(gtx layout.Context) layout.Dimensions {
 		call.Add(gtx.Ops)
 		off.Pop()
 	}
-	place(gtx.Dp(8), a.label(13, name, chromeText, false))
-	fx := a.label(13, "fx", mutedText, false)
+	place(gtx.Dp(8), a.label(13, name, gui.ChromeText, false))
+	fx := a.label(13, "fx", gui.MutedText, false)
 	fx.Font.Style = font.Italic
 	place(box+gtx.Dp(10), fx)
 	x := box + gtx.Dp(42)
@@ -579,7 +576,7 @@ func (a *App) vScrollbar(gtx layout.Context) layout.Dimensions {
 func (a *App) bottomBar(gtx layout.Context) layout.Dimensions {
 	h := gtx.Dp(30)
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
-	gui.HLine(gtx.Ops, 0, gtx.Constraints.Max.X, 0, 1, chromeLine)
+	gui.HLine(gtx.Ops, 0, gtx.Constraints.Max.X, 0, 1, gui.ChromeLine)
 	barW := gtx.Constraints.Max.X * 2 / 5
 	return layout.Flex{}.Layout(gtx,
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
@@ -666,7 +663,7 @@ func (a *App) tabStrip(gtx layout.Context) layout.Dimensions {
 		}
 		return a.tabBtns[i].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			m := op.Record(gtx.Ops)
-			c := chromeText
+			c := gui.ChromeText
 			if activeTab {
 				c = accent
 			}
@@ -674,11 +671,11 @@ func (a *App) tabStrip(gtx layout.Context) layout.Dimensions {
 			d := layout.Inset{Top: 6, Bottom: 6, Left: 14, Right: 14}.Layout(gtx, l.Layout)
 			call := m.Stop()
 			if activeTab {
-				gui.FillRect(gtx.Ops, image.Rectangle{Max: d.Size}, tabActiveBG)
+				gui.FillRect(gtx.Ops, image.Rectangle{Max: d.Size}, gui.Surface)
 				gui.HLine(gtx.Ops, gtx.Dp(8), d.Size.X-gtx.Dp(8), d.Size.Y-gtx.Dp(3), gtx.Dp(2), accent)
 			}
 			call.Add(gtx.Ops)
-			gui.VLine(gtx.Ops, d.Size.X-1, gtx.Dp(6), d.Size.Y-gtx.Dp(6), 1, chromeLine)
+			gui.VLine(gtx.Ops, d.Size.X-1, gtx.Dp(6), d.Size.Y-gtx.Dp(6), 1, gui.ChromeLine)
 			return d
 		})
 	})
@@ -690,15 +687,15 @@ func (a *App) statusBar(gtx layout.Context) layout.Dimensions {
 	h := gtx.Dp(24)
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 	w := gtx.Constraints.Max.X
-	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), chromeBG)
-	gui.HLine(gtx.Ops, 0, w, 0, 1, chromeLine)
+	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.ChromeBG)
+	gui.HLine(gtx.Ops, 0, w, 0, 1, gui.ChromeLine)
 
-	left, leftColor := "Ready", mutedText
+	left, leftColor := "Ready", gui.MutedText
 	switch {
 	case a.loading.Load():
 		left = "Loading…"
 	case a.errMsg != "":
-		left, leftColor = a.errMsg, errorText
+		left, leftColor = a.errMsg, gui.ErrorText
 	case a.notice != "":
 		left = a.notice
 	case a.clip != nil:
@@ -720,7 +717,7 @@ func (a *App) statusBar(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Flexed(1, a.label(12, left, leftColor, false).Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					l := a.label(12, right, chromeText, false)
+					l := a.label(12, right, gui.ChromeText, false)
 					l.Alignment = text.End
 					return l.Layout(gtx)
 				}),
@@ -765,11 +762,11 @@ func (a *App) renameBox(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X, gtx.Constraints.Max.X = w, w
 		m := op.Record(gtx.Ops)
 		d := layout.UniformInset(3).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			return a.rename.ed.Layout(gtx, a.th.Shaper, gui.UIFont, unit.Sp(13), gui.Material(gtx.Ops, chromeText), gui.Material(gtx.Ops, editSelection))
+			return a.rename.ed.Layout(gtx, a.th.Shaper, gui.UIFont, unit.Sp(13), gui.Material(gtx.Ops, gui.ChromeText), gui.Material(gtx.Ops, editSelection))
 		})
 		call := m.Stop()
 		gui.FillRect(gtx.Ops, image.Rectangle{Max: d.Size}.Inset(-1), accent)
-		gui.FillRect(gtx.Ops, image.Rectangle{Max: d.Size}, tabActiveBG)
+		gui.FillRect(gtx.Ops, image.Rectangle{Max: d.Size}, gui.Surface)
 		call.Add(gtx.Ops)
 		return d
 	})

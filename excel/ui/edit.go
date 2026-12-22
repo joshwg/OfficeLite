@@ -358,7 +358,7 @@ func (a *App) layoutCellEditor(gtx layout.Context, v *render.View) {
 	if fill.A == 0 {
 		fill = colors.White
 	}
-	gui.FillRect(gtx.Ops, box, fill)
+	gui.FillRect(gtx.Ops, box, gui.DocColor(fill)) // as the cell shows it
 	gui.HLine(gtx.Ops, box.Min.X, box.Max.X, box.Max.Y-1, 1, gui.ChromeLine)
 	gui.VLine(gtx.Ops, box.Max.X-1, box.Min.Y, box.Max.Y, 1, gui.ChromeLine)
 	// The active cell keeps its outline, as in Excel.
@@ -382,7 +382,7 @@ func (a *App) layoutCellEditor(gtx layout.Context, v *render.View) {
 		g.Constraints = layout.Exact(image.Pt(inner.Dx(), need.Size.Y))
 	}
 	off := op.Offset(image.Pt(inner.Min.X, y)).Push(gtx.Ops)
-	ed.cell.Layout(g, a.shaper, fnt, size, gui.Material(gtx.Ops, st.Font.Color), gui.Material(gtx.Ops, editSelection))
+	ed.cell.Layout(g, a.shaper, fnt, size, gui.Material(gtx.Ops, gui.DocColor(st.Font.Color)), gui.Material(gtx.Ops, editSelection))
 	a.spellHooks()
 	ed.cellSpell.Layout(gtx, a.ui, &ed.cell, g.Constraints.Max, !isFormulaEntry(ed.cell.Text()))
 	off.Pop()
@@ -441,7 +441,7 @@ func (a *App) layoutBarEditor(gtx layout.Context, content string, w, h int) {
 	g := gtx
 	g.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, h)}
 	m := op.Record(gtx.Ops)
-	d := ed.bar.Layout(g, a.th.Shaper, gui.UIFont, unit.Sp(13), gui.Material(gtx.Ops, chromeText), gui.Material(gtx.Ops, editSelection))
+	d := ed.bar.Layout(g, a.th.Shaper, gui.UIFont, unit.Sp(13), gui.Material(gtx.Ops, gui.ChromeText), gui.Material(gtx.Ops, editSelection))
 	call := m.Stop()
 	cs := clip.Rect{Max: image.Pt(w, h)}.Push(gtx.Ops)
 	off := op.Offset(image.Pt(0, max((h-d.Size.Y)/2, 0))).Push(gtx.Ops)

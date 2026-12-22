@@ -390,7 +390,7 @@ func (a *App) layoutFilterMenu(gtx layout.Context) {
 			row(a.filterRow(&fm.sortDesc, gui.IconSortZA, desc, false, false, false)),
 			row(func(gtx layout.Context) layout.Dimensions {
 				h := gtx.Dp(9)
-				gui.HLine(gtx.Ops, gtx.Dp(8), gtx.Constraints.Min.X-gtx.Dp(8), h/2, 1, chromeLine)
+				gui.HLine(gtx.Ops, gtx.Dp(8), gtx.Constraints.Min.X-gtx.Dp(8), h/2, 1, gui.ChromeLine)
 				return layout.Dimensions{Size: image.Pt(gtx.Constraints.Min.X, h)}
 			}),
 			row(a.filterRow(&fm.clear, gui.IconFilterClear, `Clear Filter From "`+a.headerName(col)+`"`, !filtered, false, false)),
@@ -434,9 +434,9 @@ func (a *App) layoutFilterMenu(gtx layout.Context) {
 	pos.Y = max(min(pos.Y, size.Y-d.Size.Y-2), 0)
 	off := op.Offset(pos).Push(gtx.Ops)
 	sz := d.Size
-	gui.FillRect(gtx.Ops, image.Rect(2, 2, sz.X+3, sz.Y+3), colors.RGBA(0, 0, 0, 0x22))
-	gui.FillRect(gtx.Ops, image.Rect(-1, -1, sz.X+1, sz.Y+1), chromeLine)
-	gui.FillRect(gtx.Ops, image.Rectangle{Max: sz}, colors.White)
+	gui.FillRect(gtx.Ops, image.Rect(2, 2, sz.X+3, sz.Y+3), gui.Shadow)
+	gui.FillRect(gtx.Ops, image.Rect(-1, -1, sz.X+1, sz.Y+1), gui.ChromeLine)
+	gui.FillRect(gtx.Ops, image.Rectangle{Max: sz}, gui.Surface)
 	stop := clip.Rect{Max: sz}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &fm.body)
 	pointer.CursorDefault.Add(gtx.Ops)
@@ -472,9 +472,9 @@ func (a *App) filterRow(btn *widget.Clickable, icon *gui.Icon, label string, dis
 		return gui.Hoverable(gtx, btn, colors.Transparent, gui.HoverBG, func(gtx layout.Context) layout.Dimensions {
 			h := gtx.Dp(filterRowH)
 			gtx.Constraints = layout.Exact(image.Pt(w, h))
-			fg := chromeText
+			fg := gui.ChromeText
 			if disabled {
-				fg = mutedText
+				fg = gui.MutedText
 			}
 			is := gtx.Dp(16)
 			ic := gtx
@@ -513,8 +513,8 @@ func (a *App) filterRow(btn *widget.Clickable, icon *gui.Icon, label string, dis
 func (a *App) filterChecklist(gtx layout.Context, shown []int, allOn bool) layout.Dimensions {
 	fm := &a.filt
 	w, h := gtx.Constraints.Max.X, gtx.Dp(filterListH)
-	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), chromeLine)
-	gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), colors.White)
+	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.ChromeLine)
+	gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), gui.Surface)
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w-2, h-2))
 	off := op.Offset(image.Pt(1, 1)).Push(gtx.Ops)
@@ -572,13 +572,13 @@ func (a *App) checkRow(gtx layout.Context, btn *widget.Clickable, label string, 
 			gui.IconCheck.Layout(ic, colors.White)
 			o.Pop()
 		default:
-			gui.FillRect(gtx.Ops, box, mutedText)
-			gui.FillRect(gtx.Ops, box.Inset(1), colors.White)
+			gui.FillRect(gtx.Ops, box, gui.MutedText)
+			gui.FillRect(gtx.Ops, box.Inset(1), gui.Surface)
 			if state == 2 {
 				gui.FillRect(gtx.Ops, box.Inset(gtx.Dp(3)), accent)
 			}
 		}
-		l := a.ui.Label(13, label, chromeText, font.Normal)
+		l := a.ui.Label(13, label, gui.ChromeText, font.Normal)
 		lg := gtx
 		lg.Constraints = layout.Constraints{Max: image.Pt(w-x0-s-gtx.Dp(14), h)}
 		m := op.Record(gtx.Ops)

@@ -267,7 +267,7 @@ func (a *App) layoutValidationDialog(gtx layout.Context, k int) {
 	}
 	label := func(s string) layout.FlexChild {
 		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 4, Bottom: 4}.Layout(gtx, th.Label(13, s, chromeText, font.Normal).Layout)
+			return layout.Inset{Top: 4, Bottom: 4}.Layout(gtx, th.Label(13, s, gui.ChromeText, font.Normal).Layout)
 		})
 	}
 	field := func(ed *widget.Editor, lines int) layout.FlexChild {
@@ -285,7 +285,7 @@ func (a *App) layoutValidationDialog(gtx layout.Context, k int) {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						gtx.Constraints.Min.X = gtx.Dp(50)
-						return th.Label(13, "Allow:", chromeText, font.Normal).Layout(gtx)
+						return th.Label(13, "Allow:", gui.ChromeText, font.Normal).Layout(gtx)
 					}),
 					layout.Rigid(combo(&d.allowDD, 160, int(d.allow), allowNames, func(j int) {
 						d.allow = model.ValidationType(j)
@@ -306,7 +306,7 @@ func (a *App) layoutValidationDialog(gtx layout.Context, k int) {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 							gtx.Constraints.Min.X = gtx.Dp(50)
-							return th.Label(13, "Data:", chromeText, font.Normal).Layout(gtx)
+							return th.Label(13, "Data:", gui.ChromeText, font.Normal).Layout(gtx)
 						}),
 						layout.Rigid(combo(&d.dataDD, 200, int(d.op), opNames, func(j int) { d.op = model.ValidationOp(j) })),
 					)
@@ -338,7 +338,7 @@ func (a *App) layoutValidationDialog(gtx layout.Context, k int) {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						gtx.Constraints.Min.X = gtx.Dp(50)
-						return th.Label(13, "Style:", chromeText, font.Normal).Layout(gtx)
+						return th.Label(13, "Style:", gui.ChromeText, font.Normal).Layout(gtx)
 					}),
 					layout.Rigid(combo(&d.styleDD, 140, int(d.style), styleNames, func(j int) { d.style = model.ErrorStyle(j) })),
 				)
@@ -359,7 +359,7 @@ func (a *App) layoutValidationDialog(gtx layout.Context, k int) {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return layout.Flex{}.Layout(gtx, tabs...) }),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gui.HLine(gtx.Ops, 0, gtx.Constraints.Max.X, 0, 1, chromeLine)
+				gui.HLine(gtx.Ops, 0, gtx.Constraints.Max.X, 0, 1, gui.ChromeLine)
 				return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, gtx.Dp(10))}
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -566,10 +566,10 @@ func (a *App) inputMessage(gtx layout.Context, rule *model.Validation, pt image.
 				if rule.PromptTitle == "" {
 					return layout.Dimensions{}
 				}
-				return th.Label(12, rule.PromptTitle, chromeText, font.Bold).Layout(gtx)
+				return th.Label(12, rule.PromptTitle, gui.ChromeText, font.Bold).Layout(gtx)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				l := th.Label(12, rule.Prompt, chromeText, font.Normal)
+				l := th.Label(12, rule.Prompt, gui.ChromeText, font.Normal)
 				l.MaxLines = 14
 				return l.Layout(gtx)
 			}),
@@ -766,9 +766,9 @@ func (a *App) layoutValidList(gtx layout.Context) {
 		pos.Y = max(l.at.Y-sz.Y-rowH-2, 0) // above the cell when there is no room below
 	}
 	off := op.Offset(pos).Push(gtx.Ops)
-	gui.FillRect(gtx.Ops, image.Rect(2, 2, sz.X+2, sz.Y+2), colors.RGBA(0, 0, 0, 0x22))
-	gui.FillRect(gtx.Ops, image.Rectangle{Max: sz}, chromeLine)
-	gui.FillRect(gtx.Ops, image.Rectangle{Max: sz}.Inset(1), colors.White)
+	gui.FillRect(gtx.Ops, image.Rect(2, 2, sz.X+2, sz.Y+2), gui.Shadow)
+	gui.FillRect(gtx.Ops, image.Rectangle{Max: sz}, gui.ChromeLine)
+	gui.FillRect(gtx.Ops, image.Rectangle{Max: sz}.Inset(1), gui.Surface)
 	stop := clip.Rect{Max: sz}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &l.body)
 	pointer.CursorDefault.Add(gtx.Ops)
@@ -785,7 +785,7 @@ func (a *App) layoutValidList(gtx layout.Context) {
 			if l.rows[i].Hovered() && l.mouse != i+1 {
 				l.hover, l.mouse = i, i+1
 			}
-			fg := chromeText
+			fg := gui.ChromeText
 			if i == l.hover {
 				gui.FillRect(gtx.Ops, image.Rect(0, 0, w, rowH), accent)
 				fg = colors.White

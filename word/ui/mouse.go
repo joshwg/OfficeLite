@@ -348,7 +348,7 @@ func (d *window) drawDropCaret(gtx layout.Context, px int) {
 	x := px + int(math.Round((pg.X+c.X)*v.scale))
 	y0 := int(math.Round((pg.Top + c.Y - v.scrollY) * v.scale))
 	y1 := int(math.Round((pg.Top + c.Y + c.H - v.scrollY) * v.scale))
-	gui.DashedLine(gtx.Ops, x, y0, x, y1, max(1, gtx.Dp(1)), 2, 2, dropCaretColor)
+	gui.DashedLine(gtx.Ops, x, y0, x, y1, max(1, gtx.Dp(1)), 2, 2, gui.DocColor(dropCaretColor))
 }
 
 // Table borders.

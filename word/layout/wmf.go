@@ -166,10 +166,10 @@ func (e *Engine) drawMeta(ops *op.Ops, m *wmf.Meta, r Rect, s float64) {
 	}
 	e.playMeta(m, r, metaSurface{
 		line: func(pts []pt, width float64, c color.NRGBA, closed bool) {
-			paint.FillShape(ops, c, clip.Stroke{Path: path(pts, closed), Width: float32(max(width*s, 1))}.Op())
+			paint.FillShape(ops, e.dc(c), clip.Stroke{Path: path(pts, closed), Width: float32(max(width*s, 1))}.Op())
 		},
 		fill: func(pts []pt, c color.NRGBA) {
-			paint.FillShape(ops, c, clip.Outline{Path: path(pts, true)}.Op())
+			paint.FillShape(ops, e.dc(c), clip.Outline{Path: path(pts, true)}.Op())
 		},
 		text: func(st *TextStyle, str string, x, base float64) {
 			e.drawText(ops, st, str, x*s, base*s, s, nil)

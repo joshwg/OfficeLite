@@ -166,7 +166,7 @@ func (a *App) layoutSortDialog(gtx layout.Context, k int) {
 	body := func(gtx layout.Context) layout.Dimensions {
 		rows := []layout.FlexChild{
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Bottom: 10}.Layout(gtx, th.Label(13, "Sort "+rangeName(d.region), mutedText, font.Normal).Layout)
+				return layout.Inset{Bottom: 10}.Layout(gtx, th.Label(13, "Sort "+rangeName(d.region), gui.MutedText, font.Normal).Layout)
 			}),
 		}
 		for i := range d.col {

@@ -303,8 +303,11 @@ each field's code in place of its result.
 blank-document and blank-workbook tiles and recent files; **New** creates a
 document or workbook, or a document from one of your templates; **Open**
 browses for a file or opens a recent one.
-**Info** shows document details, the AutoRecover interval, and the default
-for AutoSave. AutoRecover periodically keeps a recovery copy of unsaved
+**Info** shows document details, the AutoRecover interval, the default
+for AutoSave, and the Appearance: Automatic (dark at night, light by day),
+Light or Dark, with the page and text colors of documents in dark mode
+(see [ARCHITECTURE.md](./ARCHITECTURE.md#appearance): in dark mode the
+page goes dark with light text, on screen only). AutoRecover periodically keeps a recovery copy of unsaved
 changes. The title-bar AutoSave switch saves `.docx` files a few seconds
 after edits; it is off by default and has no version history. **Save**
 writes in the current format when possible, while **Save As** chooses

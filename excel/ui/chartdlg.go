@@ -22,7 +22,6 @@ import (
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
-	"officelite/common/colors"
 	"officelite/common/gui"
 	"officelite/excel/calc"
 	"officelite/excel/edit"
@@ -634,7 +633,7 @@ func (a *App) layoutChartDialog(gtx layout.Context) {
 		if d.err == "" {
 			return layout.Dimensions{}
 		}
-		l := th.Label(12, d.err, errorText, font.Normal)
+		l := th.Label(12, d.err, gui.ErrorText, font.Normal)
 		l.MaxLines = 3
 		return layout.Inset{Top: 6}.Layout(gtx, l.Layout)
 	}))
@@ -667,7 +666,7 @@ func (a *App) chartTypeBody(gtx layout.Context) []layout.FlexChild {
 	kindBtn := func(i int) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
 			info := edit.ChartKinds[i]
-			bg := colors.White
+			bg := gui.Surface
 			if info.Kind == d.pick {
 				bg = th.AccentTint
 			}
@@ -684,7 +683,7 @@ func (a *App) chartTypeBody(gtx layout.Context) []layout.FlexChild {
 						}),
 						layout.Rigid(layout.Spacer{Width: 8}.Layout),
 						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-							l := th.Label(13, info.Name, chromeText, font.Normal)
+							l := th.Label(13, info.Name, gui.ChromeText, font.Normal)
 							l.MaxLines = 1
 							return gui.Middle(gtx, l.Layout)
 						}),
@@ -715,7 +714,7 @@ func (a *App) chartTypeBody(gtx layout.Context) []layout.FlexChild {
 	c := d.work
 	home := a.wb.Sheets[a.active].Name
 	body = append(body, layout.Rigid(layout.Spacer{Height: 10}.Layout),
-		layout.Rigid(th.Label(13, "Choose the chart type and axis for your data series:", chromeText, font.SemiBold).Layout),
+		layout.Rigid(th.Label(13, "Choose the chart type and axis for your data series:", gui.ChromeText, font.SemiBold).Layout),
 		layout.Rigid(layout.Spacer{Height: 6}.Layout))
 	labels := make([]string, len(edit.ComboKinds))
 	for i, k := range edit.ComboKinds {
@@ -832,20 +831,20 @@ func (a *App) selectDataBody(gtx layout.Context) []layout.FlexChild {
 	}
 	list := func(gtx layout.Context) layout.Dimensions {
 		w, h := gtx.Constraints.Max.X, gtx.Dp(150)
-		gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), chromeLine)
-		gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), colors.White)
+		gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.ChromeLine)
+		gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), gui.Surface)
 		g := gtx
 		g.Constraints = layout.Exact(image.Pt(w-4, h-4))
 		o := op.Offset(image.Pt(2, 2)).Push(gtx.Ops)
 		cs := clip.Rect{Max: g.Constraints.Max}.Push(gtx.Ops)
 		material.List(a.th, &d.dataList).Layout(g, len(ser), func(gtx layout.Context, i int) layout.Dimensions {
-			bg := colors.White
+			bg := gui.Surface
 			if i == d.sel {
 				bg = gui.HoverBG
 			}
 			return gui.Hoverable(gtx, &d.serBtns[i], bg, gui.HoverBG, func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
-				return layout.Inset{Left: 6, Top: 4, Bottom: 4}.Layout(gtx, th.Label(13, a.wb.SeriesName(&ser[i], home, i), chromeText, font.Normal).Layout)
+				return layout.Inset{Left: 6, Top: 4, Bottom: 4}.Layout(gtx, th.Label(13, a.wb.SeriesName(&ser[i], home, i), gui.ChromeText, font.Normal).Layout)
 			})
 		})
 		cs.Pop()
@@ -859,7 +858,7 @@ func (a *App) selectDataBody(gtx layout.Context) []layout.FlexChild {
 				return layout.Flex{}.Layout(gtx, layout.Flexed(1, layout.Spacer{}.Layout), btn(&d.switchRC, "Switch Row/Column"))
 			})
 		}),
-		layout.Rigid(th.Label(13, "Legend Entries (Series)", chromeText, font.SemiBold).Layout),
+		layout.Rigid(th.Label(13, "Legend Entries (Series)", gui.ChromeText, font.SemiBold).Layout),
 		layout.Rigid(layout.Spacer{Height: 4}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{}.Layout(gtx, btn(&d.add, "Add"), btn(&d.editS, "Edit"), btn(&d.remove, "Remove"),
@@ -869,11 +868,11 @@ func (a *App) selectDataBody(gtx layout.Context) []layout.FlexChild {
 		layout.Rigid(list),
 		layout.Rigid(layout.Spacer{Height: 8}.Layout),
 		form.Field("Category labels:", field(&d.catEd, 360)),
-		layout.Rigid(th.Label(13, "Hidden and Empty Cells", chromeText, font.SemiBold).Layout),
+		layout.Rigid(th.Label(13, "Hidden and Empty Cells", gui.ChromeText, font.SemiBold).Layout),
 		layout.Rigid(layout.Spacer{Height: 4}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{}.Layout(gtx,
-				layout.Rigid(th.Label(13, "Show empty cells as:  ", chromeText, font.Normal).Layout),
+				layout.Rigid(th.Label(13, "Show empty cells as:  ", gui.ChromeText, font.Normal).Layout),
 				layout.Rigid(th.Radio(&d.blanks, "gap", "Gaps")),
 				layout.Rigid(th.Radio(&d.blanks, "zero", "Zero")),
 				layout.Rigid(th.Radio(&d.blanks, "span", "Connect with line")))
@@ -893,7 +892,7 @@ func (a *App) editSeriesBody() []layout.FlexChild {
 	return []layout.FlexChild{
 		form.Field("Series name:", field(&d.serName)),
 		form.Field("Series values:", field(&d.serVals)),
-		layout.Rigid(th.Label(12, "A name is a cell (=Sheet1!$B$1) or text; the values a range (=Sheet1!$B$2:$B$9).", mutedText, font.Normal).Layout),
+		layout.Rigid(th.Label(12, "A name is a cell (=Sheet1!$B$1) or text; the values a range (=Sheet1!$B$2:$B$9).", gui.MutedText, font.Normal).Layout),
 	}
 }
 
@@ -913,7 +912,7 @@ func (a *App) moveChartBody(gtx layout.Context) []layout.FlexChild {
 		}
 	}
 	return []layout.FlexChild{
-		layout.Rigid(th.Label(13, "Choose where you want the chart to be placed:", chromeText, font.SemiBold).Layout),
+		layout.Rigid(th.Label(13, "Choose where you want the chart to be placed:", gui.ChromeText, font.SemiBold).Layout),
 		layout.Rigid(layout.Spacer{Height: 8}.Layout),
 		gui.Form{Th: th}.Row(
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {

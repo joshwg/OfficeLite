@@ -23,12 +23,9 @@ import (
 // headers and cells start after them (hdrW, hdrH), so hit-testing,
 // panes and scrolling all count from there.
 
-var (
-	gutterBG      = colors.RGB(0xFFFFFF)
-	outlineLine   = colors.RGB(0x6E6E6E)
-	outlineBorder = colors.RGB(0x9C9C9C)
-	outlineText   = colors.RGB(0x444444)
-)
+// The outline's colors besides gui's palette (gui.HeaderText…), which
+// switches between light and dark: the buttons' border reads on both.
+var outlineBorder = colors.RGB(0x9C9C9C)
 
 // Outline metrics, unzoomed pixels.
 const (
@@ -68,12 +65,12 @@ func (v *View) drawOutline(gtx layout.Context) {
 	v.outlineBtns = v.outlineBtns[:0]
 	ops := gtx.Ops
 	if v.gutW > 0 {
-		gui.FillRect(ops, image.Rect(0, 0, v.gutW, v.size.Y), gutterBG)
-		gui.VLine(ops, v.gutW-1, 0, v.size.Y, 1, headerLine)
+		gui.FillRect(ops, image.Rect(0, 0, v.gutW, v.size.Y), gui.Surface)
+		gui.VLine(ops, v.gutW-1, 0, v.size.Y, 1, gui.HeaderLine)
 	}
 	if v.gutH > 0 {
-		gui.FillRect(ops, image.Rect(0, 0, v.size.X, v.gutH), gutterBG)
-		gui.HLine(ops, 0, v.size.X, v.gutH-1, 1, headerLine)
+		gui.FillRect(ops, image.Rect(0, 0, v.size.X, v.gutH), gui.Surface)
+		gui.HLine(ops, 0, v.size.X, v.gutH-1, 1, gui.HeaderLine)
 	}
 	for _, rows := range []bool{true, false} {
 		if v.Sheet.MaxLevel(rows) > 0 {
@@ -105,27 +102,27 @@ func (v *View) drawGutter(gtx layout.Context, rows bool) {
 	}
 	line := func(a0, a1, c int) { // along the axis
 		if rows {
-			gui.VLine(ops, c, a0, a1, 1, outlineLine)
+			gui.VLine(ops, c, a0, a1, 1, gui.MutedText)
 		} else {
-			gui.HLine(ops, a0, a1, c, 1, outlineLine)
+			gui.HLine(ops, a0, a1, c, 1, gui.MutedText)
 		}
 	}
 	tick := func(a, c0, c1 int) { // across the gutter
 		if rows {
-			gui.HLine(ops, c0, c1, a, 1, outlineLine)
+			gui.HLine(ops, c0, c1, a, 1, gui.MutedText)
 		} else {
-			gui.VLine(ops, a, c0, c1, 1, outlineLine)
+			gui.VLine(ops, a, c0, c1, 1, gui.MutedText)
 		}
 	}
 
 	// The level buttons, in the header band.
 	levels := sh.MaxLevel(rows)
 	mid := (hdr0 + hdr) / 2
-	label := &model.Style{Font: model.Font{Family: "Segoe UI", SizePt: 8, Color: outlineText}}
+	label := &model.Style{Font: model.Font{Family: "Segoe UI", SizePt: 8, Color: gui.HeaderText}}
 	for n := 1; n <= levels+1; n++ {
 		b := box(mid, v.lane(n-1), min(v.px(outlineLevel), hdr-hdr0-2))
 		gui.FillRect(ops, b, outlineBorder)
-		gui.FillRect(ops, b.Inset(1), colors.RGB(0xF3F3F3))
+		gui.FillRect(ops, b.Inset(1), gui.ChromeBG)
 		v.headerLabel(gtx, strconv.Itoa(n), label, b)
 		v.outlineBtns = append(v.outlineBtns, OutlineButton{Rows: rows, Level: n, Rect: b})
 	}
@@ -190,9 +187,9 @@ func (v *View) drawOutlineBox(ops *op.Ops, r image.Rectangle, plus bool) {
 	gui.FillRect(ops, r.Inset(1), colors.White)
 	m := r.Min.Add(r.Max).Div(2)
 	arm := max((r.Dx()-4)/2-1, 1)
-	gui.HLine(ops, m.X-arm, m.X+arm+1, m.Y, 1, outlineText)
+	gui.HLine(ops, m.X-arm, m.X+arm+1, m.Y, 1, gui.HeaderText)
 	if plus {
-		gui.VLine(ops, m.X, m.Y-arm, m.Y+arm+1, 1, outlineText)
+		gui.VLine(ops, m.X, m.Y-arm, m.Y+arm+1, 1, gui.HeaderText)
 	}
 }
 

@@ -25,10 +25,6 @@ import (
 
 var (
 	gridLineColor  = colors.RGB(0xE1E1E1)
-	headerBG       = colors.RGB(0xF5F5F5)
-	headerSelBG    = colors.RGB(0xF6E2C6)
-	headerLine     = colors.RGB(0xD4D4D4)
-	headerText     = colors.RGB(0x444444)
 	accent         = gui.ExcelAccent
 	selectionFill  = color.NRGBA{R: 0xA8, G: 0x5C, B: 0x00, A: 0x1E}
 	freezeLine     = colors.RGB(0xA6A6A6)
@@ -242,7 +238,9 @@ func (v *View) Draw(gtx layout.Context) layout.Dimensions {
 	if v.Sheet.IsChartSheet() {
 		return v.drawChartSheet(gtx)
 	}
-	gui.FillRect(gtx.Ops, image.Rectangle{Max: v.size}, colors.White)
+	// In dark mode the cells' colors are turned for a dark sheet
+	// (gui.DocColor), as Office's dark mode does; pictures keep theirs.
+	gui.FillRect(gtx.Ops, image.Rectangle{Max: v.size}, gui.DocPage)
 	panes := v.panes()
 	for _, p := range panes {
 		st := clip.Rect(p.clip).Push(gtx.Ops)
@@ -266,10 +264,10 @@ func (v *View) Draw(gtx layout.Context) layout.Dimensions {
 	v.drawHeaders(gtx)
 	v.drawOutline(gtx)
 	if v.fr > 0 {
-		gui.HLine(gtx.Ops, 0, v.size.X, v.frozenY-1, 1, freezeLine)
+		gui.HLine(gtx.Ops, 0, v.size.X, v.frozenY-1, 1, gui.DocColor(freezeLine))
 	}
 	if v.fc > 0 {
-		gui.VLine(gtx.Ops, v.frozenX-1, 0, v.size.Y, 1, freezeLine)
+		gui.VLine(gtx.Ops, v.frozenX-1, 0, v.size.Y, 1, gui.DocColor(freezeLine))
 	}
 	return layout.Dimensions{Size: v.size}
 }
@@ -296,6 +294,7 @@ func (v *View) drawPane(gtx layout.Context, p *pane) {
 
 	// 1. Gridlines: each cell owns the line on its right and bottom edge.
 	if sh.ShowGridLines {
+		gridLineColor := gui.DocColor(gridLineColor)
 		for c := p.c0; c < p.c1; c++ {
 			if !g.Cols.Hidden(c) {
 				x := v.cellRect(p, p.r0, c).Max.X - 1
@@ -326,7 +325,7 @@ func (v *View) drawPane(gtx layout.Context, p *pane) {
 			if f := v.style(cell).Fill; f.A > 0 {
 				rc := v.cellRect(p, r, c)
 				rc.Min = rc.Min.Sub(image.Pt(1, 1))
-				gui.FillRect(ops, rc, f)
+				gui.FillRect(ops, rc, gui.DocColor(f))
 			}
 		}
 	}
@@ -341,7 +340,7 @@ func (v *View) drawPane(gtx layout.Context, p *pane) {
 			bg = colors.White
 			rc.Max = rc.Max.Sub(image.Pt(1, 1))
 		}
-		gui.FillRect(ops, rc, bg)
+		gui.FillRect(ops, rc, gui.DocColor(bg))
 	}
 
 	// 4. Text, scanning a little beyond the pane for overflowing text.
@@ -405,7 +404,9 @@ func (v *View) drawPane(gtx layout.Context, p *pane) {
 // when it is a plain (unmerged) cell, which allows overflow into empty
 // neighbors.
 func (v *View) drawCellText(gtx layout.Context, p *pane, cell *model.Cell, rc image.Rectangle, at *Pos) {
-	st := v.style(cell)
+	shown := *v.style(cell)
+	shown.Font.Color = gui.DocColor(shown.Font.Color)
+	st := &shown
 	pad := v.px(2)
 	inner := image.Rect(rc.Min.X+pad, rc.Min.Y, rc.Max.X-1-pad, rc.Max.Y-1)
 	if inner.Dx() <= 0 || inner.Dy() <= 0 {
@@ -573,7 +574,7 @@ func (v *View) overflowSpan(gtx layout.Context, p *pane, at *Pos, rc image.Recta
 			if bg.A == 0 {
 				bg = colors.White
 			}
-			gui.VLine(gtx.Ops, cr.Max.X-1, cr.Min.Y, cr.Max.Y-1, 1, bg)
+			gui.VLine(gtx.Ops, cr.Max.X-1, cr.Min.Y, cr.Max.Y-1, 1, gui.DocColor(bg))
 		}
 	}
 	return span
@@ -631,6 +632,7 @@ func (v *View) placeText(gtx layout.Context, call op.CallOp, dims layout.Dimensi
 }
 
 func (v *View) drawEdge(ops *op.Ops, side int, rc image.Rectangle, e model.Edge) {
+	e.Color = gui.DocColor(e.Color)
 	unitPx := max(1, int(math.Round(float64(v.pxPerDp))))
 	t := unitPx
 	on, off := 0, 0 // solid
@@ -736,7 +738,7 @@ func (v *View) drawSelection(gtx layout.Context, p *pane) {
 	// Fill handle.
 	h := v.px(6)
 	hp := image.Pt(o.Max.X-t/2, o.Max.Y-t/2)
-	gui.FillRect(ops, image.Rect(hp.X-h/2-1, hp.Y-h/2-1, hp.X+h/2+1, hp.Y+h/2+1), colors.White)
+	gui.FillRect(ops, image.Rect(hp.X-h/2-1, hp.Y-h/2-1, hp.X+h/2+1, hp.Y+h/2+1), gui.DocPage)
 	gui.FillRect(ops, image.Rect(hp.X-h/2, hp.Y-h/2, hp.X+h/2, hp.Y+h/2), accent)
 }
 
@@ -787,13 +789,13 @@ func clampRange(r model.Range, p *pane) model.Range {
 func (v *View) drawHeaders(gtx layout.Context) {
 	ops := gtx.Ops
 	g := v.Geo
-	hdrStyle := &model.Style{Font: model.Font{Family: "Segoe UI", SizePt: headerFontSize, Color: headerText}}
+	hdrStyle := &model.Style{Font: model.Font{Family: "Segoe UI", SizePt: headerFontSize, Color: gui.HeaderText}}
 	selStyle := &model.Style{Font: model.Font{Family: "Segoe UI", SizePt: headerFontSize, Color: accent, Bold: true}}
 	filtStyle := &model.Style{Font: model.Font{Family: "Segoe UI", SizePt: headerFontSize, Color: filterRowText}}
 
 	gx, gy := v.gutW, v.gutH // the headers start after the outline's gutters
-	gui.FillRect(ops, image.Rect(gx, gy, v.size.X, v.hdrH), headerBG)
-	gui.FillRect(ops, image.Rect(gx, gy, v.hdrW, v.size.Y), headerBG)
+	gui.FillRect(ops, image.Rect(gx, gy, v.size.X, v.hdrH), gui.HeaderBG)
+	gui.FillRect(ops, image.Rect(gx, gy, v.hdrW, v.size.Y), gui.HeaderBG)
 
 	// Each column span (frozen, scrolling) appears in two panes when rows
 	// are frozen too; draw its headers once.
@@ -812,10 +814,10 @@ func (v *View) drawHeaders(gtx layout.Context) {
 				st := hdrStyle
 				if on {
 					st = selStyle
-					gui.FillRect(ops, rc, headerSelBG)
+					gui.FillRect(ops, rc, gui.HeaderSelBG)
 				}
 				v.headerLabel(gtx, model.ColName(c), st, rc)
-				gui.VLine(ops, rc.Max.X-1, gy, v.hdrH, 1, headerLine)
+				gui.VLine(ops, rc.Max.X-1, gy, v.hdrH, 1, gui.HeaderLine)
 				if on {
 					gui.HLine(ops, rc.Min.X-1, rc.Max.X, v.hdrH-v.px(2), v.px(2), accent)
 				}
@@ -838,10 +840,10 @@ func (v *View) drawHeaders(gtx layout.Context) {
 				}
 				if on {
 					st = selStyle
-					gui.FillRect(ops, rc, headerSelBG)
+					gui.FillRect(ops, rc, gui.HeaderSelBG)
 				}
 				v.headerLabel(gtx, strconv.Itoa(r+1), st, rc)
-				gui.HLine(ops, gx, v.hdrW, rc.Max.Y-1, 1, headerLine)
+				gui.HLine(ops, gx, v.hdrW, rc.Max.Y-1, 1, gui.HeaderLine)
 				if on {
 					gui.VLine(ops, v.hdrW-v.px(2), rc.Min.Y-1, rc.Max.Y, v.px(2), accent)
 				}
@@ -849,8 +851,8 @@ func (v *View) drawHeaders(gtx layout.Context) {
 			cs.Pop()
 		}
 	}
-	gui.HLine(ops, gx, v.size.X, v.hdrH-1, 1, headerLine)
-	gui.VLine(ops, v.hdrW-1, gy, v.size.Y, 1, headerLine)
+	gui.HLine(ops, gx, v.size.X, v.hdrH-1, 1, gui.HeaderLine)
+	gui.VLine(ops, v.hdrW-1, gy, v.size.Y, 1, gui.HeaderLine)
 	// Select-all corner triangle.
 	tri := v.px(10)
 	for i := 0; i < tri; i++ {

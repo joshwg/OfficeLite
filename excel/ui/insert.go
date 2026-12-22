@@ -330,8 +330,8 @@ func (a *App) layoutFunctionDialog(gtx layout.Context, k int) {
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				h := gtx.Dp(260)
 				w := gtx.Constraints.Max.X
-				gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), chromeLine)
-				gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), colors.White)
+				gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.ChromeLine)
+				gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), gui.Surface)
 				g := gtx
 				g.Constraints = layout.Exact(image.Pt(w-2, h-2))
 				d.list.Axis = layout.Vertical
@@ -344,7 +344,7 @@ func (a *App) layoutFunctionDialog(gtx layout.Context, k int) {
 					}
 					return gui.Hoverable(gtx, &d.btns[i], bg, gui.HoverBG, func(gtx layout.Context) layout.Dimensions {
 						gtx.Constraints.Min.X = gtx.Constraints.Max.X
-						return layout.Inset{Top: 3, Bottom: 3, Left: 8}.Layout(gtx, th.Label(13, n, chromeText, font.Normal).Layout)
+						return layout.Inset{Top: 3, Bottom: 3, Left: 8}.Layout(gtx, th.Label(13, n, gui.ChromeText, font.Normal).Layout)
 					})
 				})
 				return layout.Dimensions{Size: image.Pt(w, h)}
@@ -354,7 +354,7 @@ func (a *App) layoutFunctionDialog(gtx layout.Context, k int) {
 				if d.sel != "" {
 					s = d.sel + "(…)  — double-click or OK to insert"
 				}
-				return layout.Inset{Top: 6}.Layout(gtx, th.Label(12, s, mutedText, font.Normal).Layout)
+				return layout.Inset{Top: 6}.Layout(gtx, th.Label(12, s, gui.MutedText, font.Normal).Layout)
 			}),
 		)
 	}
@@ -446,16 +446,16 @@ func (a *App) layoutSymbolDialog(gtx layout.Context, k int) {
 				var cells []layout.FlexChild
 				for i := r * perRow; i < min((r+1)*perRow, len(symbols)); i++ {
 					cells = append(cells, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						bg := colors.White
+						bg := gui.Surface
 						if i == d.sel {
 							bg = th.AccentTint
 						}
 						return gui.Hoverable(gtx, &d.btns[i], bg, gui.HoverBG, func(gtx layout.Context) layout.Dimensions {
 							s := gtx.Dp(30)
 							gtx.Constraints = layout.Exact(image.Pt(s, s))
-							gui.HLine(gtx.Ops, 0, s, s-1, 1, chromeLine)
-							gui.VLine(gtx.Ops, s-1, 0, s, 1, chromeLine)
-							return layout.Center.Layout(gtx, th.Label(16, symbols[i], chromeText, font.Normal).Layout)
+							gui.HLine(gtx.Ops, 0, s, s-1, 1, gui.ChromeLine)
+							gui.VLine(gtx.Ops, s-1, 0, s, 1, gui.ChromeLine)
+							return layout.Center.Layout(gtx, th.Label(16, symbols[i], gui.ChromeText, font.Normal).Layout)
 						})
 					}))
 				}
@@ -463,7 +463,7 @@ func (a *App) layoutSymbolDialog(gtx layout.Context, k int) {
 			}))
 		}
 		rows = append(rows, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 8}.Layout(gtx, th.Label(12, "Insert types the symbol into the active cell's entry.", mutedText, font.Normal).Layout)
+			return layout.Inset{Top: 8}.Layout(gtx, th.Label(12, "Insert types the symbol into the active cell's entry.", gui.MutedText, font.Normal).Layout)
 		}))
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 	}
@@ -589,7 +589,7 @@ func (a *App) layoutLinkDialog(gtx layout.Context, k int) {
 			form.Field("Text to display:", field(&d.display, "")),
 			form.Field("Address:", field(&d.address, "https://…, mailto:…, a file, or #Sheet2!A1")),
 			form.Field("ScreenTip:", field(&d.tip, "")),
-			layout.Rigid(a.ui.Label(12, "Ctrl+click the cell to follow the link.", mutedText, font.Normal).Layout),
+			layout.Rigid(a.ui.Label(12, "Ctrl+click the cell to follow the link.", gui.MutedText, font.Normal).Layout),
 			a.errorLine(),
 		)
 	}

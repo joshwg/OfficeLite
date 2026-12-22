@@ -451,7 +451,7 @@ func (a *App) layoutPivotDialog(gtx layout.Context) {
 	th := a.ui
 	para := func(s string) layout.FlexChild {
 		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Bottom: 6}.Layout(gtx, th.Label(13, s, chromeText, font.SemiBold).Layout)
+			return layout.Inset{Bottom: 6}.Layout(gtx, th.Label(13, s, gui.ChromeText, font.SemiBold).Layout)
 		})
 	}
 	form := gui.Form{Th: a.ui, LabelW: 110}
@@ -500,7 +500,7 @@ func (a *App) layoutPivotDialog(gtx layout.Context) {
 			src = pt.Fields[pt.Values[d.value].Field].Name
 		}
 		body = []layout.FlexChild{
-			form.Field("Source Name:", th.Label(13, src, chromeText, font.Normal).Layout),
+			form.Field("Source Name:", th.Label(13, src, gui.ChromeText, font.Normal).Layout),
 			form.Field("Custom Name:", field(&d.name)),
 			para("Summarize value field by"),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -531,7 +531,7 @@ func (a *App) layoutPivotDialog(gtx layout.Context) {
 			src = pt.Fields[d.field].Name
 		}
 		body = []layout.FlexChild{
-			form.Field("Source Name:", th.Label(13, src, chromeText, font.Normal).Layout),
+			form.Field("Source Name:", th.Label(13, src, gui.ChromeText, font.Normal).Layout),
 			form.Field("Custom Name:", field(&d.name)),
 			para("Subtotals"),
 			layout.Rigid(a.ui.Radio(&d.subtotals, "auto", "Automatic")),
@@ -542,7 +542,7 @@ func (a *App) layoutPivotDialog(gtx layout.Context) {
 		if d.err == "" {
 			return layout.Dimensions{}
 		}
-		l := th.Label(12, d.err, errorText, font.Normal)
+		l := th.Label(12, d.err, gui.ErrorText, font.Normal)
 		l.MaxLines = 3
 		return layout.Inset{Top: 6}.Layout(gtx, l.Layout)
 	}))
@@ -559,7 +559,7 @@ func (a *App) layoutPivotDialog(gtx layout.Context) {
 func (a *App) pivotFnList(gtx layout.Context) layout.Dimensions {
 	d := &a.pv.dlg
 	w, h := gtx.Constraints.Max.X, gtx.Dp(150)
-	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), chromeLine)
+	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.ChromeLine)
 	gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), colors.White)
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w-8, h-4))

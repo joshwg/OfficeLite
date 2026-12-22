@@ -20,6 +20,8 @@ import (
 	"strings"
 	"time"
 
+	"officelite/common/appearance"
+	"officelite/common/limits"
 	"officelite/web"
 	"officelite/web/auth"
 	"officelite/web/files"
@@ -75,6 +77,12 @@ func New(cfg Config) (*Server, error) {
 		"storableExts": func() string { return strings.Join(names.StorableExts, " ") },
 		// For static/app.js and static/phone.js.
 		"minScreen": func() int { return web.AppMinScreenShortSide },
+		// For static/theme.js: the hours the Automatic appearance is dark.
+		"nightFrom":  func() int { return limits.AppearanceNightFrom },
+		"nightUntil": func() int { return limits.AppearanceNightUntil },
+		"darkPage":   func() string { return appearance.DefaultDarkPage },
+		"darkText":   func() string { return appearance.DefaultDarkText },
+		"nightHours": appearance.NightHours,
 	}
 	for _, name := range pageNames {
 		t, err := template.New("").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/"+name+".html")
@@ -120,6 +128,8 @@ func New(cfg Config) (*Server, error) {
 	m.HandleFunc("POST /api/move", s.user(s.apiMove))
 	m.HandleFunc("GET /api/recent", s.user(s.apiRecent))
 	m.HandleFunc("PUT /api/recent", s.user(s.apiSetRecent))
+	m.HandleFunc("GET /api/appearance", s.user(s.apiAppearance))
+	m.HandleFunc("PUT /api/appearance", s.user(s.apiSetAppearance))
 	m.HandleFunc("GET /account", s.user(s.accountPage))
 	m.HandleFunc("POST /account/password", s.user(s.changePassword))
 
@@ -290,6 +300,9 @@ type page struct {
 	// (static/serverfs.js), for something that unexpectedly failed.
 	ErrTitle string
 	Data     any // the page's own data
+	// Appearance is the user's appearance setting (its Mode "" until they
+	// choose), which render fills in for static/theme.js.
+	Appearance files.Appearance
 }
 
 // render executes a page template; status is the HTTP status.
@@ -297,6 +310,14 @@ func (s *Server) render(w http.ResponseWriter, status int, name string, p page) 
 	t := s.pages[name]
 	if p.Nav == "" {
 		p.Nav = name
+	}
+	if p.User != nil {
+		a, err := s.cfg.Files.Appearance(p.User.Username)
+		if err != nil {
+			// The page still works, light or dark by the browser's copy.
+			s.cfg.Log.Printf("appearance of %s: %v", p.User.Username, err)
+		}
+		p.Appearance = a
 	}
 	entry := "layout"
 	if name == "app" {

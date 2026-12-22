@@ -211,7 +211,7 @@ func (a *App) layoutCustomFilterDialog(gtx layout.Context, k int) {
 	body := func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Bottom: 10}.Layout(gtx, th.Label(13, "Show rows where: "+a.headerName(d.col), chromeText, font.Normal).Layout)
+				return layout.Inset{Bottom: 10}.Layout(gtx, th.Label(13, "Show rows where: "+a.headerName(d.col), gui.ChromeText, font.Normal).Layout)
 			}),
 			condRow(0),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -225,9 +225,9 @@ func (a *App) layoutCustomFilterDialog(gtx layout.Context, k int) {
 			}),
 			condRow(1),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Top: 6}.Layout(gtx, th.Label(12, "Use ? to represent any single character", mutedText, font.Normal).Layout)
+				return layout.Inset{Top: 6}.Layout(gtx, th.Label(12, "Use ? to represent any single character", gui.MutedText, font.Normal).Layout)
 			}),
-			layout.Rigid(th.Label(12, "Use * to represent any series of characters", mutedText, font.Normal).Layout),
+			layout.Rigid(th.Label(12, "Use * to represent any series of characters", gui.MutedText, font.Normal).Layout),
 		)
 	}
 	a.ui.ModalDialog(gtx, &a.ins.block, "Custom AutoFilter", 480, body, a.accentButton(&a.ins.ok, "OK"), a.plainButton(&a.ins.cancel, "Cancel"))
@@ -279,7 +279,7 @@ func (a *App) layoutTop10Dialog(gtx layout.Context, k int) {
 	body := func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Bottom: 10}.Layout(gtx, th.Label(13, "Show", chromeText, font.Normal).Layout)
+				return layout.Inset{Bottom: 10}.Layout(gtx, th.Label(13, "Show", gui.ChromeText, font.Normal).Layout)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,

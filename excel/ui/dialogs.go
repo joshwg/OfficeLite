@@ -230,7 +230,7 @@ func (a *App) panel(gtx layout.Context, title string, width unit.Dp, body layout
 	m := op.Record(gtx.Ops)
 	dims := layout.UniformInset(14).Layout(g, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(a.ui.Label(15, title, chromeText, font.SemiBold).Layout),
+			layout.Rigid(a.ui.Label(15, title, gui.ChromeText, font.SemiBold).Layout),
 			layout.Rigid(layout.Spacer{Height: 10}.Layout),
 			layout.Rigid(body),
 		)
@@ -269,7 +269,7 @@ func (a *App) errorLine() layout.FlexChild {
 		if a.ins.err == "" {
 			return layout.Dimensions{}
 		}
-		l := a.ui.Label(12, a.ins.err, errorText, font.Normal)
+		l := a.ui.Label(12, a.ins.err, gui.ErrorText, font.Normal)
 		l.MaxLines = 2
 		return layout.Inset{Top: 4}.Layout(gtx, l.Layout)
 	})

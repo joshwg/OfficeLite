@@ -14,8 +14,6 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
-
-	"officelite/common/colors"
 )
 
 // Form lays out the "label  control" rows of a dialog.
@@ -109,7 +107,7 @@ func SpellTextField(gtx layout.Context, th *Theme, ed *widget.Editor, sp *SpellF
 		border = th.Accent
 	}
 	FillRect(gtx.Ops, image.Rect(0, 0, pw, h), border)
-	FillRect(gtx.Ops, image.Rect(1, 1, pw-1, h-1), colors.White)
+	FillRect(gtx.Ops, image.Rect(1, 1, pw-1, h-1), Surface)
 	g := gtx
 	g.Constraints = layout.Constraints{Min: image.Pt(pw-gtx.Dp(12), 0), Max: image.Pt(pw-gtx.Dp(12), h-gtx.Dp(8))}
 	cs := clip.Rect{Max: image.Pt(pw, h)}.Push(gtx.Ops)

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · OfficeLite</title>
+<script src="/static/theme.js" data-night-from="{{nightFrom}}" data-night-until="{{nightUntil}}" data-hours="{{nightHours}}"{{if .User}} data-account="{{.Appearance.Mode}}" data-dark-page="{{.Appearance.DarkPage}}" data-dark-text="{{.Appearance.DarkText}}" data-ask{{end}}></script>
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/password.js" defer></script>
 <script src="/static/phone.js" data-min-screen="{{minScreen}}"></script>

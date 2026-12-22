@@ -1,4 +1,4 @@
-// Theme: the shared chrome colors, the accent-colored theme, and the
+// Theme: the accent-colored theme (the chrome colors are in palette.go), and the
 // labels, buttons and rows built on it.
 
 package gui
@@ -19,35 +19,31 @@ import (
 	"officelite/common/colors"
 )
 
-// Chrome colors shared by the apps.
-var (
-	ChromeBG   = colors.RGB(0xF3F3F3)
-	ChromeLine = colors.RGB(0xD4D4D4)
-	ChromeText = colors.RGB(0x262626)
-	MutedText  = colors.RGB(0x6E6E6E)
-	HoverBG    = colors.RGB(0xE6E6E6)
-	ErrorText  = colors.RGB(0xC42B1C)
-)
-
 // Theme is a material theme plus the app's accent colors (amber for
 // ExcelLite, violet for WordLite).
 type Theme struct {
 	*material.Theme
 	Accent     color.NRGBA // title bar, Home tab, backstage nav
 	AccentDark color.NRGBA // selected backstage page, buttons on Accent
-	AccentTint color.NRGBA // selection on light backgrounds
+	AccentTint color.NRGBA // selection on a Surface
+	AccentText color.NRGBA // the accent as text or icon color on a Surface
+
+	gen int // the palette switch its colors are from (palette.go)
 
 	// Spell is the window's menu of spelling corrections (spellfield.go).
 	Spell SpellMenu
 }
 
-// NewTheme returns a theme using the UI font.
+// NewTheme returns a theme using the UI font, in the palette in use.
 func NewTheme(fonts *FontLibrary, accent, accentDark color.NRGBA) *Theme {
 	th := material.NewTheme()
 	th.Shaper = fonts.Shaper("Segoe UI", "Tahoma", "Calibri")
 	th.Face = UIFont.Typeface
-	th.ContrastBg = accent
-	return &Theme{Theme: th, Accent: accent, AccentDark: accentDark, AccentTint: colors.Mix(accent, colors.White, 0.85)}
+	t := &Theme{Theme: th, Accent: accent, AccentDark: accentDark}
+	palMu.RLock()
+	t.refresh()
+	palMu.RUnlock()
+	return t
 }
 
 // Label is a single-line UI label.
@@ -134,7 +130,7 @@ func (t *Theme) Option(gtx layout.Context, btn *widget.Clickable, icon *Icon, ti
 	return Hoverable(gtx, btn, bg, hover, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = min(gtx.Dp(460), gtx.Constraints.Max.X)
 		gtx.Constraints.Max.X = gtx.Constraints.Min.X
-		textColor, iconColor := ChromeText, t.Accent
+		textColor, iconColor := ChromeText, t.AccentText
 		if !gtx.Enabled() {
 			textColor, iconColor = MutedText, MutedText
 		}

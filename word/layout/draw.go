@@ -38,6 +38,18 @@ type DrawOptions struct {
 	HFDim, BodyDim bool
 	// ShowMarks draws formatting marks (Show/Hide ¶; see marks.go).
 	ShowMarks bool
+	// Ink, if set, is the color each of the document's colors is shown in:
+	// gui.DocColor, which turns them for the dark page in dark mode.
+	// Pictures keep theirs.
+	Ink func(color.NRGBA) color.NRGBA
+}
+
+// dc is document color c as the page being drawn shows it (DrawOptions.Ink).
+func (e *Engine) dc(c color.NRGBA) color.NRGBA {
+	if e.ink == nil {
+		return c
+	}
+	return e.ink(c)
 }
 
 // DrawPage draws a page with its top-left corner at the current origin.
@@ -47,8 +59,10 @@ func (e *Engine) DrawPage(ops *op.Ops, pg *Page, o DrawOptions) {
 	rect := func(r Rect) image.Rectangle {
 		return image.Rect(px(r.X0), px(r.Y0), max(px(r.X1), px(r.X0)+1), max(px(r.Y1), px(r.Y0)+1))
 	}
+	e.ink = o.Ink
+	defer func() { e.ink = nil }()
 	if !o.NoPageBox {
-		gui.FillRect(ops, image.Rect(0, 0, px(pg.Width), px(pg.Height)), colors.White)
+		gui.FillRect(ops, image.Rect(0, 0, px(pg.Width), px(pg.Height)), e.dc(colors.White))
 	}
 	y0, y1 := o.Y0, o.Y1
 	if y0 == 0 && y1 == 0 {
@@ -57,7 +71,7 @@ func (e *Engine) DrawPage(ops *op.Ops, pg *Page, o DrawOptions) {
 	visible := func(pl *Placed) bool { return pl.Y+pl.Line.Height >= y0 && pl.Y <= y1 }
 	e.drawFloats(ops, pg, true, s, o.ShowMarks)
 	for _, f := range pg.Fills {
-		gui.FillRect(ops, rect(f.R), f.C)
+		gui.FillRect(ops, rect(f.R), e.dc(f.C))
 	}
 	// Highlighting behind text.
 	for i := range pg.Lines {
@@ -73,7 +87,7 @@ func (e *Engine) DrawPage(ops *op.Ops, pg *Page, o DrawOptions) {
 					w -= it.trail
 				}
 				base := pl.Y + pl.Line.Baseline
-				gui.FillRect(ops, rect(Rect{pl.X + it.X, base - pl.Line.Asc, pl.X + it.X + w, base + pl.Line.Desc}), it.St.Highlight)
+				gui.FillRect(ops, rect(Rect{pl.X + it.X, base - pl.Line.Asc, pl.X + it.X + w, base + pl.Line.Desc}), e.dc(it.St.Highlight))
 			}
 		}
 	}
@@ -81,7 +95,7 @@ func (e *Engine) DrawPage(ops *op.Ops, pg *Page, o DrawOptions) {
 	for _, f := range e.fields {
 		if c := o.Sel.Caret; !c.Less(f.From) && c.Less(f.To) {
 			for _, r := range e.SelectionRects(pg, f.From, f.To) {
-				gui.FillRect(ops, rect(r), fieldShade)
+				gui.FillRect(ops, rect(r), e.dc(fieldShade))
 			}
 		}
 	}
@@ -111,7 +125,7 @@ func (e *Engine) DrawPage(ops *op.Ops, pg *Page, o DrawOptions) {
 		} else {
 			rr.Max.Y = rr.Min.Y + max(1, px(0.75))
 		}
-		gui.FillRect(ops, rr, ruleColor)
+		gui.FillRect(ops, rr, e.dc(ruleColor))
 	}
 	for _, b := range pg.Notes {
 		e.DrawBand(ops, b, s)
@@ -170,11 +184,11 @@ func (e *Engine) decorate(ops *op.Ops, st *TextStyle, x, base, w float64, s floa
 	x0, x1 := int(math.Round(x*s)), int(math.Round((x+w)*s))
 	if st.Underline {
 		y := int(math.Round((base + st.Size*0.12) * s))
-		gui.HLine(ops, x0, x1, y, t, st.Color)
+		gui.HLine(ops, x0, x1, y, t, e.dc(st.Color))
 	}
 	if st.Strike {
 		y := int(math.Round((base - st.Size*0.28) * s))
-		gui.HLine(ops, x0, x1, y, t, st.Color)
+		gui.HLine(ops, x0, x1, y, t, e.dc(st.Color))
 	}
 }
 
@@ -247,11 +261,12 @@ func (e *Engine) drawObject(ops *op.Ops, it *Item, x, base, s float64) {
 	}
 	if it.Obj != nil && it.Obj.Width > 0 && it.Obj.Height > 0 {
 		r := image.Rect(px(x), px(base-it.Obj.Height), px(x+it.Obj.Width), px(base))
-		gui.FillRect(ops, r, placeholderBG)
-		gui.HLine(ops, r.Min.X, r.Max.X, r.Min.Y, 1, placeholderLine)
-		gui.HLine(ops, r.Min.X, r.Max.X, r.Max.Y-1, 1, placeholderLine)
-		gui.VLine(ops, r.Min.X, r.Min.Y, r.Max.Y, 1, placeholderLine)
-		gui.VLine(ops, r.Max.X-1, r.Min.Y, r.Max.Y, 1, placeholderLine)
+		line := e.dc(placeholderLine)
+		gui.FillRect(ops, r, e.dc(placeholderBG))
+		gui.HLine(ops, r.Min.X, r.Max.X, r.Min.Y, 1, line)
+		gui.HLine(ops, r.Min.X, r.Max.X, r.Max.Y-1, 1, line)
+		gui.VLine(ops, r.Min.X, r.Min.Y, r.Max.Y, 1, line)
+		gui.VLine(ops, r.Max.X-1, r.Min.Y, r.Max.Y, 1, line)
 		if it.Text != "" {
 			st := *it.St
 			st.Color = placeholderText
@@ -268,7 +283,7 @@ func (e *Engine) drawObject(ops *op.Ops, it *Item, x, base, s float64) {
 	if it.Obj != nil && it.Obj.Field == "" && it.Obj.Note == nil && !it.Obj.NoteMark {
 		st.Color = placeholderText
 		r := image.Rect(px(x), px(base-it.Asc), px(x+it.W), px(base+it.Desc))
-		gui.FillRect(ops, r, placeholderBG)
+		gui.FillRect(ops, r, e.dc(placeholderBG))
 	}
 	e.drawText(ops, &st, it.Text, x*s, (base-st.Shift)*s, s, nil)
 }
@@ -332,5 +347,5 @@ func (e *Engine) drawText(ops *op.Ops, st *TextStyle, str string, x, y, scale fl
 			}
 		}
 	}
-	gui.PaintGlyphs(ops, sh, gs, float32(x), float32(y), st.Color)
+	gui.PaintGlyphs(ops, sh, gs, float32(x), float32(y), e.dc(st.Color))
 }

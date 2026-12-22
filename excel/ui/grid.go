@@ -47,7 +47,7 @@ var navKeys = []key.Name{
 func (a *App) layoutGrid(gtx layout.Context) layout.Dimensions {
 	st := a.state()
 	tag := &a.grid
-	if a.grid.focusPending {
+	if a.grid.focusPending && !a.title.Active() { // the title bar's name keeps the keyboard while typed
 		a.grid.focusPending = false
 		requestFocus(gtx, tag)
 	}

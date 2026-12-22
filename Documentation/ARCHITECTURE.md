@@ -131,6 +131,19 @@ folder, name and format. Save As… writes it straight to a file; Close
 keeps the rest for the next start. Copies of another running OfficeLite
 are left alone, and copies nobody dealt with are deleted after 30 days.
 
+## Renaming a new document
+
+A document or workbook that has never been saved (Document1, Book1) can
+be renamed by clicking its name in the title bar, as in Microsoft 365:
+the name becomes a field, Enter or a click elsewhere takes the new name
+and Esc keeps the old one. The new name goes in the window title and is
+what the first Save offers. Names follow the web server's file-name
+rules (`gui.CheckDocName`: printable ASCII, none of `/ \ * : ? " < > |`,
+not starting with `.` or `~$`, at most `limits.DocNameMaxLength`
+characters), so a first save to the server takes them as they are. Once
+the document has a file, the name is no longer clickable
+(`common/gui/titlename.go`).
+
 ## AutoSave
 
 As in Microsoft 365, the title bar has an **AutoSave** switch left of the

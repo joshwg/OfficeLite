@@ -303,6 +303,15 @@ func (d *window) globalKeys(gtx layout.Context) {
 				continue // the dialog has the keyboard
 			}
 		}
+		if e.Name != key.NameEscape && d.nameEd.Active() {
+			// The title bar's name being typed is taken first, as when it
+			// loses the focus; one that breaks a rule keeps it open.
+			if name, ok := d.nameEd.Finish(d.doc.Name); ok {
+				d.renameUntitled(name)
+			} else if d.nameEd.Active() {
+				continue
+			}
+		}
 		switch e.Name {
 		case "N":
 			d.cfg.Launch(doctype.Document, "")
@@ -326,6 +335,8 @@ func (d *window) globalKeys(gtx layout.Context) {
 			}
 		case key.NameEscape:
 			switch {
+			case d.nameEd.Active():
+				d.nameEd.Cancel() // the title bar's name keeps its old one
 			case d.lk.dlg.Visible:
 				d.lk.dlg.Hide()
 				d.lockAnswer(-1)
@@ -376,7 +387,26 @@ func (d *window) setZoom(z float64) {
 // titleBar draws the accent bar: app name, AutoSave switch, and the
 // document name with its modified dot and save status.
 func (d *window) titleBar(gtx layout.Context) layout.Dimensions {
-	return gui.TitleBar(gtx, d.th, accent, appName, d.docName(), d.modified(), d.autoSaveStatus(gtx), d.autoSaveSwitch)
+	can := d.canRenameUntitled()
+	if name, ok := d.nameEd.Update(gtx, d.doc.Name, can); ok {
+		d.renameUntitled(name)
+	}
+	return gui.TitleBar(gtx, d.th, accent, appName, d.docName(), d.modified(), d.autoSaveStatus(gtx), d.autoSaveSwitch, &d.nameEd, can)
+}
+
+// canRenameUntitled reports whether the title bar may rename the
+// document: one never saved to a file (Document1), not being loaded or
+// saved.
+func (d *window) canRenameUntitled() bool {
+	return d.path == "" && !d.opening() && !d.saving.Load() && !d.lk.readOnly
+}
+
+// renameUntitled gives a document that has never been saved a new name,
+// which the window title shows and the first Save offers.
+func (d *window) renameUntitled(name string) {
+	d.doc.Name = name
+	d.updateTitle()
+	d.v.focusPending = true
 }
 
 // statsCache keeps the word count, which needs a pass over the text.

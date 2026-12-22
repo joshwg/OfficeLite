@@ -114,12 +114,13 @@ type window struct {
 	fams     []string // font families loaded into the engine's shaper
 	path     string   // file the document was loaded from or saved to
 	fileInfo os.FileInfo
-	saved    int          // editor version at the last load or save
-	lk       lockState    // the file's registration, owner file, read-only (lock.go)
-	ar       autoRecover  // the AutoRecover copy of unsaved changes (recover.go)
-	as       gui.AutoSave // AutoSave into the file itself (autosave.go)
-	laidOut  int          // editor version the layout reflects (-1: stale)
-	title    string
+	saved    int           // editor version at the last load or save
+	lk       lockState     // the file's registration, owner file, read-only (lock.go)
+	ar       autoRecover   // the AutoRecover copy of unsaved changes (recover.go)
+	as       gui.AutoSave  // AutoSave into the file itself (autosave.go)
+	laidOut  int           // editor version the layout reflects (-1: stale)
+	title    string        // the OS window title last set (updateTitle)
+	nameEd   gui.TitleName // the title bar's name, renamed by a click before the first save
 	loading  atomic.Bool
 	saving   atomic.Bool
 	// fontLoad: what is loading is only a new document's fonts (newBlank),

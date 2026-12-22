@@ -2,7 +2,7 @@
 package version
 
 // Version is the OfficeLite software version.
-const Version = "0.8.3"
+const Version = "0.8.4"
 
 // Product is the suite name shown in About text.
 const Product = "OfficeLite"

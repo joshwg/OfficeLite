@@ -237,7 +237,7 @@ func (a *App) layoutDataRibbon(gtx layout.Context) layout.Dimensions {
 		a.chartsRibbonGroup(gtx, k), // Insert > Charts (chartribbon.go)
 	}
 	dims := d.ribbon.Layout(gtx, th, groups...)
-	if k.Did && !a.ed.active && !a.rename.active && a.ins.kind == dlgNone {
+	if k.Did && !a.ed.active && !a.renaming() && a.ins.kind == dlgNone {
 		a.grid.focusPending = true
 	}
 	return dims

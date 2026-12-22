@@ -366,7 +366,7 @@ func (a *App) layoutRibbon(gtx layout.Context) layout.Dimensions {
 		)},
 	}
 	dims := h.ribbon.Layout(gtx, th, groups...)
-	if k.Did && !a.ed.active && !a.rename.active && !a.fmtDlg.open && !a.askDlg.open {
+	if k.Did && !a.ed.active && !a.renaming() && !a.fmtDlg.open && !a.askDlg.open {
 		a.grid.focusPending = true
 	}
 	return dims

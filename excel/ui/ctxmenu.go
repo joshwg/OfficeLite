@@ -108,7 +108,7 @@ func (a *App) layoutGridMenu(gtx layout.Context) {
 // afterCtxCommand gives the keyboard back to the grid unless the command
 // opened something that wants it.
 func (a *App) afterCtxCommand() {
-	if !a.back.Visible && !a.ed.active && !a.rename.active && a.ins.kind == dlgNone && !a.fmtDlg.open && !a.askDlg.open {
+	if !a.back.Visible && !a.ed.active && !a.renaming() && a.ins.kind == dlgNone && !a.fmtDlg.open && !a.askDlg.open {
 		a.grid.focusPending = true
 	}
 }

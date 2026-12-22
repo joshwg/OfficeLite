@@ -103,7 +103,7 @@ func (d *window) layoutDoc(gtx layout.Context) layout.Dimensions {
 	v.scale = v.zoom * float64(gtx.Metric.PxPerDp) * 96 / 72
 	v.scrollX = min(max(v.scrollX, 0), d.pageOverflow())
 	tag := &d.v
-	if v.focusPending && !d.modalOpen() {
+	if v.focusPending && !d.modalOpen() && !d.nameEd.Active() { // the title bar's name keeps the keyboard while typed
 		v.focusPending = false
 		gtx.Execute(key.FocusCmd{Tag: tag})
 	}

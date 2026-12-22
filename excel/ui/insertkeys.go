@@ -26,7 +26,7 @@ func (a *App) insertKeys(gtx layout.Context) {
 			break
 		}
 		e, ok := ev.(key.Event)
-		if !ok || e.State != key.Press || a.back.Visible || a.rename.active {
+		if !ok || e.State != key.Press || a.back.Visible || a.renaming() {
 			continue
 		}
 		if a.modalOpen() || a.onChartSheet() {

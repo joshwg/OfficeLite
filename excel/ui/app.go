@@ -107,6 +107,7 @@ type App struct {
 	clip     *edit.Clip // cells copied or cut in this window
 	clipText string     // the text put on the clipboard with clip
 	rename   renameState
+	title    gui.TitleName // the title bar's name, renamed by a click before the first save
 	dialog   gui.Dialog
 	// closing is set while the window waits for the answer to "Save
 	// changes?" or for the save that answer started, to close afterwards.

@@ -367,3 +367,11 @@ const (
 	// Automatic appearance has turned light or dark.
 	AppearanceCheckEvery = 30 * time.Second
 )
+
+// ---- document names ----
+
+// DocNameMaxLength is the most characters a new document's name may have
+// when it is renamed from the title bar before its first save
+// (gui.TitleName): the web server's 64 (web.FileNameMaxLength) less the
+// ".xlsx" or ".docx" the first save adds.
+const DocNameMaxLength = 59

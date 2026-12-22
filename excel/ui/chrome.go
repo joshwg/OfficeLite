@@ -234,7 +234,7 @@ func (a *App) menuChosen(ev gui.MenuEvent) {
 			sh.ShowGridLines = !sh.ShowGridLines
 		}
 	}
-	if !a.back.Visible && !a.ed.active && !a.rename.active && a.ins.kind == dlgNone {
+	if !a.back.Visible && !a.ed.active && !a.renaming() && a.ins.kind == dlgNone {
 		a.grid.focusPending = true
 	}
 }
@@ -371,6 +371,14 @@ func (a *App) globalKeys(gtx layout.Context) {
 					continue
 				}
 			}
+			if a.title.Active() {
+				// So does the workbook's name in the title bar.
+				if name, ok := a.title.Finish(a.wb.Name); ok {
+					a.renameUntitled(name)
+				} else if a.title.Active() {
+					continue
+				}
+			}
 		}
 		switch e.Name {
 		case "N":
@@ -442,6 +450,9 @@ func (a *App) globalKeys(gtx layout.Context) {
 				a.closing = false
 			case a.rename.active:
 				a.finishRename(false)
+			case a.title.Active():
+				a.title.Cancel()
+				a.grid.focusPending = true
 			case a.ch.title.active:
 				a.finishTitleEdit(false) // chart.go
 			case a.ed.active:
@@ -489,10 +500,36 @@ func (a *App) label(size float32, s string, c color.NRGBA, bold bool) material.L
 }
 
 // titleBar draws the app name, the AutoSave switch and the workbook's
-// name with its modified mark and AutoSave status.
+// name with its modified mark and AutoSave status. A click on the name of
+// a workbook that has never been saved renames it (renameUntitled).
 func (a *App) titleBar(gtx layout.Context) layout.Dimensions {
-	return gui.TitleBar(gtx, a.ui, accent, appName, a.docName(), a.modified, a.autoSaveStatus(gtx), a.autoSaveSwitch)
+	can := a.canRenameUntitled()
+	if name, ok := a.title.Update(gtx, a.wb.Name, can); ok {
+		a.renameUntitled(name)
+	}
+	return gui.TitleBar(gtx, a.ui, accent, appName, a.docName(), a.modified, a.autoSaveStatus(gtx), a.autoSaveSwitch, &a.title, can)
 }
+
+// canRenameUntitled reports whether the title bar may rename the
+// workbook: one never saved to a file (Book1), not being loaded or saved.
+func (a *App) canRenameUntitled() bool {
+	return a.path == "" && !a.loading.Load() && !a.saving.Load() && !a.lk.readOnly
+}
+
+// renameUntitled gives a workbook that has never been saved a new name,
+// which the window title shows and the first Save offers.
+func (a *App) renameUntitled(name string) {
+	a.wb.Name = name
+	if a.win != nil {
+		a.win.Option(windowTitle(name))
+	}
+	a.grid.focusPending = true
+}
+
+// renaming reports whether a name is being typed in place: a sheet tab's
+// or the workbook's in the title bar. The grid leaves the keyboard alone
+// meanwhile.
+func (a *App) renaming() bool { return a.rename.active || a.title.Active() }
 
 // zoomControl is the status bar's "−  100%  +".
 func (a *App) zoomControl(gtx layout.Context) layout.Dimensions {

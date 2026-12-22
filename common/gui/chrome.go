@@ -18,8 +18,10 @@ import (
 )
 
 // TitleBar draws the 36dp accent bar shared by the apps: app name, AutoSave
-// switch, and the document name with its modified dot and save status.
-func TitleBar(gtx layout.Context, th *Theme, accent color.NRGBA, appName, docName string, modified bool, status string, autoSave layout.Widget) layout.Dimensions {
+// switch, and the document name with its modified dot and save status,
+// drawn by tn, which with renamable lets a click rename the document
+// (TitleName; the caller handles it with tn.Update first).
+func TitleBar(gtx layout.Context, th *Theme, accent color.NRGBA, appName, docName string, modified bool, status string, autoSave layout.Widget, tn *TitleName, renamable bool) layout.Dimensions {
 	h := gtx.Dp(36)
 	FillRect(gtx.Ops, image.Rect(0, 0, gtx.Constraints.Max.X, h), accent)
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
@@ -37,7 +39,9 @@ func TitleBar(gtx layout.Context, th *Theme, accent color.NRGBA, appName, docNam
 				layout.Rigid(layout.Spacer{Width: 12}.Layout),
 				layout.Rigid(autoSave),
 				layout.Rigid(layout.Spacer{Width: 12}.Layout),
-				layout.Flexed(1, th.Label(13, name, colors.White, font.Normal).Layout),
+				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+					return tn.Layout(gtx, th, name, renamable)
+				}),
 			)
 		})
 	})

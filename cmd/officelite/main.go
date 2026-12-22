@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 
 	"gioui.org/app"
+	"gioui.org/io/system"
 
 	"officelite/common/autorecover"
 	"officelite/common/autosave"
@@ -61,6 +62,9 @@ func main() {
 	}
 
 	fonts := gui.NewFontLibrary(gui.DefaultFontDirs()...)
+	// Quit on a Mac closes every window, each asking about its unsaved
+	// changes, rather than ending the program (quit_darwin.go).
+	handleQuit(openWindows.closeAll)
 	var windows sync.WaitGroup
 	var started atomic.Int32 // windows this process has started
 	// Recovery copies left by an OfficeLite that crashed, found before
@@ -87,6 +91,8 @@ func main() {
 			pages.opened(kind)
 			defer pages.closed(kind)
 			w := new(app.Window)
+			ws := openWindows.add(w)
+			defer ws.remove(w)
 			var err error
 			if kind == doctype.Document {
 				err = wordui.Run(w, wordui.Config{Path: path, Template: template, Fonts: fonts,
@@ -178,7 +184,10 @@ func main() {
 		windows.Add(1)
 		go func() {
 			defer windows.Done()
-			runRecovery(new(app.Window), fonts, orphans, func(e autorecover.Entry) {
+			w := new(app.Window)
+			ws := openWindows.add(w)
+			defer ws.remove(w)
+			runRecovery(w, fonts, orphans, func(e autorecover.Entry) {
 				kind := doctype.Spreadsheet
 				if e.App == autorecover.Word {
 					kind = doctype.Document
@@ -197,4 +206,46 @@ func main() {
 		os.Exit(0)
 	}()
 	runApp(openPath)
+}
+
+// windowSet is the program's open windows, for Quit.
+type windowSet struct {
+	mu sync.Mutex
+	ws map[*app.Window]bool
+}
+
+// openWindows is the program's windowSet.
+var openWindows windowSet
+
+// add records w as open and returns the set, so that the caller can defer
+// its remove.
+func (s *windowSet) add(w *app.Window) *windowSet {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ws == nil {
+		s.ws = map[*app.Window]bool{}
+	}
+	s.ws[w] = true
+	return s
+}
+
+// remove forgets w, which has closed.
+func (s *windowSet) remove(w *app.Window) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.ws, w)
+}
+
+// closeAll asks every open window to close, as its close button does: a
+// window with unsaved changes asks first.
+func (s *windowSet) closeAll() {
+	s.mu.Lock()
+	ws := make([]*app.Window, 0, len(s.ws))
+	for w := range s.ws {
+		ws = append(ws, w)
+	}
+	s.mu.Unlock()
+	for _, w := range ws {
+		w.Perform(system.ActionClose)
+	}
 }

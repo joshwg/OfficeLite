@@ -171,7 +171,19 @@ func PaintChart(gtx layout.Context, sh *text.Shaper, wb *model.Workbook, home st
 	v.paintChart(gtx, c, rc)
 }
 
-// paintPrims paints laid-out primitives at ox, oy, scaled by s.
+// chartColor is a chart's fill or line color as the screen shows it: in
+// dark mode its grays (the chart area, gridlines, axes) are turned with
+// the cells by gui.DocColor, while its colors (the series) stay, as in
+// Office's dark mode, where they read well on the dark ground.
+func chartColor(c color.NRGBA) color.NRGBA {
+	if _, s, _ := colors.ToHSL(c); s > excel.ChartDarkKeepSaturation {
+		return c
+	}
+	return gui.DocColor(c)
+}
+
+// paintPrims paints laid-out primitives at ox, oy, scaled by s, in the
+// colors the screen shows (chartColor; text by gui.DocColor).
 func paintPrims(gtx layout.Context, sh *text.Shaper, prims []prim, ox, oy, s float32) {
 	at := func(p chartPt) f32.Point { return f32.Pt(ox+p.X*s, oy+p.Y*s) }
 	for i := range prims {
@@ -185,7 +197,7 @@ func paintPrims(gtx layout.Context, sh *text.Shaper, prims []prim, ox, oy, s flo
 				path.LineTo(at(q))
 			}
 			path.Close()
-			paint.FillShape(gtx.Ops, pr.color, clip.Outline{Path: path.End()}.Op())
+			paint.FillShape(gtx.Ops, chartColor(pr.color), clip.Outline{Path: path.End()}.Op())
 		case primStroke:
 			pts := pr.pts
 			if pr.closed {
@@ -199,7 +211,7 @@ func paintPrims(gtx layout.Context, sh *text.Shaper, prims []prim, ox, oy, s flo
 				for _, q := range seg[1:] {
 					path.LineTo(at(q))
 				}
-				paint.FillShape(gtx.Ops, pr.color, clip.Stroke{Path: path.End(), Width: w}.Op())
+				paint.FillShape(gtx.Ops, chartColor(pr.color), clip.Stroke{Path: path.End(), Width: w}.Op())
 			}
 		case primText:
 			paintChartText(gtx, sh, pr, at(chartPt{pr.x, pr.y}), s)
@@ -274,7 +286,7 @@ func paintChartText(gtx layout.Context, sh *text.Shaper, pr *prim, pt f32.Point,
 	g := gtx
 	g.Constraints = layout.Constraints{Max: image.Pt(1<<20, 1<<20)}
 	m := op.Record(gtx.Ops)
-	dims := gui.TextLabel{Outlines: pr.rot != 0}.Layout(g, sh, p, pr.text, f.Color)
+	dims := gui.TextLabel{Outlines: pr.rot != 0}.Layout(g, sh, p, pr.text, gui.DocColor(f.Color))
 	call := m.Stop()
 	w, h := float32(dims.Size.X), float32(dims.Size.Y)
 	dx := map[int8]float32{-1: 0, 0: -w / 2, 1: -w}[pr.ha]
@@ -320,7 +332,7 @@ func ChartHandles(rc image.Rectangle) [8]image.Point {
 // drawChartSheet draws a chart sheet: its chart filling the view.
 func (v *View) drawChartSheet(gtx layout.Context) layout.Dimensions {
 	c := v.Sheet.ChartSheet
-	gui.FillRect(gtx.Ops, image.Rectangle{Max: v.size}, colors.RGB(0xF3F3F3))
+	gui.FillRect(gtx.Ops, image.Rectangle{Max: v.size}, gui.ChromeBG)
 	rc := v.chartSheetRect()
 	v.paintChart(gtx, c, rc)
 	if v.SelChart == c {

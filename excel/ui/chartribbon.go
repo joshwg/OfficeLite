@@ -400,11 +400,11 @@ func (a *App) layoutChartFormat(gtx layout.Context, c *model.Chart) layout.Dimen
 			row(gui.Enabled(ok, k.ColorSplit(&r.fill, &r.fillCP, gui.IconFill, paint(r.lastFill), "No Fill", func(ch gui.ColorChoice) {
 				r.lastFill = ch
 				a.colorElem(cur, true, ch, false)
-			})), gui.Gap(4), gui.Enabled(ok, a.ui.Label(12, "Shape Fill", chromeText, font.Normal).Layout)),
+			})), gui.Gap(4), gui.Enabled(ok, a.ui.Label(12, "Shape Fill", gui.ChromeText, font.Normal).Layout)),
 			row(gui.Enabled(ok, k.ColorSplit(&r.line, &r.lineCP, gui.IconShapeOutline, paint(r.lastL), "No Outline", func(ch gui.ColorChoice) {
 				r.lastL = ch
 				a.colorElem(cur, false, ch, false)
-			})), gui.Gap(4), gui.Enabled(ok, a.ui.Label(12, "Shape Outline", chromeText, font.Normal).Layout)),
+			})), gui.Gap(4), gui.Enabled(ok, a.ui.Label(12, "Shape Outline", gui.ChromeText, font.Normal).Layout)),
 		)},
 	}
 	dims := r.ribbon.Layout(gtx, th, groups...)

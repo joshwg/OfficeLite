@@ -117,6 +117,10 @@ const (
 	// 100,000 words a dictionary may have.
 	ProofingMaxBytes = 4 << 20
 
+	// AppearanceMaxBytes is the largest body PUT /api/appearance reads:
+	// {"mode": "light"} is about 20 bytes.
+	AppearanceMaxBytes = 1 << 10
+
 	// FileUploadTimeout is how long a client has to send one document
 	// (an upload, or a save from the app). It replaces HTTPReadTimeout
 	// for those requests: a big file on a slow connection takes minutes.

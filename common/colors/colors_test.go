@@ -41,3 +41,28 @@ func TestMixClamps(t *testing.T) {
 		}
 	}
 }
+
+// TestForDark checks dark mode's color flip: white and black become page
+// and ink exactly, a dark blue turns light and a pale fill dark, a yellow
+// highlight stays visibly lighter than the page, and alpha is kept.
+func TestForDark(t *testing.T) {
+	page, ink := RGB(0x232034), RGB(0xF5F3FA)
+	if got := ForDark(White, page, ink); got != page {
+		t.Errorf("white → %s, want the page %s", Hex(got), Hex(page))
+	}
+	if got := ForDark(Black, page, ink); got != ink {
+		t.Errorf("black → %s, want the ink %s", Hex(got), Hex(ink))
+	}
+	if got := ForDark(RGB(0x1F3864), page, ink); lightness(got) < 60 {
+		t.Errorf("dark blue → %s, L* %.0f: not light", Hex(got), lightness(got))
+	}
+	if got := ForDark(RGB(0xDEEAF6), page, ink); lightness(got) > 30 {
+		t.Errorf("pale blue → %s, L* %.0f: not dark", Hex(got), lightness(got))
+	}
+	if got := ForDark(RGB(0xFFFF00), page, ink); lightness(got)-lightness(page) < 8 {
+		t.Errorf("yellow → %s: too close to the page", Hex(got))
+	}
+	if got := ForDark(RGBA(0xFF, 0xFF, 0xFF, 0x99), page, ink); got.A != 0x99 {
+		t.Errorf("alpha 0x99 → %#x", got.A)
+	}
+}

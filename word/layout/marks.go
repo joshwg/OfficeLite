@@ -201,7 +201,7 @@ func (e *Engine) drawMarks(ops *op.Ops, marks []Mark, y0, y1, s float64) {
 			d := max(1, px(0.6))
 			y := px(m.Base + m.St.Size*0.14)
 			for x := (px(m.X)/(2*d) + 1) * 2 * d; x+d <= px(m.X+m.W); x += 2 * d {
-				gui.FillRect(ops, image.Rect(x, y, x+d, y+d), m.St.Color)
+				gui.FillRect(ops, image.Rect(x, y, x+d, y+d), e.dc(m.St.Color))
 			}
 		case MarkPageBreak, MarkColumnBreak, MarkSection:
 			e.drawPageBreak(ops, m, &st, s)
@@ -237,9 +237,9 @@ func (e *Engine) drawPageBreak(ops *op.Ops, m *Mark, st *TextStyle, s float64) {
 	gap := 4.0
 	dots := func(a, b float64) {
 		for x := px(a); x+d <= px(b); x += 3 * d {
-			gui.FillRect(ops, image.Rect(x, y, x+d, y+d), markColor)
+			gui.FillRect(ops, image.Rect(x, y, x+d, y+d), e.dc(markColor))
 			if m.Kind == MarkSection { // a double line
-				gui.FillRect(ops, image.Rect(x, y+2*d, x+d, y+3*d), markColor)
+				gui.FillRect(ops, image.Rect(x, y+2*d, x+d, y+3*d), e.dc(markColor))
 			}
 		}
 	}

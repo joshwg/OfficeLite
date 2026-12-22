@@ -160,7 +160,7 @@ func (p *ColorPicker) Combo(gtx layout.Context, th *Theme, width unit.Dp, curren
 	p.dd.LayoutPanel(gtx, func(gtx layout.Context) layout.Dimensions {
 		w, h := gtx.Dp(width), gtx.Dp(24)
 		gtx.Constraints = layout.Exact(image.Pt(w, h))
-		FillRect(gtx.Ops, image.Rect(0, 0, w, h), colors.White)
+		FillRect(gtx.Ops, image.Rect(0, 0, w, h), Surface)
 		border := ChromeLine
 		if p.dd.btn.Hovered() || p.dd.open {
 			border = th.Accent
@@ -499,7 +499,7 @@ func (cc *customColor) layout(gtx layout.Context, th *Theme, p *ColorPicker) (la
 	labelAt("Current", y+gtx.Dp(74))
 	labelAt("Hex", y+gtx.Dp(100))
 	box := image.Rect(x, y+gtx.Dp(116), x+pw+gtx.Dp(10), y+gtx.Dp(140))
-	FillRect(gtx.Ops, box, colors.White)
+	FillRect(gtx.Ops, box, Surface)
 	strokeRect(gtx.Ops, box, ChromeLine)
 	off = op.Offset(box.Min.Add(image.Pt(gtx.Dp(4), gtx.Dp(3)))).Push(gtx.Ops)
 	g := gtx

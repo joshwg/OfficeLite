@@ -226,7 +226,7 @@ func (e *Engine) drawFloat(ops *op.Ops, b *FloatBox, s float64) {
 		return p.End()
 	}
 	if c, ok := floatColor(f.Fill); ok && closed {
-		paint.FillShape(ops, c, clip.Outline{Path: path()}.Op())
+		paint.FillShape(ops, e.dc(c), clip.Outline{Path: path()}.Op())
 	}
 	if f.Picture != nil {
 		r := b.R
@@ -236,17 +236,17 @@ func (e *Engine) drawFloat(ops *op.Ops, b *FloatBox, s float64) {
 		}
 	}
 	for _, fl := range b.Fills {
-		fillRect(ops, fl.R, fl.C, s)
+		fillRect(ops, fl.R, e.dc(fl.C), s)
 	}
 	for i := range b.Lines {
 		e.drawLine(ops, &b.Lines[i], s)
 	}
 	for _, r := range b.Rules {
-		fillRect(ops, Rect{r.X0, r.Y0, max(r.X1, r.X0+0.75), max(r.Y1, r.Y0+0.75)}, ruleColor, s)
+		fillRect(ops, Rect{r.X0, r.Y0, max(r.X1, r.X0+0.75), max(r.Y1, r.Y0+0.75)}, e.dc(ruleColor), s)
 	}
 	if c, ok := floatColor(f.Line); ok && f.LineWidth >= 0 {
 		lw := max(f.LineWidth, 0.25)
-		paint.FillShape(ops, c, clip.Stroke{Path: path(), Width: float32(max(lw*s, 1))}.Op())
+		paint.FillShape(ops, e.dc(c), clip.Stroke{Path: path(), Width: float32(max(lw*s, 1))}.Op())
 	}
 }
 

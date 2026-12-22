@@ -21,7 +21,6 @@ import (
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
-	"officelite/common/colors"
 	"officelite/common/gui"
 	"officelite/excel/edit"
 	"officelite/excel/model"
@@ -261,7 +260,7 @@ func (a *App) layoutTextToColsDialog(gtx layout.Context, k int) {
 	d.syncFormatControls(gtx)
 
 	th := a.ui
-	label := func(s string) layout.Widget { return th.Label(13, s, chromeText, font.Normal).Layout }
+	label := func(s string) layout.Widget { return th.Label(13, s, gui.ChromeText, font.Normal).Layout }
 	gap := func(h unit.Dp) layout.FlexChild { return layout.Rigid(layout.Spacer{Height: h}.Layout) }
 	fixed := d.kind.Value == "fixed"
 	delimRow := func(gtx layout.Context) layout.Dimensions {
@@ -393,8 +392,8 @@ func (a *App) fixedPreview(gtx layout.Context) layout.Dimensions {
 		}
 		d.setBreaksText()
 	}
-	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), chromeLine)
-	gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), colors.White)
+	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.ChromeLine)
+	gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), gui.Surface)
 	cs := clip.Rect{Max: image.Pt(w, h)}.Push(gtx.Ops)
 	defer cs.Pop()
 	area := clip.Rect{Max: image.Pt(w, h)}.Push(gtx.Ops)
@@ -402,16 +401,16 @@ func (a *App) fixedPreview(gtx layout.Context) layout.Dimensions {
 	pointer.CursorPointer.Add(gtx.Ops)
 	area.Pop()
 	rh := gtx.Dp(ttcRulerH)
-	gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, rh), chromeBG)
+	gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, rh), gui.ChromeBG)
 	for i := 0; float32(pad)+float32(i)*cw < float32(w); i++ {
 		x := pad + int(float32(i)*cw)
 		th := rh / 4
 		if i%5 == 0 {
 			th = rh / 2
 		}
-		gui.VLine(gtx.Ops, x, rh-th, rh, 1, mutedText)
+		gui.VLine(gtx.Ops, x, rh-th, rh, 1, gui.MutedText)
 		if i%10 == 0 && i > 0 {
-			l := a.ui.Label(10, strconv.Itoa(i), mutedText, font.Normal)
+			l := a.ui.Label(10, strconv.Itoa(i), gui.MutedText, font.Normal)
 			o := op.Offset(image.Pt(x+2, 0)).Push(gtx.Ops)
 			l.Layout(gtx)
 			o.Pop()
@@ -422,13 +421,13 @@ func (a *App) fixedPreview(gtx layout.Context) layout.Dimensions {
 		o := op.Offset(image.Pt(pad, rh+2+i*lineH)).Push(gtx.Ops)
 		g := gtx
 		g.Constraints = layout.Constraints{Max: image.Pt(1<<15, lineH)}
-		widget.Label{MaxLines: 1}.Layout(g, a.shaper, monoFont, size, l, gui.Material(gtx.Ops, chromeText))
+		widget.Label{MaxLines: 1}.Layout(g, a.shaper, monoFont, size, l, gui.Material(gtx.Ops, gui.ChromeText))
 		o.Pop()
 	}
 	for _, b := range d.breaks {
 		x := pad + int(float32(b)*cw)
-		gui.VLine(gtx.Ops, x, 2, h-2, max(1, gtx.Dp(1)), chromeText)
-		gui.FillRect(gtx.Ops, image.Rect(x-gtx.Dp(3), rh-gtx.Dp(5), x+gtx.Dp(4), rh), chromeText)
+		gui.VLine(gtx.Ops, x, 2, h-2, max(1, gtx.Dp(1)), gui.ChromeText)
+		gui.FillRect(gtx.Ops, image.Rect(x-gtx.Dp(3), rh-gtx.Dp(5), x+gtx.Dp(4), rh), gui.ChromeText)
 	}
 	return layout.Dimensions{Size: image.Pt(w, h)}
 }
@@ -438,8 +437,8 @@ func (a *App) fixedPreview(gtx layout.Context) layout.Dimensions {
 func (a *App) ttcPreview(gtx layout.Context, rows [][]string, ncols int) layout.Dimensions {
 	d := &a.ins.ttc
 	w, h := gtx.Constraints.Max.X, gtx.Dp(ttcPreviewH)
-	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), chromeLine)
-	gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), colors.White)
+	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.ChromeLine)
+	gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), gui.Surface)
 	cs := clip.Rect{Min: image.Pt(1, 1), Max: image.Pt(w-1, h-1)}.Push(gtx.Ops)
 	defer cs.Pop()
 	rowH := gtx.Dp(17)
@@ -462,9 +461,9 @@ func (a *App) ttcPreview(gtx layout.Context, rows [][]string, ncols int) layout.
 		n = max(n, len(name))
 		cw := min(max(gtx.Dp(unit.Dp(7*n+12)), gtx.Dp(50)), gtx.Dp(200))
 		hdr := image.Rect(x, 1, x+cw, 1+rowH)
-		bg, fg := chromeBG, chromeText
+		bg, fg := gui.ChromeBG, gui.ChromeText
 		if c == d.sel {
-			bg, fg = chromeText, colors.White
+			bg, fg = gui.ChromeText, gui.Surface
 		}
 		o := op.Offset(hdr.Min).Push(gtx.Ops)
 		g := gtx
@@ -484,11 +483,11 @@ func (a *App) ttcPreview(gtx layout.Context, rows [][]string, ncols int) layout.
 			}
 			cell := image.Rect(x, 1+(i+1)*rowH, x+cw, 1+(i+2)*rowH)
 			if c == d.sel {
-				gui.FillRect(gtx.Ops, cell, colors.RGB(0xDDEBF7))
+				gui.FillRect(gtx.Ops, cell, a.ui.AccentTint)
 			}
-			col := chromeText
+			col := gui.ChromeText
 			if f == edit.ColSkip {
-				col = mutedText
+				col = gui.MutedText
 			}
 			l := a.ui.Label(12, r[c], col, font.Normal)
 			t := op.Offset(cell.Min.Add(image.Pt(gtx.Dp(3), gtx.Dp(1)))).Push(gtx.Ops)
@@ -497,7 +496,7 @@ func (a *App) ttcPreview(gtx layout.Context, rows [][]string, ncols int) layout.
 			l.Layout(g)
 			t.Pop()
 		}
-		gui.VLine(gtx.Ops, x+cw-1, 1, h, 1, chromeLine)
+		gui.VLine(gtx.Ops, x+cw-1, 1, h, 1, gui.ChromeLine)
 		x += cw
 	}
 	return layout.Dimensions{Size: image.Pt(w, h)}
@@ -631,7 +630,7 @@ func (a *App) layoutRemoveDupsDialog(gtx layout.Context, k int) {
 	sh := a.wb.Sheets[a.active]
 	body := func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(th.Paragraph("To delete duplicate values, select one or more columns that contain duplicates.", chromeText)),
+			layout.Rigid(th.Paragraph("To delete duplicate values, select one or more columns that contain duplicates.", gui.ChromeText)),
 			layout.Rigid(layout.Spacer{Height: 8}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
@@ -645,8 +644,8 @@ func (a *App) layoutRemoveDupsDialog(gtx layout.Context, k int) {
 			layout.Rigid(layout.Spacer{Height: 8}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				w, h := gtx.Constraints.Max.X, gtx.Dp(180)
-				gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), chromeLine)
-				gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), colors.White)
+				gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.ChromeLine)
+				gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), gui.Surface)
 				g := gtx
 				g.Constraints = layout.Exact(image.Pt(w-8, h-4))
 				o := op.Offset(image.Pt(4, 2)).Push(gtx.Ops)

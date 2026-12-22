@@ -92,6 +92,7 @@ type App struct {
 
 	menu        gui.MenuBar
 	back        gui.Backstage
+	look        gui.AppearancePrompt // the first start's light-or-dark question
 	bs          backstageState
 	zoomCtl     gui.ZoomControl
 	tabBtns     []widget.Clickable
@@ -197,6 +198,7 @@ func Run(w *app.Window, cfg Config) error {
 	defer a.endRun(&closed) // recover.go: a normal close deletes the recovery copy, a crash keeps it
 	a.startAutoSave()
 	defer a.as.Saver.Close()
+	defer gui.WatchAppearance(w.Invalidate)() // redraw when it turns dark or light
 	if cfg.Recovered != nil {
 		a.openRecovered(*cfg.Recovered)
 	} else if cfg.Path != "" {
@@ -236,8 +238,10 @@ func Run(w *app.Window, cfg Config) error {
 			a.calls.Run()
 			a.takeResult()
 			gtx := gui.FrameContext(&ops, e) // less the on-screen keyboard
+			release := a.ui.Frame()          // in the light or dark palette
 			a.layout(gtx)
 			gui.KeepKeyboard(gtx) // keys keep coming in the browser
+			release()
 			e.Frame(gtx.Ops)
 		}
 	}

@@ -121,6 +121,7 @@ type Engine struct {
 	m       measurer
 	glyphs  []text.Glyph
 	adv     []float32
+	ink     func(color.NRGBA) color.NRGBA // DrawOptions.Ink while a page is drawn
 	styles  map[TextStyle]*TextStyle
 	pics    gui.PictureCache             // pictures scaled for drawing (picture.go)
 	metas   map[*model.Picture]*wmf.Meta // metafile pictures read (wmf.go)

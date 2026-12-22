@@ -18,7 +18,6 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 
-	"officelite/common/colors"
 	"officelite/common/limits"
 )
 
@@ -276,9 +275,9 @@ func (t *tipper) layout(gtx layout.Context, th *Theme, bounds image.Rectangle, b
 	pos.X = max(pos.X, bounds.Min.X)
 	pos.Y = max(min(pos.Y, bounds.Max.Y-sz.Y-1), bounds.Min.Y)
 	o := op.Offset(pos).Push(gtx.Ops)
-	FillRect(gtx.Ops, image.Rect(2, 2, sz.X+2, sz.Y+2), colors.RGBA(0, 0, 0, 0x22)) // shadow
+	FillRect(gtx.Ops, image.Rect(2, 2, sz.X+2, sz.Y+2), Shadow) // shadow
 	FillRect(gtx.Ops, image.Rect(-1, -1, sz.X+1, sz.Y+1), ChromeLine)
-	FillRect(gtx.Ops, image.Rectangle{Max: sz}, colors.White)
+	FillRect(gtx.Ops, image.Rectangle{Max: sz}, Surface)
 	text.Add(gtx.Ops)
 	o.Pop()
 }

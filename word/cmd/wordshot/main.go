@@ -38,6 +38,7 @@ import (
 
 func main() {
 	out := flag.String("o", "wordshot.png", "output PNG")
+	dark := flag.Bool("dark", false, "draw in dark mode (-window)")
 	page := flag.Int("page", 1, "page number to draw")
 	zoom := flag.Float64("zoom", 1, "zoom factor")
 	window := flag.Bool("window", false, "draw the whole window")
@@ -49,6 +50,7 @@ func main() {
 	marks := flag.Bool("marks", false, "show formatting marks (Show/Hide ¶)")
 	noMarkup := flag.Bool("nomarkup", false, "show tracked changes as accepted, not marked (Review ▸ Show Markup off; also when the document opens that way)")
 	flag.Parse()
+	gui.UsePalette(*dark)
 
 	var doc *model.Document
 	path := ""
@@ -91,7 +93,7 @@ func main() {
 		pg := eng.Pages[*page-1]
 		scale := *zoom * 96 / 72
 		width, height = int(math.Ceil(pg.Width*scale)), int(math.Ceil(pg.Height*scale))
-		eng.DrawPage(&ops, pg, wl.DrawOptions{Scale: scale, ShowMarks: *marks})
+		eng.DrawPage(&ops, pg, wl.DrawOptions{Scale: scale, ShowMarks: *marks, Ink: gui.DocColor})
 	}
 
 	win, err := headless.NewWindow(width, height)

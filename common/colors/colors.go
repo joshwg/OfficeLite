@@ -125,3 +125,50 @@ func FromHSL(h, s, l float64) color.NRGBA {
 	}
 	return color.NRGBA{R: ch(h + 1.0/3), G: ch(h), B: ch(h - 1.0/3), A: 255}
 }
+
+// lightness is c's CIELAB lightness L*, 0 (black) to 100 (white): how
+// light it looks, whatever its hue (pure blue is darker than pure green).
+func lightness(c color.NRGBA) float64 {
+	lin := func(v uint8) float64 {
+		x := float64(v) / 255
+		if x <= 0.04045 {
+			return x / 12.92
+		}
+		return math.Pow((x+0.055)/1.055, 2.4)
+	}
+	y := 0.2126*lin(c.R) + 0.7152*lin(c.G) + 0.0722*lin(c.B)
+	if y > 216.0/24389 {
+		return 116*math.Cbrt(y) - 16
+	}
+	return y * 24389 / 27
+}
+
+// ForDark is a document color as dark mode shows it, the way Word's dark
+// mode does: lightness turned over with hue and saturation kept, so white
+// becomes page, black becomes ink and dark blue a light blue, and text
+// keeps its contrast with the shading behind it. A light, strongly
+// colored fill (a yellow highlight) stays a little lighter than page, so
+// it still shows. Alpha is kept.
+func ForDark(c, page, ink color.NRGBA) color.NRGBA {
+	h, s, _ := ToHSL(c)
+	// The turned-over color, from black (for white) to white (for black).
+	target := max(100-lightness(c), 18*s)
+	lo, hi := 0.0, 1.0
+	for range 20 {
+		mid := (lo + hi) / 2
+		if lightness(FromHSL(h, s, mid)) < target {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	v := FromHSL(h, s, (lo+hi)/2)
+	if target >= 100 {
+		v = White // the search stops just short of it
+	}
+	// Black and white of the turned-over color become page and ink.
+	m := func(x, p, i uint8) uint8 {
+		return uint8(math.Round(float64(p) + float64(x)/255*(float64(i)-float64(p))))
+	}
+	return color.NRGBA{R: m(v.R, page.R, ink.R), G: m(v.G, page.G, ink.G), B: m(v.B, page.B, ink.B), A: c.A}
+}

@@ -194,7 +194,7 @@ func (m *MenuBar) header(gtx layout.Context, th *Theme, i int, mn Menu) layout.D
 	weight := font.Normal
 	selected := mn.Selected && !m.Folded
 	if selected {
-		fg, weight = th.Accent, font.SemiBold
+		fg, weight = th.AccentText, font.SemiBold
 	}
 	return Hoverable(gtx, &m.heads[i], bg, hover, func(gtx layout.Context) layout.Dimensions {
 		d := layout.Inset{Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -228,9 +228,9 @@ func (m *MenuBar) dropDown(gtx layout.Context, th *Theme, i int, items []MenuIte
 	})
 	call := body.Stop()
 	sz := d.Size
-	FillRect(gtx.Ops, image.Rect(2, 2, sz.X+3, sz.Y+3), colors.RGBA(0, 0, 0, 0x22)) // shadow
+	FillRect(gtx.Ops, image.Rect(2, 2, sz.X+3, sz.Y+3), Shadow) // shadow
 	FillRect(gtx.Ops, image.Rect(-1, -1, sz.X+1, sz.Y+1), ChromeLine)
-	FillRect(gtx.Ops, image.Rectangle{Max: sz}, colors.White)
+	FillRect(gtx.Ops, image.Rectangle{Max: sz}, Surface)
 	// The body absorbs clicks between items so they don't reach the catcher.
 	stop := clip.Rect{Max: sz}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &m.items)

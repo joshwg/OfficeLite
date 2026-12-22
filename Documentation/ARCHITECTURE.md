@@ -161,6 +161,42 @@ turn it on; File ▸ Info ▸ AutoSave sets whether it starts on for the
 `.xlsx`/`.docx` files you open or save (`autoSaveDefault` in
 `settings.json`, default Off).
 
+## Appearance
+
+OfficeLite has a light and a dark mode. File ▸ Info ▸ Appearance chooses
+**Automatic** (the default: dark at night, 7 p.m. to 7 a.m. local time,
+light during the day), **Light** or **Dark**. The first time OfficeLite
+starts, before anyone has chosen, its first window asks. The choice is
+`appearance` in `settings.json` (`auto`, `light` or `dark`;
+`common/appearance`); in the browser it belongs to the user's account on
+the web server instead (see [WEB.md](./WEB.md#appearance)). The night
+hours are `AppearanceNightFrom`/`AppearanceNightUntil` in `common/limits`.
+
+The chrome changes (the ribbon, menus, backstage, dialogs, panes,
+scrollbars, Excel's row and column headings and the area around Word's
+pages), and so do documents, as in Office's dark mode: Word's pages and
+Excel's cells go dark with light text. `gui.DocColor` turns each color the
+document gives over while it is drawn (`colors.ForDark`): lightness flipped
+by how light it looks (CIELAB L*), hue and saturation kept, so white
+becomes the page color, black the text color, a dark blue heading a light
+blue and a pale shading a dark one, and text keeps its contrast with what
+is behind it. A light, strongly colored fill (a yellow highlight) stays a
+little lighter than the page. Pictures keep their colors; Word's
+metafiles (equations) are turned like text. Excel's charts turn their
+grays (chart area, gridlines, axes, text) but keep their series colors
+(above `excel.ChartDarkKeepSaturation`). Only the screen changes: saving,
+PDF export and printing never call `DocColor`, so files keep their colors
+(`TestDarkModeScreenOnly`). The page and text colors are the user's to
+pick on the Info page (`darkPage`/`darkText` in `settings.json`, `#RRGGBB`;
+empty for the defaults `appearance.DefaultDarkPage`/`DefaultDarkText`).
+The chrome colors are `gui.LightPalette` and `gui.DarkPalette`
+(`common/gui/palette.go`; the dark one is a deep indigo night with the
+violet and amber accents lifted to read on it). Each window switches
+between them at the start of a frame (`Theme.Frame`). Every 30 seconds
+the windows check whether Automatic has turned day or night, or whether the
+setting changed in another OfficeLite or browser tab, and redraw if so.
+`excelshot -dark` and `wordshot -dark` draw a window in the dark palette.
+
 ## Layout
 
 ```
@@ -173,8 +209,9 @@ cmd/proofeval/     scores the spelling checker on public misspelling lists
 common/            shared by Excel and Word
   colors/            color parsing and mixing
   doctype/           spreadsheet vs. document detection
-  gui/               Gio helpers: font library, painting, scrollbar, theme,
-                     menu bar, ribbon and its controls (shared by both apps),
+  appearance/        the light/dark mode setting (Automatic, Light, Dark)
+  gui/               Gio helpers: font library, painting, scrollbar, theme
+                     and its light and dark palettes, menu bar, ribbon and its controls (shared by both apps),
                      modal dialogs and form rows, File backstage (Home/New/
                      Open pages), PDF export/print plumbing, native
                      Open/Save dialogs, files dropped from Explorer

@@ -761,7 +761,7 @@ func (a *App) layoutTitleEdit(gtx layout.Context, v *render.View) {
 	cs := clip.Rect(box).Push(gtx.Ops)
 	off := op.Offset(box.Min.Add(image.Pt(4, 2))).Push(gtx.Ops)
 	t.ed.Alignment = text.Middle // centered, as the title
-	t.ed.Layout(g, a.th.Shaper, gui.UIFont, size, gui.Material(gtx.Ops, chromeText), gui.Material(gtx.Ops, editSelection))
+	t.ed.Layout(g, a.th.Shaper, gui.UIFont, size, gui.Material(gtx.Ops, gui.ChromeText), gui.Material(gtx.Ops, editSelection))
 	t.spell.Layout(gtx, a.ui, &t.ed, g.Constraints.Max, true)
 	off.Pop()
 	cs.Pop()

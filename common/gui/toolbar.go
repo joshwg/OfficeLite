@@ -83,7 +83,7 @@ func ToolButton(gtx layout.Context, th *Theme, btn *widget.Clickable, icon *Icon
 			FillRect(gtx.Ops, image.Rect((size-is)/2, y, (size+is)/2, y+gtx.Dp(4)), bar)
 		}
 		if checked {
-			strokeRect(gtx.Ops, image.Rect(0, 0, size, size), colors.Mix(th.Accent, colors.White, 0.5))
+			strokeRect(gtx.Ops, image.Rect(0, 0, size, size), colors.Mix(th.Accent, Surface, 0.5))
 		}
 		return layout.Dimensions{Size: image.Pt(size, size)}
 	}
@@ -117,7 +117,7 @@ func GlyphButton(gtx layout.Context, th *Theme, btn *widget.Clickable, glyph str
 		}
 		layout.Center.Layout(gtx, th.Label(17, glyph, fg, font.Normal).Layout)
 		if checked {
-			strokeRect(gtx.Ops, image.Rect(0, 0, size, size), colors.Mix(th.Accent, colors.White, 0.5))
+			strokeRect(gtx.Ops, image.Rect(0, 0, size, size), colors.Mix(th.Accent, Surface, 0.5))
 		}
 		// The tip's handler goes inside the button's area, as in
 		// ToolButton: on top of it, it would take the button's clicks.

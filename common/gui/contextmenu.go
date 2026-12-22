@@ -12,8 +12,6 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/widget"
-
-	"officelite/common/colors"
 )
 
 // ContextMenu is a right-click menu: Open it at the pointer with its
@@ -111,9 +109,9 @@ func (c *ContextMenu) Layout(gtx layout.Context, th *Theme) int {
 		}
 	}
 	off := op.Offset(pos).Push(gtx.Ops)
-	FillRect(gtx.Ops, image.Rect(2, 2, sz.X+3, sz.Y+3), colors.RGBA(0, 0, 0, 0x22)) // shadow
+	FillRect(gtx.Ops, image.Rect(2, 2, sz.X+3, sz.Y+3), Shadow) // shadow
 	FillRect(gtx.Ops, image.Rect(-1, -1, sz.X+1, sz.Y+1), ChromeLine)
-	FillRect(gtx.Ops, image.Rectangle{Max: sz}, colors.White)
+	FillRect(gtx.Ops, image.Rectangle{Max: sz}, Surface)
 	stop := clip.Rect{Max: sz}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &c.body)
 	stop.Pop()

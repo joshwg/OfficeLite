@@ -352,3 +352,18 @@ const RecentFiles = 50
 // TemplatesRefreshEvery is how stale a templates.Lister's list may get
 // before the folder is read again.
 const TemplatesRefreshEvery = 2 * time.Second
+
+// ---- appearance: light and dark mode ----
+
+const (
+	// AppearanceNightFrom and AppearanceNightUntil are the local hours
+	// (0–23) between which the Automatic appearance is dark: from 7 p.m.
+	// until 7 a.m. The site's pages (web/server/static/theme.js) use the
+	// same hours.
+	AppearanceNightFrom  = 19
+	AppearanceNightUntil = 7
+
+	// AppearanceCheckEvery is how often open windows look whether the
+	// Automatic appearance has turned light or dark.
+	AppearanceCheckEvery = 30 * time.Second
+)

@@ -18,6 +18,8 @@
 //	PUT    /api/recent              store the body as that list
 //	GET    /api/proofing            the apps' spelling settings and dictionary words (a JSON object)
 //	PUT    /api/proofing            store the body as those
+//	GET    /api/appearance          the light or dark mode: {"mode": "auto"|"light"|"dark"|""}
+//	PUT    /api/appearance          store {"mode": …} as the user's light or dark mode
 //
 // API errors are {"error": "message", "code": errno} with 400 (name
 // breaks a rule), 404, 409 (name taken, or a folder isn't empty: code
@@ -37,6 +39,7 @@ import (
 	"strings"
 	"time"
 
+	"officelite/common/appearance"
 	"officelite/web"
 	"officelite/web/files"
 )
@@ -270,6 +273,47 @@ func (s *Server) apiSetProofing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.cfg.Files.SetProofing(currentUser(r).Username, data); err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// apiAppearance sends the user's appearance setting (files.Appearance:
+// {"mode", "darkPage", "darkText"}), which static/theme.js fetches again
+// when a tab comes back into view, to show a change made on another
+// computer.
+func (s *Server) apiAppearance(w http.ResponseWriter, r *http.Request) {
+	a, err := s.cfg.Files.Appearance(currentUser(r).Username)
+	if err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, a)
+}
+
+// apiSetAppearance stores the user's appearance setting, posted by
+// static/theme.js (for the site's pages and for the apps) as
+// {"mode": "auto" | "light" | "dark", "darkPage": "#RRGGBB" | "",
+// "darkText": …}, so it follows them to every browser.
+func (s *Server) apiSetAppearance(w http.ResponseWriter, r *http.Request) {
+	var a files.Appearance
+	if err := json.NewDecoder(io.LimitReader(r.Body, web.AppearanceMaxBytes)).Decode(&a); err != nil {
+		s.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Couldn't read the appearance."})
+		return
+	}
+	if _, ok := appearance.Parse(a.Mode); !ok {
+		s.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "The appearance must be auto, light or dark."})
+		return
+	}
+	var okPage, okText bool
+	a.DarkPage, okPage = appearance.ParseColor(a.DarkPage)
+	a.DarkText, okText = appearance.ParseColor(a.DarkText)
+	if !okPage || !okText {
+		s.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Dark mode's colors must be #RRGGBB."})
+		return
+	}
+	if err := s.cfg.Files.SetAppearance(currentUser(r).Username, a); err != nil {
 		s.apiError(w, r, err)
 		return
 	}

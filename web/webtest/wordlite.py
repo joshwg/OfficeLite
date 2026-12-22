@@ -73,6 +73,7 @@ INSERT_PICTURE = (182, 149)  # in the Insert menu
 COLUMNS = (197, 95)  # Layout ribbon
 TWO_COLUMNS = (223, 172)  # in the Columns menu
 SAVE_AS_SAVE = (266, 518)  # the Save As page's Save button
+APP_ASK_DARK = (808, 288)  # the first start's light-or-dark question's Dark (desktop)
 
 # Size and Position… in the picture's context menu, from the menu's top
 # left corner (the menu opens above the point when it doesn't fit below).
@@ -217,6 +218,72 @@ class Run:
         pg.click("#sign-in")
         pg.wait_for_load_state("networkidle")
 
+    def theme(self):
+        """theme is the page's light or dark mode (theme.js)."""
+        return self.pg.evaluate("() => document.documentElement.dataset.theme")
+
+    def appearance(self):
+        """appearance answers the first visit's light-or-dark question with
+        Dark, checks the site turns dark, then picks Light on the Account
+        page and checks it sticks over a reload, and that the account's
+        mode reaches another browser (the rest of the run, and the app,
+        are light)."""
+        pg = self.pg
+        ask = pg.locator(".appearance-ask")
+        chosen = pg.evaluate("() => document.querySelector('script[data-account]').dataset.account")
+        if chosen:
+            # An earlier mode of this run chose for the (shared) account:
+            # no question, and Dark is picked on the Account page instead.
+            self.check("not asked once the account has a mode", ask.count() == 0, "asked")
+            pg.goto(self.base + "/account")
+            pg.check("input[name=appearance][value=dark]")
+            pg.wait_for_timeout(500)  # the PUT
+            pg.goto(self.base + "/")
+        else:
+            self.check("first visit asks light or dark", ask.count() == 1, "no question")
+        if chosen:
+            pass  # Dark already, from the Account page
+        elif self.mode == "desktop":
+            # Straight on to WordLite without answering: the app asks, and
+            # its answer goes to the account through the page.
+            self.open_word()
+            self.shot("app-asks")
+            self.tap(*APP_ASK_DARK)
+            self.wait(1500)
+            self.shot("app-chose-dark")
+            got = pg.evaluate("() => fetch('/api/appearance').then(r => r.json())")
+            self.check("Dark in the app goes to the account", got.get("mode") == "dark", str(got))
+            pg.goto(self.base + "/")
+        elif ask.count():
+            pg.click(".appearance-ask button[data-mode=dark]")
+        self.shot("asked-dark")
+        self.check("Dark makes the site dark", self.theme() == "dark", self.theme())
+        pg.goto(self.base + "/account")
+        self.check("Account page shows Dark chosen", pg.is_checked("input[name=appearance][value=dark]"))
+        self.check("no second question", pg.locator(".appearance-ask").count() == 0, "asked again")
+        pg.check("input[name=appearance][value=light]")
+        self.check("Light makes the site light", self.theme() == "light", self.theme())
+        pg.reload()
+        self.check("Light sticks over a reload", self.theme() == "light" and pg.is_checked("input[name=appearance][value=light]"), self.theme())
+        # The mode is the account's: another browser (no localStorage of
+        # its own) gets it on logging in, and isn't asked. Dark there, to
+        # tell it from a default.
+        pg.check("input[name=appearance][value=dark]")
+        pg.wait_for_timeout(500)  # the PUT
+        other = self.ctx.browser.new_context(**MODES[self.mode])
+        opg = other.new_page()
+        opg.goto(self.base + "/login")
+        opg.fill("input[name=username]", USER)
+        opg.fill("input[name=password]", PASSWORD)
+        opg.click("#sign-in")
+        opg.wait_for_load_state("networkidle")
+        theme = opg.evaluate("() => document.documentElement.dataset.theme")
+        self.check("another browser gets the account's mode", theme == "dark", theme)
+        self.check("another browser isn't asked", opg.locator(".appearance-ask").count() == 0, "asked")
+        other.close()
+        pg.check("input[name=appearance][value=light]")  # the rest of the run is light
+        pg.wait_for_timeout(500)
+
     def open_word(self, query=""):
         """open_word loads WordLite and waits for it to start."""
         self.pg.goto(self.base + "/word" + query)
@@ -232,6 +299,7 @@ class Run:
         """run makes the document, saves it and checks it."""
         print(f"\n== {self.mode} ==", flush=True)
         self.login()
+        self.appearance()
         if self.mode == "phone":
             self.refused()
             self.ctx.close()

@@ -14,8 +14,6 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget"
-
-	"officelite/common/colors"
 )
 
 // Dialog is a modal message box drawn over the window, such as "Want to
@@ -91,7 +89,7 @@ func Modal(gtx layout.Context, tag event.Tag, width unit.Dp, body layout.Widget)
 			break
 		}
 	}
-	FillRect(gtx.Ops, image.Rectangle{Max: size}, colors.RGBA(0, 0, 0, 0x30))
+	FillRect(gtx.Ops, image.Rectangle{Max: size}, Dim)
 	w := max(min(gtx.Dp(width), size.X-gtx.Dp(16)), 0)
 	g := gtx
 	g.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, size.Y)}
@@ -109,9 +107,9 @@ func Modal(gtx layout.Context, tag event.Tag, width unit.Dp, body layout.Widget)
 // border and drop shadow.
 func PanelBox(ops *op.Ops, size image.Point) {
 	box := image.Rectangle{Max: size}
-	FillRect(ops, box.Add(image.Pt(3, 3)), colors.RGBA(0, 0, 0, 0x28)) // shadow
+	FillRect(ops, box.Add(image.Pt(3, 3)), Shadow) // shadow
 	FillRect(ops, box.Inset(-1), ChromeLine)
-	FillRect(ops, box, colors.White)
+	FillRect(ops, box, Surface)
 }
 
 // ModalDialog is a Modal with a title over body and a row of buttons at

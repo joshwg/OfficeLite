@@ -54,8 +54,10 @@ func (v *View) drawFilterButtons(ops *op.Ops, p *pane) {
 // drawFilterButton draws one button: a small square with a down arrow,
 // or with a funnel and a smaller arrow when the column is filtered.
 func (v *View) drawFilterButton(ops *op.Ops, b image.Rectangle, filtered bool) {
-	gui.FillRect(ops, b, filterBtnBorder)
-	gui.FillRect(ops, b.Inset(1), filterBtnBG)
+	// On the sheet, so dark mode turns it with the cells.
+	gui.FillRect(ops, b, gui.DocColor(filterBtnBorder))
+	gui.FillRect(ops, b.Inset(1), gui.DocColor(filterBtnBG))
+	filterBtnArrow := gui.DocColor(filterBtnArrow)
 	s := float32(b.Dx())
 	o := f32.Pt(float32(b.Min.X), float32(b.Min.Y))
 	at := func(x, y float32) f32.Point { return o.Add(f32.Pt(x*s, y*s)) }

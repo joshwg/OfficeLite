@@ -353,9 +353,9 @@ func (s *insertState) pickerLayout(gtx layout.Context, d *window) {
 	area.Pop()
 
 	box := image.Rectangle{Min: origin, Max: origin.Add(image.Pt(w, h))}
-	gui.FillRect(gtx.Ops, box.Add(image.Pt(3, 3)), colors.RGBA(0, 0, 0, 0x28))
+	gui.FillRect(gtx.Ops, box.Add(image.Pt(3, 3)), gui.Shadow)
 	gui.FillRect(gtx.Ops, box.Inset(-1), gui.ChromeLine)
-	gui.FillRect(gtx.Ops, box, colors.White)
+	gui.FillRect(gtx.Ops, box, gui.Surface)
 	// Swallow clicks on the panel outside the grid.
 	pa := clip.Rect(box).Push(gtx.Ops)
 	event.Op(gtx.Ops, &s.panelTag)
@@ -375,7 +375,7 @@ func (s *insertState) pickerLayout(gtx layout.Context, d *window) {
 		for c := 0; c < pickerCols; c++ {
 			cr := image.Rect(c*cell, r*cell, (c+1)*cell, (r+1)*cell).Add(gridOrigin).Inset(gtx.Dp(2))
 			line := gui.ChromeLine
-			bg := colors.White
+			bg := gui.Surface
 			if r < s.pickRows && c < s.pickCols {
 				line, bg = d.th.Accent, d.th.AccentTint
 			}
@@ -413,7 +413,7 @@ func field(th *gui.Theme, label string, ed *widget.Editor, width unit.Dp) layout
 					gtx.Constraints = layout.Exact(image.Pt(w, gtx.Dp(28)))
 					r := image.Rectangle{Max: gtx.Constraints.Max}
 					gui.FillRect(gtx.Ops, r, gui.ChromeLine)
-					gui.FillRect(gtx.Ops, r.Inset(1), colors.White)
+					gui.FillRect(gtx.Ops, r.Inset(1), gui.Surface)
 					return layout.Inset{Left: 6, Right: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 						return gui.Middle(gtx, func(gtx layout.Context) layout.Dimensions {
 							gtx.Constraints.Min.X = gtx.Constraints.Max.X

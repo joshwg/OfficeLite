@@ -184,7 +184,7 @@ func (a *App) layoutNoteDialog(gtx layout.Context, k int) {
 				if d.author == "" {
 					return layout.Dimensions{}
 				}
-				return layout.Inset{Bottom: 6}.Layout(gtx, a.ui.Label(13, d.author+":", chromeText, font.Bold).Layout)
+				return layout.Inset{Bottom: 6}.Layout(gtx, a.ui.Label(13, d.author+":", gui.ChromeText, font.Bold).Layout)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return gui.SpellTextField(gtx, a.ui, &d.ed, &d.spell, 380, 6, "Type the note")
@@ -299,17 +299,17 @@ func (a *App) threadPosts(gtx layout.Context, n model.Note, maxLines int) layout
 		}
 		children = append(children,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Top: top}.Layout(gtx, th.Label(12, head, chromeText, font.Bold).Layout)
+				return layout.Inset{Top: top}.Layout(gtx, th.Label(12, head, gui.ChromeText, font.Bold).Layout)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				l := th.Label(12, p.Text, chromeText, font.Normal)
+				l := th.Label(12, p.Text, gui.ChromeText, font.Normal)
 				l.MaxLines = maxLines
 				return l.Layout(gtx)
 			}))
 	}
 	if n.Resolved {
 		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 6}.Layout(gtx, th.Label(11, "Resolved", mutedText, font.Normal).Layout)
+			return layout.Inset{Top: 6}.Layout(gtx, th.Label(11, "Resolved", gui.MutedText, font.Normal).Layout)
 		}))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
@@ -392,10 +392,10 @@ func (a *App) notePopup(gtx layout.Context, n model.Note, pt image.Point) {
 				if n.Author == "" {
 					return layout.Dimensions{}
 				}
-				return th.Label(12, n.Author+":", chromeText, font.Bold).Layout(gtx)
+				return th.Label(12, n.Author+":", gui.ChromeText, font.Bold).Layout(gtx)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				l := th.Label(12, n.Text, chromeText, font.Normal)
+				l := th.Label(12, n.Text, gui.ChromeText, font.Normal)
 				l.MaxLines = 14
 				return l.Layout(gtx)
 			}),
@@ -412,8 +412,10 @@ func (a *App) notePopup(gtx layout.Context, n model.Note, pt image.Point) {
 	off := op.Offset(pt).Push(gtx.Ops)
 	box := image.Rectangle{Max: dims.Size}
 	gui.FillRect(gtx.Ops, box.Add(image.Pt(2, 2)), colors.RGBA(0, 0, 0, 0x30))
-	gui.FillRect(gtx.Ops, box.Inset(-1), noteBorder)
-	gui.FillRect(gtx.Ops, box, noteBG)
+	// Its text is the chrome's; the box is turned with the cells in dark
+	// mode, so a pale yellow note becomes a dark one.
+	gui.FillRect(gtx.Ops, box.Inset(-1), gui.DocColor(noteBorder))
+	gui.FillRect(gtx.Ops, box, gui.DocColor(noteBG))
 	call.Add(gtx.Ops)
 	off.Pop()
 }

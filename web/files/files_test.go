@@ -345,3 +345,41 @@ func TestProofing(t *testing.T) {
 		t.Errorf("after removing the user: %q, %v", data, err)
 	}
 }
+
+// TestAppearance checks that a user's mode is "" until set, that setting
+// it (with dark mode's colors) keeps the settings file's other keys, and
+// that it is the user's own.
+func TestAppearance(t *testing.T) {
+	s := New(t.TempDir())
+	if a, err := s.Appearance("ann"); err != nil || a != (Appearance{}) {
+		t.Fatalf("before setting: %+v, %v", a, err)
+	}
+	dir, err := s.Dir("ann")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, settingsName), []byte(`{"later": 1}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range []Appearance{{Mode: "dark", DarkPage: "#000000", DarkText: "#FFFF00"}, {Mode: "light"}} {
+		if err := s.SetAppearance("ann", a); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.Appearance("ann"); err != nil || got != a {
+			t.Errorf("after setting %+v: %+v, %v", a, got, err)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(dir, settingsName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"later"`) {
+		t.Errorf("settings lost a key: %s", data)
+	}
+	if got, err := s.Appearance("bob"); err != nil || got != (Appearance{}) {
+		t.Errorf("bob has ann's setting: %+v, %v", got, err)
+	}
+}

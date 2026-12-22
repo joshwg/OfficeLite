@@ -22,14 +22,6 @@ import (
 	"officelite/common/limits"
 )
 
-var (
-	scrollTrack   = color.NRGBA{R: 0xF1, G: 0xF1, B: 0xF1, A: 0xFF}
-	scrollThumb   = color.NRGBA{R: 0xC1, G: 0xC1, B: 0xC1, A: 0xFF}
-	scrollHot     = color.NRGBA{R: 0xA8, G: 0xA8, B: 0xA8, A: 0xFF}
-	scrollPressed = color.NRGBA{R: 0x78, G: 0x78, B: 0x78, A: 0xFF}
-	scrollArrow   = color.NRGBA{R: 0x60, G: 0x60, B: 0x60, A: 0xFF}
-)
-
 // scrollPart is a part of a scrollbar.
 type scrollPart int
 
@@ -215,7 +207,7 @@ func (s *Scrollbar) Layout(gtx layout.Context, pos, visible, total float64) floa
 	event.Op(gtx.Ops, s)
 	area.Pop()
 
-	FillRect(gtx.Ops, image.Rectangle{Max: size}, scrollTrack)
+	FillRect(gtx.Ops, image.Rectangle{Max: size}, ScrollTrack)
 	// rect maps a span along the bar and an inset across it to the bar.
 	rect := func(a0, a1, inset int) image.Rectangle {
 		if s.Vertical {
@@ -238,16 +230,16 @@ func (s *Scrollbar) Layout(gtx layout.Context, pos, visible, total float64) floa
 				a0 = length - btn
 			}
 			r := rect(a0, a0+btn, 0)
-			c := scrollArrow
+			c := ScrollArrow
 			switch {
 			case s.held == p:
-				FillRect(gtx.Ops, r, scrollPressed)
+				FillRect(gtx.Ops, r, ScrollPressed)
 				c = colors.White
 			case s.hover == p:
 				FillRect(gtx.Ops, r, HoverBG)
 			}
 			if maxPos <= 0 {
-				c = scrollThumb
+				c = ScrollThumb
 			}
 			s.arrow(gtx, r, p == partFwd, c)
 		}
@@ -255,12 +247,12 @@ func (s *Scrollbar) Layout(gtx layout.Context, pos, visible, total float64) floa
 	if maxPos > 0 {
 		t0 := btn + int(thumbAt(pos))
 		pad := max(thick/5, 2)
-		c := scrollThumb
+		c := ScrollThumb
 		switch {
 		case s.dragging:
-			c = scrollPressed
+			c = ScrollPressed
 		case s.hover == partThumb:
-			c = scrollHot
+			c = ScrollHot
 		}
 		FillRect(gtx.Ops, rect(t0, t0+int(thumbLen), pad), c)
 		if s.dragging && s.Label != nil && s.Theme != nil {
@@ -312,7 +304,7 @@ func (s *Scrollbar) hint(gtx layout.Context, txt string, t0, tl int) {
 	}
 	off := op.Offset(at).Push(gtx.Ops)
 	FillRect(gtx.Ops, image.Rect(-1, -1, d.Size.X+1, d.Size.Y+1), ChromeLine)
-	FillRect(gtx.Ops, image.Rectangle{Max: d.Size}, colors.White)
+	FillRect(gtx.Ops, image.Rectangle{Max: d.Size}, Surface)
 	call.Add(gtx.Ops)
 	off.Pop()
 	op.Defer(gtx.Ops, rec.Stop())

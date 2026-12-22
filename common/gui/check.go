@@ -31,7 +31,7 @@ func (t *Theme) Check(gtx layout.Context, btn *widget.Clickable, label string, o
 						IconCheck.Layout(gtx, colors.White)
 					} else {
 						FillRect(gtx.Ops, box, line)
-						FillRect(gtx.Ops, box.Inset(max(1, gtx.Dp(1))), colors.White)
+						FillRect(gtx.Ops, box.Inset(max(1, gtx.Dp(1))), Surface)
 					}
 					return layout.Dimensions{Size: box.Size()}
 				}),

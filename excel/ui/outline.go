@@ -14,7 +14,6 @@ import (
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
-	"officelite/common/colors"
 	"officelite/common/gui"
 	"officelite/excel/calc"
 	"officelite/excel/edit"
@@ -316,7 +315,7 @@ func (a *App) layoutSubtotalDialog(gtx layout.Context, k int) {
 	}
 	heading := func(s string) layout.FlexChild {
 		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Bottom: 4}.Layout(gtx, th.Label(13, s, chromeText, font.Normal).Layout)
+			return layout.Inset{Bottom: 4}.Layout(gtx, th.Label(13, s, gui.ChromeText, font.Normal).Layout)
 		})
 	}
 	drop := func(dd *gui.DropDown, cur *int, items []string) layout.FlexChild {
@@ -339,8 +338,8 @@ func (a *App) layoutSubtotalDialog(gtx layout.Context, k int) {
 			heading("Add subtotal to:"),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				w, h := gtx.Constraints.Max.X, gtx.Dp(130)
-				gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), chromeLine)
-				gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), colors.White)
+				gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.ChromeLine)
+				gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), gui.Surface)
 				g := gtx
 				g.Constraints = layout.Exact(image.Pt(w-8, h-4))
 				o := op.Offset(image.Pt(4, 2)).Push(gtx.Ops)

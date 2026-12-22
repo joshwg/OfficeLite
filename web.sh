@@ -6,6 +6,7 @@
 #   ./web.sh run                   build, then serve on http://localhost:7100
 #                                  with data in bin/webdata/
 #   ./web.sh admin NAME            create an administrator in bin/webdata/
+#   ./web.sh password NAME         set the password of user NAME in bin/webdata/
 #   ./web.sh package               build for the server (linux/amd64) into
 #                                  bin/officeweb-<version>.tar.gz
 #   ./web.sh --help                show this help
@@ -139,7 +140,7 @@ build_server() {
 
 case "${1:-}" in
 -h | --help | help)
-    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 build)
     build_client
@@ -161,6 +162,12 @@ admin)
     mkdir -p "$DATA"
     step "Creating administrator $2"
     exec "$OUT/officeweb" -data "$DATA" -create-admin "$2"
+    ;;
+password)
+    [[ -n "${2:-}" ]] || { echo "usage: $0 password NAME" >&2; exit 2; }
+    build_server
+    step "Setting the password of $2"
+    exec "$OUT/officeweb" -data "$DATA" -reset-password "$2"
     ;;
 package)
     build_client

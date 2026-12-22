@@ -358,8 +358,8 @@ func (a *App) layoutPane(gtx layout.Context) layout.Dimensions {
 	w := gtx.Dp(paneWidth)
 	h := gtx.Constraints.Max.Y
 	gtx.Constraints = layout.Exact(image.Pt(w, h))
-	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), colors.White)
-	gui.VLine(gtx.Ops, 0, 0, h, 1, chromeLine)
+	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.Surface)
+	gui.VLine(gtx.Ops, 0, 0, h, 1, gui.ChromeLine)
 	area := clip.Rect{Max: image.Pt(w, h)}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &pn.drag)
 	th := a.ui
@@ -378,14 +378,14 @@ func (a *App) layoutPane(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Flexed(1, th.Label(15, "PivotTable Fields", chromeText, font.SemiBold).Layout),
+					layout.Flexed(1, th.Label(15, "PivotTable Fields", gui.ChromeText, font.SemiBold).Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return gui.ToolButton(gtx, th, &pn.close, gui.IconClose, "", false, colors.Transparent)
 					}),
 				)
 			}),
 			rigid(layout.Spacer{Height: 6}.Layout),
-			rigid(th.Label(12, "Choose fields to add to report:", mutedText, font.Normal).Layout),
+			rigid(th.Label(12, "Choose fields to add to report:", gui.MutedText, font.Normal).Layout),
 			rigid(layout.Spacer{Height: 4}.Layout),
 			rigid(func(gtx layout.Context) layout.Dimensions {
 				return gui.TextField(gtx, a.ui, &pn.search, unit.Dp(paneWidth-18), 1, "Search")
@@ -395,7 +395,7 @@ func (a *App) layoutPane(gtx layout.Context) layout.Dimensions {
 				return a.paneFieldList(gtx, pt, listH)
 			}),
 			rigid(layout.Spacer{Height: 8}.Layout),
-			rigid(th.Label(12, "Drag fields between areas below:", mutedText, font.Normal).Layout),
+			rigid(th.Label(12, "Drag fields between areas below:", gui.MutedText, font.Normal).Layout),
 			rigid(layout.Spacer{Height: 4}.Layout),
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				return a.paneAreas(gtx, pt, image.Pt(gtx.Dp(inset.Left), gtx.Dp(inset.Top)+y))
@@ -423,8 +423,8 @@ func (a *App) layoutPane(gtx layout.Context) layout.Dimensions {
 func (a *App) paneFieldList(gtx layout.Context, pt *model.PivotTable, h int) layout.Dimensions {
 	pn := &a.pv.pane
 	w := gtx.Constraints.Max.X
-	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), chromeLine)
-	gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), colors.White)
+	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.ChromeLine)
+	gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), gui.Surface)
 	if len(pn.checks) != len(pt.Fields) {
 		pn.checks = make([]widget.Clickable, len(pt.Fields)) // a click above may have synced the fields
 	}
@@ -481,14 +481,14 @@ func (a *App) paneArea(gtx layout.Context, pt *model.PivotTable, area int, origi
 	if area == areaValues {
 		name = "Σ Values"
 	}
-	l := th.Label(12, name, chromeText, font.SemiBold)
+	l := th.Label(12, name, gui.ChromeText, font.SemiBold)
 	lg := gtx
 	lg.Constraints.Min = image.Point{}
 	ld := l.Layout(lg)
 	top := ld.Size.Y + gtx.Dp(3)
 	box := image.Rect(0, top, w, h)
-	gui.FillRect(gtx.Ops, box, chromeLine)
-	gui.FillRect(gtx.Ops, box.Inset(1), colors.RGB(0xF8F8F8))
+	gui.FillRect(gtx.Ops, box, gui.ChromeLine)
+	gui.FillRect(gtx.Ops, box.Inset(1), gui.InsetBG)
 	pn.boxes[area] = box.Add(origin)
 	y := top + gtx.Dp(3)
 	chipH := gtx.Dp(24)
@@ -514,11 +514,11 @@ func (a *App) drawChip(gtx layout.Context, label string, faded bool) {
 	if w > gtx.Dp(paneWidth) || w == 0 {
 		w = gtx.Dp(paneWidth/2 - 12)
 	}
-	bg, fg := colors.White, chromeText
+	bg, fg := gui.Surface, gui.ChromeText
 	if faded {
-		bg, fg = colors.RGB(0xE8F0E8), mutedText
+		bg, fg = a.ui.AccentTint, gui.MutedText
 	}
-	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), chromeLine)
+	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.ChromeLine)
 	gui.FillRect(gtx.Ops, image.Rect(1, 1, w-1, h-1), bg)
 	g := gtx
 	g.Constraints = layout.Constraints{Max: image.Pt(w-gtx.Dp(26), h)}
@@ -534,6 +534,6 @@ func (a *App) drawChip(gtx layout.Context, label string, faded bool) {
 	ic := gtx
 	ic.Constraints = layout.Exact(image.Pt(is, is))
 	o = op.Offset(image.Pt(w-is-gtx.Dp(3), (h-is)/2)).Push(gtx.Ops)
-	gui.IconDropArrow.Layout(ic, mutedText)
+	gui.IconDropArrow.Layout(ic, gui.MutedText)
 	o.Pop()
 }

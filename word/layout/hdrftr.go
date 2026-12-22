@@ -453,7 +453,7 @@ func (e *Engine) drawBands(ops *op.Ops, pg *Page, o DrawOptions) {
 	px := func(v float64) int { return int(math.Round(v * s)) }
 	w := px(pg.Width)
 	if o.BodyDim {
-		gui.FillRect(ops, image.Rect(0, px(pg.BodyTop), w, px(pg.BodyBottom)), dimColor)
+		gui.FillRect(ops, image.Rect(0, px(pg.BodyTop), w, px(pg.BodyBottom)), e.dc(dimColor))
 	}
 	for _, b := range []*Band{pg.Header, pg.Footer} {
 		if b == nil {
@@ -466,10 +466,10 @@ func (e *Engine) drawBands(ops *op.Ops, pg *Page, o DrawOptions) {
 	}
 	if o.HFDim {
 		if pg.Header != nil {
-			gui.FillRect(ops, image.Rect(0, 0, w, px(pg.BodyTop)), dimColor)
+			gui.FillRect(ops, image.Rect(0, 0, w, px(pg.BodyTop)), e.dc(dimColor))
 		}
 		if pg.Footer != nil {
-			gui.FillRect(ops, image.Rect(0, px(pg.BodyBottom), w, px(pg.Height)), dimColor)
+			gui.FillRect(ops, image.Rect(0, px(pg.BodyBottom), w, px(pg.Height)), e.dc(dimColor))
 		}
 	}
 	if o.BodyDim {
@@ -492,7 +492,7 @@ func (e *Engine) DrawBand(ops *op.Ops, b *Band, s float64) {
 		return image.Rect(px(r.X0), px(r.Y0), max(px(r.X1), px(r.X0)+1), max(px(r.Y1), px(r.Y0)+1))
 	}
 	for _, f := range b.Fills {
-		gui.FillRect(ops, rect(f.R), f.C)
+		gui.FillRect(ops, rect(f.R), e.dc(f.C))
 	}
 	for i := range b.Lines {
 		e.drawLine(ops, &b.Lines[i], s)
@@ -504,6 +504,6 @@ func (e *Engine) DrawBand(ops *op.Ops, b *Band, s float64) {
 		} else {
 			rr.Max.Y = rr.Min.Y + max(1, px(0.75))
 		}
-		gui.FillRect(ops, rr, ruleColor)
+		gui.FillRect(ops, rr, e.dc(ruleColor))
 	}
 }

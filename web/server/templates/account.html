@@ -5,6 +5,22 @@
   <p class="hint">Server storage: {{bytes .Data.Used}} of {{bytes .User.QuotaBytes}} used (<a href="/files">Files</a>).</p>
 </section>
 <section class="card narrow">
+  <h2>Appearance</h2>
+  <fieldset class="appearance">
+    <legend class="hint">Light or dark mode for the site, WordLite and ExcelLite, on every computer you log in from</legend>
+    <label><input type="radio" name="appearance" value="auto"> Automatic</label>
+    <label><input type="radio" name="appearance" value="light"> Light</label>
+    <label><input type="radio" name="appearance" value="dark"> Dark</label>
+  </fieldset>
+  <p class="hint">Automatic is dark at night ({{nightHours}}) and light during the day.</p>
+  <fieldset class="appearance dark-colors" data-default-page="{{darkPage}}" data-default-text="{{darkText}}">
+    <legend class="hint">Documents in dark mode: light text on a dark page, their other colors turned to suit it. Only the screen changes; your files keep their colors.</legend>
+    <label><input type="color" name="dark-page" value="{{darkPage}}"> Page</label>
+    <label><input type="color" name="dark-text" value="{{darkText}}"> Text</label>
+    <button type="button" class="ghost" data-dark-defaults>Defaults</button>
+  </fieldset>
+</section>
+<section class="card narrow">
   <h2>Change password</h2>
   <form method="post" action="/account/password">
     <label>Current password <input name="current" type="password" autocomplete="current-password" required></label>

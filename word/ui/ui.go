@@ -139,6 +139,7 @@ type window struct {
 
 	menu    gui.MenuBar
 	back    gui.Backstage
+	look    gui.AppearancePrompt // the first start's light-or-dark question
 	bs      backstageState
 	tb      toolbar
 	tab     int              // the ribbon showing: tabHome, tabLayout or tabTable (pagelayout.go)
@@ -191,6 +192,7 @@ func Run(w *app.Window, cfg Config) error {
 	defer d.endRun(&closed) // recover.go: a normal close deletes the recovery copy, a crash keeps it
 	d.startAutoSave()
 	defer d.as.Saver.Close()
+	defer gui.WatchAppearance(w.Invalidate)() // redraw when it turns dark or light
 	if cfg.Recovered != nil {
 		d.openRecovered(*cfg.Recovered)
 	} else if cfg.Template != "" {
@@ -227,8 +229,10 @@ func Run(w *app.Window, cfg Config) error {
 			d.calls.Run()
 			d.takeResult()
 			gtx := gui.FrameContext(&ops, e) // less the on-screen keyboard
+			release := d.th.Frame()          // in the light or dark palette
 			d.layout(gtx)
 			gui.KeepKeyboard(gtx) // keys keep coming in the browser
+			release()
 			e.Frame(gtx.Ops)
 		}
 	}

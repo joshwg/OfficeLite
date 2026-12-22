@@ -74,7 +74,7 @@ func (e *Engine) drawPicture(ops *op.Ops, it *Item, x, base, s float64) bool {
 		p.LineTo(f32Pt(x+o.Width, base, s))
 		p.LineTo(f32Pt(x, base, s))
 		p.Close()
-		paint.FillShape(ops, c, clip.Stroke{Path: p.End(), Width: float32(max(lw*s, 1))}.Op())
+		paint.FillShape(ops, e.dc(c), clip.Stroke{Path: p.End(), Width: float32(max(lw*s, 1))}.Op())
 	}
 	return true
 }

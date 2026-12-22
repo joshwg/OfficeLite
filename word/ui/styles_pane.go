@@ -85,7 +85,7 @@ func (d *window) styleSample(st *model.Style, size float32) sampleFmt {
 	}
 	c := colors.HexOr(r.Color, gui.ChromeText)
 	if st.Hidden {
-		c = colors.Mix(c, colors.White, 0.4)
+		c = colors.Mix(c, gui.Surface, 0.4)
 	}
 	if size == 0 {
 		size = float32(min(max(r.Size, 9), 16))
@@ -168,7 +168,7 @@ func (d *window) stylesPaneLayout(gtx layout.Context) layout.Dimensions {
 	w := gtx.Dp(250)
 	h := gtx.Constraints.Max.Y
 	gtx.Constraints = layout.Exact(image.Pt(w, h))
-	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), colors.White)
+	gui.FillRect(gtx.Ops, image.Rect(0, 0, w, h), gui.Surface)
 	gui.VLine(gtx.Ops, 0, 0, h, 1, gui.ChromeLine)
 
 	text := func(b *widget.Clickable, s string, off bool) layout.FlexChild {

@@ -1153,9 +1153,10 @@
     });
   });
 
-  globalThis.officeweb = {
+  // Added to, not replaced: theme.js put officeweb.setAppearance there first.
+  globalThis.officeweb = Object.assign(globalThis.officeweb || {}, {
     openDialog: openDialog, saveDialog: saveDialog, confirm: confirmBox, alert: alertBox, openTab: openTab, openDataTab: openDataTab,
     // For the Files page's drag and drop (static/files.js).
     explorerLayout: explorerLayout, dragSource: dragSource, dropTarget: dropTarget,
-  };
+  });
 })();

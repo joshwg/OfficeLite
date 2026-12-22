@@ -61,6 +61,7 @@ func main() {
 		return
 	}
 
+	gui.OfferAppearance() // the first window asks for light or dark, if never chosen
 	fonts := gui.NewFontLibrary(gui.DefaultFontDirs()...)
 	// Quit on a Mac closes every window, each asking about its unsaved
 	// changes, rather than ending the program (quit_darwin.go).

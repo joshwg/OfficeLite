@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>{{.Title}} · OfficeLite</title>
+<!-- theme.js first: the page is drawn light or dark from the start. -->
+<script src="/static/theme.js" data-night-from="{{nightFrom}}" data-night-until="{{nightUntil}}" data-hours="{{nightHours}}" data-account="{{.Appearance.Mode}}" data-dark-page="{{.Appearance.DarkPage}}" data-dark-text="{{.Appearance.DarkText}}"></script>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body class="app-page">

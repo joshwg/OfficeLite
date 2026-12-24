@@ -45,6 +45,9 @@ type Document struct {
 	Fallbacks []string
 	// NoCompress leaves content streams uncompressed (for tests).
 	NoCompress bool
+	// Record keeps what is drawn on the pages for Page.Replay; set it
+	// before drawing.
+	Record bool
 	// Created is the creation date; zero means now.
 	Created time.Time
 
@@ -118,6 +121,8 @@ type Page struct {
 	alpha map[string]float64 // ExtGState name -> alpha
 	st    gstate
 	stack []gstate
+
+	recorded []func(Canvas) // with Document.Record
 }
 
 // num formats a coordinate compactly.
@@ -218,6 +223,7 @@ func (p *Page) FillRect(x, y, w, h float64, c color.NRGBA) {
 	}
 	p.setFill(c)
 	p.op(p.rect(x, y, w, h), "f")
+	p.record(func(cv Canvas) { cv.Fill(rectPath(x, y, w, h), c) })
 }
 
 // StrokeRect outlines a rectangle with a line of width lw. Nothing is
@@ -230,6 +236,7 @@ func (p *Page) StrokeRect(x, y, w, h, lw float64, c color.NRGBA) {
 	p.setStroke(c)
 	p.setLine(lw, nil)
 	p.op(p.rect(x, y, w, h), "S")
+	p.record(func(cv Canvas) { cv.Stroke(rectPath(x, y, w, h), lw, nil, false, c) })
 }
 
 // Line strokes a straight line of width lw, dashed when dash (on/off
@@ -241,6 +248,7 @@ func (p *Page) Line(x0, y0, x1, y1, lw float64, c color.NRGBA, dash ...float64) 
 	p.setStroke(c)
 	p.setLine(lw, dash)
 	p.op(num(x0), num(p.y(y0)), "m", num(x1), num(p.y(y1)), "l", "S")
+	p.record(func(cv Canvas) { cv.Stroke(linePath([]Point{{x0, y0}, {x1, y1}}, false), lw, dash, false, c) })
 }
 
 // Point is a point in top-down page coordinates.
@@ -266,6 +274,10 @@ func (p *Page) FillPolygon(pts []Point, c color.NRGBA) {
 	}
 	p.setFill(c)
 	p.op(p.path(pts), "h f")
+	if p.doc.Record {
+		path := linePath(pts, true)
+		p.record(func(cv Canvas) { cv.Fill(path, c) })
+	}
 }
 
 // StrokePolyline strokes the line through pts (closed: back to the
@@ -281,6 +293,10 @@ func (p *Page) StrokePolyline(pts []Point, closed bool, lw float64, c color.NRGB
 		end = "s"
 	}
 	p.op("1 j", p.path(pts), end, "0 j")
+	if p.doc.Record {
+		path := linePath(pts, closed)
+		p.record(func(cv Canvas) { cv.Stroke(path, lw, dash, true, c) })
+	}
 }
 
 // Save pushes the graphics state (Restore pops it); clips set in
@@ -288,6 +304,7 @@ func (p *Page) StrokePolyline(pts []Point, closed bool, lw float64, c color.NRGB
 func (p *Page) Save() {
 	p.stack = append(p.stack, p.st)
 	p.op("q")
+	p.record(Canvas.Save)
 }
 
 // Restore pops the graphics state.
@@ -298,11 +315,13 @@ func (p *Page) Restore() {
 	p.st = p.stack[len(p.stack)-1]
 	p.stack = p.stack[:len(p.stack)-1]
 	p.op("Q")
+	p.record(Canvas.Restore)
 }
 
 // ClipRect intersects the clip with a rectangle (until Restore).
 func (p *Page) ClipRect(x, y, w, h float64) {
 	p.op(p.rect(x, y, max(w, 0), max(h, 0)), "W n")
+	p.record(func(cv Canvas) { cv.ClipRect(x, y, max(w, 0), max(h, 0)) })
 }
 
 // Transform concatenates a matrix mapping (x, y) to
@@ -311,7 +330,12 @@ func (p *Page) Transform(a, b, c, d, e, f float64) {
 	// Conjugate with the flip y' = H - y.
 	H := p.H
 	p.op(num(a), num(-b), num(-c), num(d), num(e+c*H), num(H-f-d*H), "cm")
+	p.record(func(cv Canvas) { cv.Transform(a, b, c, d, e, f) })
 }
+
+// fakeBoldWidth is the stroke, in ems, around the glyphs of a face without
+// a bold style that makes them bold.
+const fakeBoldWidth = 0.03
 
 // Run is a piece of text drawn with DrawText.
 type Run struct {
@@ -340,6 +364,7 @@ func (p *Page) DrawText(r Run) float64 {
 		m      *member
 		x      float64
 		glyphs []uint16
+		xs     []float64 // where each glyph starts
 		adj    []float64 // TJ adjustment after each glyph (1/1000 em)
 	}
 	var segs []*seg
@@ -371,6 +396,7 @@ func (p *Page) DrawText(r Run) float64 {
 			m.descendants.used[g] = string(ch)
 		}
 		s.glyphs = append(s.glyphs, g)
+		s.xs = append(s.xs, x)
 		// Positive TJ numbers move left: the glyph's own advance minus
 		// the wanted one.
 		s.adj = append(s.adj, (w-adv)*1000/r.Size/hs)
@@ -385,11 +411,12 @@ func (p *Page) DrawText(r Run) float64 {
 		if !slices.Contains(p.fonts, e) {
 			p.fonts = append(p.fonts, e)
 		}
+		p.recordGlyphs(s.m, s.glyphs, s.xs, r.Y, r.Size, hs, r.Color)
 		synth := s.m.fakeBold
 		if synth {
 			p.Save()
 			p.setStroke(r.Color)
-			p.setLine(r.Size*0.03, nil)
+			p.setLine(r.Size*fakeBoldWidth, nil)
 		}
 		p.op("BT")
 		p.op("/"+e.name, num(r.Size), "Tf")

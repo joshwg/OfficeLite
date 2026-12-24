@@ -21,8 +21,9 @@ shared file handling, recovery, AutoSave and rendering behavior.
 OfficeLite is not a full replacement for Microsoft Excel or Word. It does not
 run VBA macros, open encrypted/password-protected documents, save to Apple's
 file formats, or read legacy Excel 95/Word 95 and older binary formats.
-Keynote files are unsupported. Printing is done by exporting to PDF and
-opening the PDF in the system viewer; PDF output currently uses Letter paper.
+Keynote files are unsupported. Printing uses the system's Print dialog on Windows; on a
+Mac and Linux it opens a PDF in the system viewer. Spreadsheets are laid out
+for Letter paper.
 See [Macros](#macros), the
 [ExcelLite limitations](./EXCEL.md#limitations-compared-with-excel) and
 [WordLite limitations](./WORD.md#limitations-compared-with-word) for details.
@@ -49,7 +50,8 @@ notice but no save warning, since the template keeps its macros.
 ```sh
 ./officelite.sh Samples/excel/Book1.xlsx a.xls   # build and open workbooks
 ./officelite.sh Samples/word/Word-Sample.docx   # open a document
-./officelite.sh                            # open a blank workbook
+./officelite.sh                            # choose WordLite or ExcelLite
+./officelite.sh --excel                    # open a blank workbook
 ./officelite.sh --word                     # open a blank document
 ./officelite.sh --excel notes.txt          # force a spreadsheet
 ./officelite.sh --linux file.csv           # native Linux build (needs GUI headers)
@@ -57,6 +59,10 @@ notice but no save warning, since the template keeps its macros.
 ./officelite.sh --app --install            # on a Mac: build OfficeLite.app and put it in Applications
 ./officelite.sh --build                    # build only
 ```
+
+Started without a file, OfficeLite shows a small window with a WordLite and
+an ExcelLite icon: click one, or press W or E, to start a blank document or
+workbook. Esc closes it.
 
 Under WSL, the default is `bin/OfficeLite.exe`; the Linux build needs CGO and
 X11/Wayland development headers. On macOS, the default is a native build for

@@ -40,6 +40,7 @@ type backstageState struct {
 	exportOpts [len(exportFormats)]widget.Clickable
 	pdfOpt     widget.Clickable
 	printBtn   widget.Clickable
+	viaPDFBtn  widget.Clickable
 	pdf        pdfState // PDF export (pdfexport.go)
 	info       infoCache
 	tmpl       templates.Lister // the user's templates, for the New page (template.go)

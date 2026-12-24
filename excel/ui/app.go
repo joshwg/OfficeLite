@@ -87,6 +87,7 @@ type App struct {
 	zoom     float32
 	loading  atomic.Bool // set by loader goroutines
 	saving   atomic.Bool // a Save As or export is writing
+	printing atomic.Bool // the Print dialog is open or its job on the way
 	errMsg   string
 	notice   string // transient status message (e.g. after F9)
 

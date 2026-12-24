@@ -97,7 +97,7 @@ const (
 
 // MacOpenFileWait is how long the program, started on a Mac with no file
 // named, waits for the system to hand it the file it was started for
-// before it opens an empty workbook. The file comes within the first few
+// before it shows the start window. The file comes within the first few
 // milliseconds; a person does not notice the wait.
 const MacOpenFileWait = 300 * time.Millisecond
 
@@ -106,6 +106,21 @@ const MacOpenFileWait = 300 * time.Millisecond
 // being written before it exits, so that exiting doesn't cut one short
 // but a stuck disk can't keep the process alive.
 const ExitFlushTimeout = 10 * time.Second
+
+// ---- gui: printing ----
+
+const (
+	// PrintMaxRanges is how many page ranges ("1-3, 5, 8-9") the Print
+	// dialog takes.
+	PrintMaxRanges = 32
+
+	// PrintExitTimeout is how long the program, once its last window
+	// closes, waits for documents still being sent to a printer.
+	PrintExitTimeout = 2 * time.Minute
+
+	// PrintFlushPoll is how often that wait looks whether they are done.
+	PrintFlushPoll = 50 * time.Millisecond
+)
 
 // ---- gui: lists and counts ----
 

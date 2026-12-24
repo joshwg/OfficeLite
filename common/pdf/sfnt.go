@@ -16,6 +16,8 @@ import (
 // just enough to embed it: the table directory, glyph advances, the
 // character map and the metrics a font descriptor needs.
 type face struct {
+	file       []byte // the font file, and which of its fonts this is
+	index      int
 	tables     map[string][]byte
 	cff        bool // PostScript (CFF) outlines rather than TrueType
 	unitsPerEm float64
@@ -39,6 +41,8 @@ type face struct {
 
 	mu       sync.Mutex // faces are shared between documents
 	glyphMap map[rune]uint16
+
+	shapes outlines // for Replay (canvas.go)
 }
 
 var be = binary.BigEndian
@@ -60,11 +64,12 @@ func parseFaces(b []byte) ([]*face, error) {
 		}
 	}
 	var out []*face
-	for _, off := range offsets {
+	for i, off := range offsets {
 		f, err := parseFace(b, off)
 		if err != nil {
 			return nil, err
 		}
+		f.file, f.index = b, i
 		out = append(out, f)
 	}
 	return out, nil

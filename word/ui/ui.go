@@ -123,6 +123,7 @@ type window struct {
 	nameEd   gui.TitleName // the title bar's name, renamed by a click before the first save
 	loading  atomic.Bool
 	saving   atomic.Bool
+	printing atomic.Bool // the Print dialog is open or its job on the way
 	// fontLoad: what is loading is only a new document's fonts (newBlank),
 	// which may be typed into meanwhile.
 	fontLoad   bool

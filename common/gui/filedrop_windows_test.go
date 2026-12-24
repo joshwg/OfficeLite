@@ -13,11 +13,8 @@ import (
 )
 
 var (
-	kernel32       = syscall.NewLazyDLL("kernel32.dll")
-	globalAlloc    = kernel32.NewProc("GlobalAlloc")
-	globalLock     = kernel32.NewProc("GlobalLock")
-	globalUnlock   = kernel32.NewProc("GlobalUnlock")
-	moveMemory     = kernel32.NewProc("RtlMoveMemory")
+	globalAlloc    = kernelDLL.NewProc("GlobalAlloc")
+	moveMemory     = kernelDLL.NewProc("RtlMoveMemory")
 	createWindowEx = user32.NewProc("CreateWindowExW")
 	destroyWindow  = user32.NewProc("DestroyWindow")
 	sendMessage    = user32.NewProc("SendMessageW")

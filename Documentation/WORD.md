@@ -48,8 +48,8 @@ headings with their page numbers. The Insert menu supports tables (grid
 picker or Insert Table…, insert/delete rows and columns, Tab between cells),
 pictures (shown, selectable, resizable by their handles, saved in `.docx`;
 see Pictures below), hyperlinks (Ctrl+K; Ctrl+click opens), symbols, date & time, and page/line
-breaks. File > Export > PDF writes the pages as laid out; File > Print goes
-through a PDF. Comments are shown and edited in the Comments pane, and
+breaks. File > Export > PDF writes the pages as laid out; File > Print prints
+them (on a Mac and Linux, through a PDF). Comments are shown and edited in the Comments pane, and
 tracked changes are shown as markup and can be made, accepted and rejected
 (see [Review menu](#review-menu)). Other fields show their last result. Windows
 Metafile (WMF) pictures and Mac QuickDraw (PICT) pictures are drawn as their
@@ -314,7 +314,7 @@ page goes dark with light text, on screen only). AutoRecover periodically keeps 
 changes. The title-bar AutoSave switch saves `.docx` files a few seconds
 after edits; it is off by default and has no version history. **Save**
 writes in the current format when possible, while **Save As** chooses
-`.docx`, `.doc`, `.dotx`, `.dot` or `.txt`. **Print** opens a PDF for printing, and **Export**
+`.docx`, `.doc`, `.dotx`, `.dot` or `.txt`. **Print** prints the document, and **Export**
 writes text, legacy Word format or PDF. **Close** closes the window.
 
 ### Templates

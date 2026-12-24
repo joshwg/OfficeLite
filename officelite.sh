@@ -9,6 +9,8 @@
 #   ./officelite.sh --build                                build only, for this machine
 #   ./officelite.sh --help                                 show this help
 #
+# Without a file, a small window asks which to start: WordLite or ExcelLite.
+#
 # Only the first option picks the build; the rest go to the app:
 #   --excel   open the files as spreadsheets; with none, a blank workbook
 #   --word    open the files as documents; with none, a blank document

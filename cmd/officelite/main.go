@@ -6,6 +6,8 @@
 // Finder or dropped on its icon (files_darwin.go).
 // A Word template (.dotx, .dot) starts a new document based on it, as
 // double-clicking one in Explorer does in Word; --edit opens it instead.
+// Started without a file, it asks which app to start (chooser.go), unless
+// --excel or --word says.
 //
 //	officelite [--excel | --word] [--edit] [file ...]
 //	officelite --version
@@ -35,8 +37,8 @@ import (
 )
 
 // main parses the flags, offers any crashed session's copies for recovery,
-// opens a window per file (or one blank one) and runs until the last
-// window closes.
+// opens a window per file (or, without one, the start window or the blank
+// one asked for) and runs until the last window closes.
 func main() {
 	excel := flag.Bool("excel", false, "open files as spreadsheets; with no files, start a blank workbook")
 	word := flag.Bool("word", false, "open files as documents; with no files, start a blank document")
@@ -87,6 +89,7 @@ func main() {
 	start := func(kind doctype.Kind, path, template string, rec *autorecover.Entry, data []byte) {
 		started.Add(1)
 		windows.Add(1)
+		closeChooser() // after the Add, so that the program does not end
 		go func() {
 			defer windows.Done()
 			pages.opened(kind)
@@ -172,11 +175,11 @@ func main() {
 		open(kind, path)
 	}
 	if flag.NArg() == 0 {
-		kind := doctype.Spreadsheet
-		if forced == doctype.Document {
-			kind = doctype.Document
-		}
 		if data := localFile(); data != nil {
+			kind := doctype.Spreadsheet
+			if forced == doctype.Document {
+				kind = doctype.Document
+			}
 			start(kind, "", "", nil, data) // a file from another tab
 		} else {
 			// Unless the system is about to hand over the file the
@@ -186,8 +189,21 @@ func main() {
 			recoveryLater = true
 			blankUnlessFile(func(file bool) {
 				defer windows.Done()
+				if !file && forced == doctype.Unknown {
+					// Ask which app; recovery waits for the answer.
+					windows.Add(1)
+					go func() {
+						defer windows.Done()
+						w := new(app.Window)
+						ws := openWindows.add(w)
+						defer ws.remove(w)
+						runChooser(w, fonts, func(kind doctype.Kind) { open(kind, "") })
+						offerRecovery()
+					}()
+					return
+				}
 				if !file {
-					open(kind, "")
+					open(forced, "")
 				}
 				offerRecovery() // a window is up, the blank one or the handed file's
 			})
@@ -216,6 +232,7 @@ func main() {
 	// no window and the program ends here.
 	go func() {
 		windows.Wait()
+		gui.FlushPrints(limits.PrintExitTimeout)   // documents on their way to a printer
 		autorecover.Flush(limits.ExitFlushTimeout) // the closed windows' copies deleted
 		autosave.Flush(limits.ExitFlushTimeout)    // and their AutoSaves written
 		os.Exit(0)

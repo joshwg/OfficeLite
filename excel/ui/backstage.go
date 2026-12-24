@@ -46,6 +46,7 @@ type backstageState struct {
 	exportOpts [2]widget.Clickable
 	pdfOpt     widget.Clickable
 	printBtn   widget.Clickable
+	viaPDFBtn  widget.Clickable
 	pdf        pdfState // PDF export and Print via PDF (pdfexport.go)
 	info       infoCache
 }

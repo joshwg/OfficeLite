@@ -27,9 +27,13 @@ File opens a full-window page, as in Excel, with a side menu:
   all sheets, or CSV or tab-delimited text (values of the active sheet); the
   saved file becomes the window's document. Before saving in a format that
   can't hold everything, a prompt lists what would be lost (once per file)
-- **Print**: Print via PDF — the sheet (or workbook, or document) is written
-  to a temporary PDF and opened in the default PDF viewer to print from
-  there; direct printing isn't available yet
+- **Print**: on Windows, **Print…** opens the system's Print dialog
+  (printer, its preferences, page ranges, copies) and prints the pages as the
+  PDF export lays them out: the paper turns with each page's orientation, and
+  a page larger than the paper is scaled down to fit. **Print via PDF** writes
+  the sheet (or workbook, or document) to a temporary PDF and opens it in the
+  default PDF viewer to print from there; on a Mac and Linux it is the only
+  way
 - **Export**: CSV or tab-delimited copy of the active sheet, or **PDF**: the
   active sheet or the entire workbook as Excel prints it (used range, Letter
   pages down then across, Excel's normal margins, column widths, row heights,

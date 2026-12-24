@@ -10,6 +10,9 @@
 // with a single-line W and an amber one ruled in cells with an X, and a
 // white feather across them for "lite". Below 32 pixels the feather and
 // the cell lines are left out; they would only blur the letters.
+//
+// With -apps it also writes each app's own icon, its page alone
+// (wordlite.png and excellite.png), for the start window (gui.Chooser).
 package main
 
 import (
@@ -27,11 +30,17 @@ import (
 // sizes are the images in the .ico and the resource, smallest first.
 var sizes = []int{16, 20, 24, 32, 40, 48, 64, 256}
 
-// main draws the icon at every size and writes the PNG, .ico and .syso
-// to the -o directory, and the preview if asked for.
+// appIconSize is the size of the apps' own icons: enough for the start
+// window at 200% display scaling.
+const appIconSize = 256
+
+// main draws the icon at every size and writes the PNG, .ico, .icns and
+// .syso to the -o directory, and the apps' icons and the preview if asked
+// for.
 func main() {
 	dir := flag.String("o", ".", "output directory")
 	preview := flag.String("preview", "", "also write a PNG of every size on light and dark backgrounds")
+	apps := flag.String("apps", "", "also write the apps' own icons to this directory")
 	flag.Parse()
 
 	var images []*image.RGBA
@@ -40,6 +49,9 @@ func main() {
 	}
 	if *preview != "" {
 		writePreview(*preview, images)
+	}
+	if *apps != "" {
+		writeAppIcons(*apps)
 	}
 	var big bytes.Buffer
 	if err := png.Encode(&big, images[len(images)-1]); err != nil {
@@ -64,6 +76,19 @@ func main() {
 		"rsrc_windows_amd64.syso": syso,
 	} {
 		if err := os.WriteFile(filepath.Join(*dir, name), data, 0o644); err != nil {
+			log.Fatal(err)
+		}
+	}
+}
+
+// writeAppIcons writes wordlite.png and excellite.png to dir.
+func writeAppIcons(dir string) {
+	for name, excel := range map[string]bool{"wordlite.png": false, "excellite.png": true} {
+		var b bytes.Buffer
+		if err := png.Encode(&b, DrawApp(appIconSize, excel)); err != nil {
+			log.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), b.Bytes(), 0o644); err != nil {
 			log.Fatal(err)
 		}
 	}

@@ -1,4 +1,4 @@
-// pdfexport.go builds the workbook's PDF and lays out the backstage Export and Print pages' PDF settings.
+// pdfexport.go builds the workbook's pages for PDF export and printing, and lays out the backstage Export and Print pages' settings.
 
 package ui
 
@@ -41,15 +41,16 @@ func (a *App) pdfSheets() []int {
 	return out
 }
 
-// buildPDF renders the sheets to a PDF in memory. It runs on the UI
-// goroutine, so the workbook can't change meanwhile.
-func (a *App) buildPDF() (b []byte, pages int, err error) {
+// buildPages renders the sheets as pages, with record for printing. It runs
+// on the UI goroutine, so the workbook can't change meanwhile.
+func (a *App) buildPages(record bool) (d *pdf.Document, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("internal error: %v", r)
 		}
 	}()
-	d := pdf.New()
+	d = pdf.New()
+	d.Record = record
 	d.Title = a.baseName()
 	d.Producer = version.String()
 	d.Fonts, d.Fallbacks = a.fonts, gui.FallbackFamilies
@@ -62,6 +63,15 @@ func (a *App) buildPDF() (b []byte, pages int, err error) {
 		o.DigitWidth = render.DigitWidth(a.shaper, a.wb.Styles[0].Font)
 	}
 	if err := render.ExportPDF(d, a.wb, o); err != nil {
+		return nil, err
+	}
+	return d, nil
+}
+
+// buildPDF renders the sheets to a PDF in memory.
+func (a *App) buildPDF() (b []byte, pages int, err error) {
+	d, err := a.buildPages(false)
+	if err != nil {
 		return nil, 0, err
 	}
 	var buf bytes.Buffer
@@ -83,6 +93,15 @@ func (a *App) exportPDF() {
 	gui.SavePDF(gui.PDFSave{Name: a.baseName(), Files: &a.files, Create: a.expl.CreateFile,
 		Declined: explorer.ErrUserDecline, Calls: a.calls, Busy: &a.saving, Build: a.buildPDF,
 		Open: !a.bs.pdf.noOpen, Report: a.pdfDone})
+}
+
+// print asks for the printer, pages and copies and prints the sheets.
+func (a *App) print() {
+	if a.ed.active && !a.commitEdit(0, 0) {
+		return
+	}
+	gui.Print(gui.PrintJob{Name: a.baseName(), Files: &a.files, Calls: a.calls, Busy: &a.printing,
+		Build: func() (*pdf.Document, error) { return a.buildPages(true) }, Report: a.pdfDone})
 }
 
 // printViaPDF opens the PDF in the default PDF viewer, to be printed from
@@ -157,21 +176,20 @@ func (a *App) pdfExportRows() []layout.Widget {
 	return rows
 }
 
-// printPageRows is the Print page: printing goes through the PDF viewer.
+// printPageRows is the Print page: Print… opens the system's Print dialog
+// where OfficeLite can print; elsewhere printing goes through the PDF
+// viewer.
 func (a *App) printPageRows() []layout.Widget {
 	th, bs := a.ui, &a.bs
 	for bs.printBtn.Clicked(a.gtx) {
+		a.print()
+	}
+	for bs.viaPDFBtn.Clicked(a.gtx) {
 		a.printViaPDF()
 	}
-	rows := []layout.Widget{
-		th.Paragraph("Direct printing isn't available in "+version.String()+" yet. "+
-			"Print via PDF opens the sheet as a PDF in your default PDF viewer; print it from there.", gui.MutedText),
-		th.Heading("Settings"),
-	}
+	rows := []layout.Widget{th.PrintHelp("sheet"), th.Heading("Settings")}
 	rows = append(rows, a.pdfOptionRows(false)...)
-	rows = append(rows, layout.Spacer{Height: 16}.Layout, func(gtx layout.Context) layout.Dimensions {
-		return th.Button(gtx, &bs.printBtn, "Print via PDF")
-	})
+	rows = append(rows, layout.Spacer{Height: 16}.Layout, th.PrintButtons(&bs.printBtn, &bs.viaPDFBtn, a.printing.Load()))
 	if a.errMsg != "" {
 		rows = append(rows, layout.Spacer{Height: 12}.Layout, th.Paragraph(a.errMsg, gui.ErrorText))
 	}

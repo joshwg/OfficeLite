@@ -23,7 +23,7 @@ window, unless a dialog is open or the File page is showing.
 | Ctrl+F12 | Open file dialog |
 | Ctrl+S | Save |
 | F12 | File page, Save As |
-| Ctrl+P | File page, Print (export to PDF) |
+| Ctrl+P | File page, Print |
 | Ctrl+W | Close the window (asks about unsaved changes) |
 | Esc | Close the topmost menu, drop-down, dialog or the File page; then cancel whatever is in progress (see each app) |
 

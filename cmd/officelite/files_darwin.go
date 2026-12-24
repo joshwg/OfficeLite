@@ -27,8 +27,8 @@ var handed struct {
 // blankUnlessFile calls decide once: with true as soon as the system
 // hands over a file, or with false if none has come after a moment. A
 // program started for a file gets it just after it starts, and should not
-// open an empty workbook beside it; one started by itself opens the empty
-// workbook a moment later than it used to.
+// show the start window beside it; one started by itself shows the start
+// window after that moment.
 func blankUnlessFile(decide func(file bool)) {
 	handed.Lock()
 	handed.decide = decide

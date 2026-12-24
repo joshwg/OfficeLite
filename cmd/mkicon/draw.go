@@ -119,15 +119,7 @@ func Draw(size int) *image.RGBA {
 	c.erase(xPage.inset(-max(5, 1/c.scale)))
 	xPage.draw(c, amber, paleAmber, edge)
 	if size >= 32 {
-		// Faint cell lines make it a spreadsheet.
-		var grid [][]pt
-		for x := xPage.x0 + 46; x < xPage.x1-10; x += 46 {
-			grid = append(grid, []pt{{x - 1, xPage.y0 + edge}, {x + 1, xPage.y0 + edge}, {x + 1, xPage.y1 - edge}, {x - 1, xPage.y1 - edge}})
-		}
-		for y := xPage.y0 + 40; y < xPage.y1-10; y += 40 {
-			grid = append(grid, []pt{{xPage.x0 + edge, y - 1}, {xPage.x1 - edge, y - 1}, {xPage.x1 - edge, y + 1}, {xPage.x0 + edge, y + 1}})
-		}
-		c.fill(gridLine, grid...)
+		xPage.grid(c, edge)
 	}
 	c.fill(amber, letterX(pt{xPage.x0 + 76, xPage.y0 + 92}, weight)...)
 
@@ -144,6 +136,25 @@ func Draw(size int) *image.RGBA {
 		if detail {
 			c.fill(featherInk, rachis())
 		}
+	}
+	return c.img
+}
+
+// DrawApp renders one app's icon at size×size pixels: WordLite's violet
+// page with its W or, with excel, ExcelLite's amber one with its X, drawn
+// as in the program icon but alone, filling the image.
+func DrawApp(size int, excel bool) *image.RGBA {
+	const design = 176 // a page and its margins, in the program icon's units
+	c := &canvas{img: image.NewRGBA(image.Rect(0, 0, size, size)), scale: float64(size) / design}
+	p := page{18, 8, 158, 168, 34}
+	const edge, weight = 8, 15
+	if excel {
+		p.draw(c, amber, paleAmber, edge)
+		p.grid(c, edge)
+		c.fill(amber, letterX(pt{88, 94}, weight)...)
+	} else {
+		p.draw(c, violet, paleViolet, edge)
+		c.fill(violet, letterW(pt{88, 94}, weight)...)
 	}
 	return c.img
 }
@@ -166,6 +177,19 @@ func (p page) draw(c *canvas, ink, paper color.NRGBA, edge float64) {
 	c.fill(ink, p.inset(0))
 	c.fill(paper, p.inset(edge))
 	c.fill(ink, []pt{{p.x1 - p.fold, p.y0}, {p.x1 - p.fold, p.y0 + p.fold}, {p.x1, p.y0 + p.fold}})
+}
+
+// grid rules faint cell lines on the page, inside its edge, which make it
+// a spreadsheet.
+func (p page) grid(c *canvas, edge float64) {
+	var lines [][]pt
+	for x := p.x0 + 46; x < p.x1-10; x += 46 {
+		lines = append(lines, []pt{{x - 1, p.y0 + edge}, {x + 1, p.y0 + edge}, {x + 1, p.y1 - edge}, {x - 1, p.y1 - edge}})
+	}
+	for y := p.y0 + 40; y < p.y1-10; y += 40 {
+		lines = append(lines, []pt{{p.x0 + edge, y - 1}, {p.x1 - edge, y - 1}, {p.x1 - edge, y + 1}, {p.x0 + edge, y + 1}})
+	}
+	c.fill(gridLine, lines...)
 }
 
 // line is a stroke of weight w from a to b with round ends, so strokes

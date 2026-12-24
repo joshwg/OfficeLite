@@ -31,13 +31,18 @@ type imageObj struct {
 // useImage adds im to the page's resources and draws it into the
 // top-down rectangle.
 func (p *Page) useImage(im *imageObj, x, y, w, h float64) {
+	p.record(func(c Canvas) {
+		if img := im.decoded(); img != nil {
+			c.Image(img, x, y, w, h)
+		}
+	})
 	if !slices.Contains(p.imgs, im) {
 		p.imgs = append(p.imgs, im)
 	}
-	p.Save()
+	p.op("q")
 	p.op(num(w), "0 0", num(h), num(x), num(p.y(y+h)), "cm")
 	p.op("/"+im.name, "Do")
-	p.Restore()
+	p.op("Q")
 }
 
 // addImage names im (Im1, Im2, …) and adds it to the document.

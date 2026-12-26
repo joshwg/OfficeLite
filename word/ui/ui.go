@@ -139,23 +139,24 @@ type window struct {
 	lossy          gui.Dialog // what a save loses (.doc, macros); the macro notice
 	lossyGo        func()     // the save waiting for the lossy dialog
 
-	menu    gui.MenuBar
-	back    gui.Backstage
-	look    gui.AppearancePrompt // the first start's light-or-dark question
-	bs      backstageState
-	tb      toolbar
-	tab     int              // the ribbon showing: tabHome, tabLayout or tabTable (pagelayout.go)
-	fold    gui.RibbonFold   // the ribbon folded away in a small window
-	lay     layoutTab        // the Layout ribbon
-	tbl     tableTab         // the contextual Table ribbon (tablelayout.go)
-	psetup  pageSetupDialog  // pagesetupdlg.go
-	tprops  tablePropsDialog // tableprops.go
-	bdr     bordersDialog    // bordersdlg.go
-	v       docView
-	dlg     styleDialog
-	ins     insertState // Insert menu dialogs, pictures and links (insert.go)
-	results chan loadResult
-	calls   *gui.CallQueue
+	menu     gui.MenuBar
+	back     gui.Backstage
+	look     gui.AppearancePrompt // the first start's light-or-dark question
+	askModel gui.ModelPrompt      // then whether to download the grammar model
+	bs       backstageState
+	tb       toolbar
+	tab      int              // the ribbon showing: tabHome, tabLayout or tabTable (pagelayout.go)
+	fold     gui.RibbonFold   // the ribbon folded away in a small window
+	lay      layoutTab        // the Layout ribbon
+	tbl      tableTab         // the contextual Table ribbon (tablelayout.go)
+	psetup   pageSetupDialog  // pagesetupdlg.go
+	tprops   tablePropsDialog // tableprops.go
+	bdr      bordersDialog    // bordersdlg.go
+	v        docView
+	dlg      styleDialog
+	ins      insertState // Insert menu dialogs, pictures and links (insert.go)
+	results  chan loadResult
+	calls    *gui.CallQueue
 
 	clip     *model.Fragment // last copied content, for pasting with formatting
 	clipText string          // its plain text, to recognize it on the clipboard

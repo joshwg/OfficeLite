@@ -5,13 +5,16 @@
 package gui
 
 import (
+	"fmt"
 	"image"
 	"log"
+	"slices"
 	"strconv"
 
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/unit"
+	"gioui.org/widget"
 
 	"officelite/common/proof"
 	"officelite/common/proof/grammar"
@@ -20,6 +23,8 @@ import (
 // proofingDrops are the Proofing settings' drop-downs, in row order.
 type proofingDrops struct {
 	spelling, lang, upper, digits, addresses, grammar, rules DropDown
+	// the grammar model's buttons (modelRow)
+	modelGet, modelStop, modelRemove widget.Clickable
 }
 
 // ProofingRows are the Info page's Proofing settings.
@@ -69,7 +74,7 @@ func (b *Backstage) ProofingRows(th *Theme) []layout.Widget {
 	// The grammar rules turned off with "Don't Check This Rule":
 	// choosing one turns it on again.
 	var off []*grammar.Rule
-	for _, r := range grammar.Rules() {
+	for _, r := range slices.Concat(grammar.Rules(), proof.ModelRules()) {
 		if proof.RuleOff(r.Name) {
 			off = append(off, r)
 		}
@@ -113,7 +118,57 @@ func (b *Backstage) ProofingRows(th *Theme) []layout.Widget {
 			func(i int) { set(func(s *proof.Settings) { s.Grammar = i == 1 }) }),
 		gap,
 		rulesRow,
+		b.modelRow(th, cur.Grammar),
 		th.Paragraph("Misspelled words get a red wavy underline and grammar mistakes a blue double one; right-click one for corrections. "+
 			"Words you add are kept "+proof.DictionaryPlace()+".", MutedText),
+	}
+}
+
+// modelRow is the grammar model's part of the Proofing settings: what
+// it is and whether it is in use, with a button to download it (and see
+// how far that has got, or stop it) or to remove it. Nothing on a system
+// it does not run on.
+func (b *Backstage) modelRow(th *Theme, grammarOn bool) layout.Widget {
+	if proof.ModelDownloadSize() == 0 && !proof.ModelInstalled() {
+		return layout.Spacer{}.Layout
+	}
+	m := &b.proofing
+	status := proof.ModelStatus()
+	if !grammarOn {
+		status += " (grammar checking is off)"
+	}
+	text, label, btn := "", "", (*widget.Clickable)(nil)
+	switch {
+	case proof.ModelDownloading():
+		text, label, btn = "Grammar model: "+status+".", "Stop", &m.modelStop
+	case proof.ModelInstalled():
+		text, label, btn = "Grammar model (preview): "+status+". Its marks say (model) in the right-click menu.", "Remove", &m.modelRemove
+	default:
+		text = ModelAbout()
+		if status != "not installed" {
+			text += " Last time: " + status + "."
+		}
+		label, btn = fmt.Sprintf("Download (%.0f MB)", float64(proof.ModelDownloadSize())/1e6), &m.modelGet
+	}
+	return func(gtx layout.Context) layout.Dimensions {
+		switch {
+		case m.modelGet.Clicked(gtx):
+			proof.StartModelDownload()
+		case m.modelStop.Clicked(gtx):
+			proof.CancelModelDownload()
+		case m.modelRemove.Clicked(gtx):
+			proof.Async(func() {
+				if err := proof.RemoveModel(); err != nil {
+					log.Printf("remove the grammar model: %v", err)
+				}
+				proof.Changed()
+			})
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(th.Paragraph(text, MutedText)),
+			layout.Rigid(layout.Spacer{Height: 4}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Button(gtx, btn, label) }),
+			layout.Rigid(layout.Spacer{Height: 8}.Layout),
+		)
 	}
 }

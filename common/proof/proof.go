@@ -21,6 +21,7 @@ package proof
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"unicode"
@@ -108,6 +109,9 @@ type Checker struct {
 	opts    Options
 	speller *spell.Speller
 	grammar *grammar.Checker // nil unless opts.Grammar
+	// modelOff are the grammar model's kinds turned off ("model:" and
+	// the kind, as in opts.RulesOff).
+	modelOff map[string]bool
 
 	mu      sync.RWMutex
 	ignored map[string]struct{} // IgnoreAll words, until the Checker is dropped
@@ -134,6 +138,12 @@ func NewChecker(opts Options, user *spell.UserDict) (*Checker, error) {
 	if opts.Grammar {
 		if c.grammar, err = grammar.New(strings.Split(opts.RulesOff, ",")); err != nil {
 			return nil, err
+		}
+		c.modelOff = map[string]bool{}
+		for _, name := range strings.Split(opts.RulesOff, ",") {
+			if strings.HasPrefix(name, "model:") {
+				c.modelOff[name] = true
+			}
 		}
 	}
 	return c, nil
@@ -175,6 +185,10 @@ func (c *Checker) Check(s string) []Issue {
 	// touches a misspelled word is left out, since the word may not be
 	// what the rule took it for.
 	found := c.grammar.Check(s)
+	if extra := c.modelIssues(s, found); len(extra) > 0 {
+		found = append(found, extra...)
+		sort.SliceStable(found, func(i, j int) bool { return found[i].Start < found[j].Start })
+	}
 	if len(found) == 0 {
 		return issues
 	}

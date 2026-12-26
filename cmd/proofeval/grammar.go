@@ -36,7 +36,7 @@ type GrammarClean struct {
 	WordsPerS float64        `json:"words_per_second"`
 }
 
-func scoreGrammar(c *grammar.Checker, files []string, show int) []GrammarClean {
+func scoreGrammar(c checker, files []string, show int) []GrammarClean {
 	if show <= 0 {
 		show = 5
 	}
@@ -103,7 +103,7 @@ func scoreGrammar(c *grammar.Checker, files []string, show int) []GrammarClean {
 // scoreGood counts the sentences of a file of correct sentences that the
 // rules mark, by rule. A line may be "rule@@sentence", the rule being the
 // one the sentence was written to tempt.
-func scoreGood(c *grammar.Checker, file string, show int) {
+func scoreGood(c checker, file string, show int) {
 	data, err := os.ReadFile(file)
 	if err != nil {
 		log.Fatal(err)
@@ -159,7 +159,7 @@ func scoreGood(c *grammar.Checker, file string, show int) {
 // was written, left so by one of the people though others corrected it,
 // is not counted: against it every correction, right or wrong, takes the
 // sentence further.
-func scoreCorrections(c *grammar.Checker, src string, refFiles []string, show int) {
+func scoreCorrections(c checker, src string, refFiles []string, show int) {
 	read := func(file string) []string {
 		data, err := os.ReadFile(file)
 		if err != nil {

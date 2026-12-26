@@ -246,6 +246,7 @@ func (d *window) layout(gtx layout.Context) {
 	d.lockLayout(gtx)            // lock.go
 	d.th.Spell.Layout(gtx, d.th) // the text boxes' spelling menu, over everything
 	d.look.Layout(gtx, d.th)     // the first start's light-or-dark question, over all
+	d.askModel.Layout(gtx, d.th) // then whether to download the grammar model
 	d.updateTitle()
 }
 

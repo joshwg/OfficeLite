@@ -18,6 +18,7 @@ alternative text). Text prediction is planned behind the same interface.
 - [How good it is](#how-good-it-is)
 - [Rebuilding the dictionary](#rebuilding-the-dictionary)
 - [Grammar rules](#grammar-rules)
+- [Grammar model (preview)](#grammar-model-preview)
 - [Limitations](#limitations)
 
 ## In WordLite
@@ -408,8 +409,8 @@ Some choices follow from wanting to be right:
 They catch a small part of what a writer gets wrong: the learners'
 sentences have two or three mistakes each, and the rules speak up in one
 sentence in twelve. Mistakes that need the sense of the sentence, such as
-a wrong tense or a missing word, are for the model planned as an optional
-download, not for rules.
+a wrong tense or a missing word, are for the
+[grammar model](#grammar-model-preview), not for rules.
 
 Checking costs about 40 microseconds for a paragraph of 50 words.
 
@@ -435,6 +436,134 @@ treebank reached 95% and was tried in its place: it changed none of the
 rules' results on the three measures above, would have put a file under
 another licence (CC BY-SA) into the repository, and was taken out again.
 Rules that lean on parts of speech more than these do would want it back.
+
+## Grammar model (preview)
+
+The rules catch about one sentence in twelve that a writer gets wrong.
+The grammar model finds much of the rest: a missing or extra word, the
+wrong preposition, a noun or verb that does not agree, a word confused
+with another. It is a small open language model (Qwen3.5-0.8B, Apache-2.0)
+that reads each sentence and writes it back corrected; the differences
+are its marks. It is a preview, and it is optional: it runs only after
+you agree to download it.
+
+### What it does
+
+With the model in use, its marks join the rules': the same blue double
+underline, and the same right-click menu, whose title says **Grammar
+(model)**. Pointing at it says how sure the model is. A correction that
+puts in or takes out a word covers the word before it, so the underline
+sits on a word and the correction is what the words become: `want buy`
+offers `want to`. Don't Check This Rule turns the model's marks off, and
+File ▸ Info lists them with the rules to turn back on. File ▸ Info also
+says whether the model is in use and how long it takes a sentence.
+
+Where a rule and the model mark the same words, the rule's mark is shown.
+The model never marks a misspelled word (that is the speller's), only
+capitals (the rules'), or punctuation alone.
+
+A language model will also "improve" a sentence that is right, or change
+what it says. So a mark is shown only when the change is small and is
+not a change of content: what it puts in must be a small word (the, to,
+of), it takes out at most two small words, and a word it puts in place of
+another must be a spelling of that word (relies for reliant, their for
+there), never a different word (it may not turn the hippocampus into the
+pituitary gland). And the model must want the change: its confidence is
+how much more likely it finds the sentence with the change than without
+it, judged alone and with its other changes made, and a mark needs 0.80.
+
+The model takes about a third of a second a sentence, too long to wait
+for while a page is drawn. So a page is drawn at once with the rules'
+marks and the model's follow: a sentence you have just written in a second
+or two, a new screenful of text in ten or twenty seconds. It reads only
+what is on screen, newest first, and keeps what it found for each sentence,
+so an edit costs one sentence.
+
+### How good it is
+
+Scored the way the rules are, through the program's own path (the 4-bit
+model the app runs):
+
+| Measure | Rules alone | Rules and model |
+|---|---|---|
+| Learners' essays (JFLEG test): fixes that agree with a person's / that make the sentence worse | 57 / 3 | 101 / 4 |
+| Correct sentences written to tempt a checker, marked (by the rules alone; by the model alone) | 2.0% | 3.6% |
+| Published papers, 109,000 words never trained on: real mistakes marked / poor fixes / false alarms (the model's marks) | | 19 / 1 / 2 |
+
+The model was chosen from several openly licensed ones, against our own
+grammar tagger as well: at the same number of false alarms on clean prose
+it finds as many or more real mistakes than any of them, and a larger one
+(Phi-4-mini, MIT) did no better in 4-bit. The pack is 535 MB; with it in
+use the program takes about 1.2 GB of memory.
+
+### Getting it
+
+The first time OfficeLite starts (after the light or dark question) it
+asks whether to download the model: 556 MB, once. **Download** fetches it
+in the background, and the model starts checking as soon as it arrives,
+with no restart. **No thanks** is remembered; the Info page's Proofing
+section has the same Download button for later, shows how far a download
+has got (with Stop: the next download goes on from there), and has
+Remove once the model is in.
+
+What is downloaded, each file checked against its SHA-256 before it is
+used, and from where its makers publish it:
+
+- the model, Qwen3.5-0.8B in 4-bit as converted by Unsloth (533 MB), from
+  Hugging Face, at one fixed revision;
+- the llama.cpp libraries for the computer (13 to 26 MB), from llama.cpp's
+  release b12977 on GitHub: the CPU build for Windows and Linux, the Metal
+  build for a Mac.
+
+It goes in `grammar-model` in OfficeLite's data folder: on Linux
+`~/.local/share/OfficeLite`, on a Mac `~/Library/Application Support/OfficeLite`,
+on Windows `%LocalAppData%\OfficeLite`. Downloading is the only time
+proofing uses the network, and nothing you write is sent anywhere: the
+model runs on the computer. `OFFICELITE_GRAMMAR_MODEL` set to a folder uses
+the pack there instead, and no question is asked.
+
+On Windows the llama.cpp libraries need Microsoft's Visual C++ runtime,
+version 14.40 or newer. An older one does not fail cleanly: the program
+dies inside llama.cpp on its first call. So OfficeLite reads the version
+of `msvcp140.dll` in the system folder before loading anything, and if
+it is missing or too old the Info page says the model could not be
+loaded and why (install the latest Visual C++ Redistributable from
+Microsoft and restart). A Windows 11 machine with runtime 14.30 (2021)
+was seen to need this. On Linux they need `libffi.so.8`, which current
+distributions have; without it the same.
+
+The library that calls into llama.cpp (`github.com/jupiterrider/ffi`,
+through `github.com/hybridgroup/yzma`) loads libffi when a program starts
+and stops it if there is none, whether the model is used or not.
+OfficeLite carries a copy changed to load it on first use instead
+(`third_party/ffi`, see `OFFICELITE.md` there), so a computer without it
+starts as before.
+
+### In the code
+
+- `common/proof/llm`: the prompt, the rewrite, the word alignment, the
+  kinds, the guard and the confidence.
+- `common/proof/modelpack`: what the pack is made of, pinned by size and
+  SHA-256, and its small files (prompt, threshold, licences), written from
+  the program at every start, so a new threshold needs no download.
+- `common/proof/download.go`: the download, resumed where it stopped,
+  checked, unpacked and renamed into place, with a record of the versions
+  in; a program that names other versions downloads only those.
+- `common/proof/engine`: llama.cpp through yzma: generation with the
+  prompt's start cached (a recurrent model's state is
+  saved and put back instead), and log-probabilities of a given answer.
+  `lm_test.go` checks that a cached prompt gives the same answer every time
+  when `LLM_PACK` names a pack.
+- `common/proof/model.go`: the pack, the queue, the cache and the merge
+  with the rules; `proof.OnModelResults` is how the windows learn there is
+  more to draw.
+- `OFFICELITE_LIVE=1 go test ./common/proof -run Live -v` downloads the
+  model into a temporary folder and runs it: the first-run check for a new
+  computer.
+- `go run ./cmd/proofeval -grammar -llm PACK -with-rules ...`
+  scores the model the way the table above was made; `-model-edits-out`
+  writes every edit with its confidence, and `-llm-lib` with `-gpu-layers`
+  runs it on a GPU build of llama.cpp to score faster.
 
 ## Limitations
 

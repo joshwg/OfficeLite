@@ -118,6 +118,16 @@ func main() {
 	part := flag.String("treebank", "dev", "part of the treebank to score the tagger on: dev or test")
 	grammarMode := flag.Bool("grammar", false, "count what the grammar rules mark in the -clean files instead (grammar.go)")
 	gecSrc := flag.String("src", "", "with -grammar: a file of sentences with mistakes, one a line, to correct and compare with the -ref files")
+	dumpFile := flag.String("dump", "", "with -grammar: write every text checked to this file, one JSON string a line (for a model to read)")
+	editsFile := flag.String("edits", "", "with -grammar: score a model's corrections from this file instead of the rules (external.go)")
+	withRules := flag.Bool("with-rules", false, "with -edits: the rules' marks too, a rule winning where both mark the same characters")
+	issuesOut := flag.String("issues-out", "", "with -grammar: write the marks scored to this file, in the -edits form")
+	minProb := flag.Float64("min-prob", 0, "with -edits: leave out corrections the model is less sure of than this")
+	modelThreads := flag.Int("model-threads", 4, "with -llm: CPU threads")
+	llmDir := flag.String("llm", "", "with -grammar: the language model pack in this folder, run by the program's own engine (build with -tags llama), as -edits")
+	llmLib := flag.String("llm-lib", "", "with -llm: the llama.cpp folder to load (default the pack's lib)")
+	gpuLayers := flag.Int("gpu-layers", 0, "with -llm: model layers to put on the GPU (a GPU build of llama.cpp in -llm-lib)")
+	allEdits := flag.String("model-edits-out", "", "with -llm: write every edit of every text, any kind, with its confidence, in the -edits form")
 	goodFile := flag.String("good", "", "with -grammar: a file of correct sentences, one a line (rule@@sentence and rule!!sentence allowed), none of which should be marked")
 	var refs []string
 	flag.Func("ref", "with -src: a file of the same sentences corrected by a person (may repeat)", func(s string) error {
@@ -146,9 +156,57 @@ func main() {
 
 	rep := Report{Engine: "officelite", Lang: *lang, GoOS: runtime.GOOS, GoArch: runtime.GOARCH, Version: runtime.Version()}
 	if *grammarMode {
-		c, err := grammar.New(nil)
+		rules, err := grammar.New(nil)
 		if err != nil {
 			log.Fatal(err)
+		}
+		var c checker = rules
+		if *llmDir != "" {
+			var with checker
+			if *withRules {
+				with = rules
+			}
+			x := loadLLM(*llmDir, *llmLib, *modelThreads, *gpuLayers, with)
+			if *allEdits != "" {
+				f, err := os.Create(*allEdits)
+				if err != nil {
+					log.Fatal(err)
+				}
+				x.allOut = bufio.NewWriter(f)
+				defer func() { x.allOut.Flush(); f.Close() }()
+			}
+			c = x
+		}
+		if *editsFile != "" {
+			var with checker
+			if *withRules {
+				with = rules
+			}
+			x := loadExternal(*editsFile, *minProb, with)
+			defer func() {
+				if x.unseen > 0 {
+					log.Printf("%d texts were not in %s", x.unseen, *editsFile)
+				}
+			}()
+			c = x
+		}
+		if *issuesOut != "" {
+			f, err := os.Create(*issuesOut)
+			if err != nil {
+				log.Fatal(err)
+			}
+			r := &recorder{c: c, w: bufio.NewWriter(f), seen: map[string]bool{}}
+			defer func() { r.w.Flush(); f.Close() }()
+			c = r
+		}
+		if *dumpFile != "" {
+			f, err := os.Create(*dumpFile)
+			if err != nil {
+				log.Fatal(err)
+			}
+			d := &dumper{c: c, w: bufio.NewWriter(f), seen: map[string]bool{}}
+			defer func() { d.w.Flush(); f.Close() }()
+			c = d
 		}
 		if *gecSrc != "" {
 			scoreCorrections(c, *gecSrc, refs, *misses)

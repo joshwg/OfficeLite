@@ -28,7 +28,17 @@ func TestLiveDownload(t *testing.T) {
 	}
 	home := os.Getenv("OFFICELITE_LIVE_HOME")
 	if home == "" {
-		home = t.TempDir()
+		// Not t.TempDir: Windows cannot delete the llama.cpp DLLs while
+		// this process has them loaded, and t.TempDir fails the test then.
+		var err error
+		if home, err = os.MkdirTemp("", "officelite-live-"); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := os.RemoveAll(home); err != nil {
+				t.Logf("left %s: %v", home, err)
+			}
+		})
 	}
 	old := modelHome
 	modelHome = func() string { return home }

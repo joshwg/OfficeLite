@@ -523,8 +523,13 @@ model runs on the computer. `OFFICELITE_GRAMMAR_MODEL` set to a folder uses
 the pack there instead, and no question is asked.
 
 On Windows the llama.cpp libraries need Microsoft's Visual C++ runtime,
-which most computers have; without it the Info page says the model could
-not be loaded. On Linux they need `libffi.so.8`, which current
+version 14.40 or newer. An older one does not fail cleanly: the program
+dies inside llama.cpp on its first call. So OfficeLite reads the version
+of `msvcp140.dll` in the system folder before loading anything, and if
+it is missing or too old the Info page says the model could not be
+loaded and why (install the latest Visual C++ Redistributable from
+Microsoft and restart). A Windows 11 machine with runtime 14.30 (2021)
+was seen to need this. On Linux they need `libffi.so.8`, which current
 distributions have; without it the same.
 
 The library that calls into llama.cpp (`github.com/jupiterrider/ffi`,

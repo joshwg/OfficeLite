@@ -42,6 +42,10 @@ func loadLibrary(dir string) error {
 		}
 		return lib.err
 	}
+	if err := checkRuntime(); err != nil {
+		lib.err = fmt.Errorf("engine: %w", err)
+		return lib.err
+	}
 	if err := ffi.Ready(); err != nil {
 		lib.err = fmt.Errorf("engine: %w", err)
 		return lib.err

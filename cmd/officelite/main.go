@@ -31,6 +31,7 @@ import (
 	"officelite/common/gui"
 	"officelite/common/limits"
 	"officelite/common/lockfile"
+	"officelite/common/proof"
 	"officelite/common/version"
 	excelui "officelite/excel/ui"
 	wordui "officelite/word/ui"
@@ -63,11 +64,13 @@ func main() {
 		return
 	}
 
-	gui.OfferAppearance() // the first window asks for light or dark, if never chosen
+	gui.OfferAppearance()    // the first window asks for light or dark, if never chosen
+	gui.OfferModelDownload() // and then whether to download the grammar model
 	fonts := gui.NewFontLibrary(gui.DefaultFontDirs()...)
 	// Quit on a Mac closes every window, each asking about its unsaved
 	// changes, rather than ending the program (quit_darwin.go).
 	handleQuit(openWindows.closeAll)
+	proof.OnModelResults = openWindows.invalidateAll
 	var windows sync.WaitGroup
 	var started atomic.Int32 // windows this process has started
 	// Recovery copies left by an OfficeLite that crashed, found before
@@ -266,6 +269,16 @@ func (s *windowSet) remove(w *app.Window) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.ws, w)
+}
+
+// invalidateAll asks every open window to draw again: when the grammar
+// model has read more sentences (proof.OnModelResults).
+func (s *windowSet) invalidateAll() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for w := range s.ws {
+		w.Invalidate()
+	}
 }
 
 // closeAll asks every open window to close, as its close button does: a

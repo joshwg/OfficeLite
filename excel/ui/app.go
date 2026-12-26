@@ -94,6 +94,7 @@ type App struct {
 	menu        gui.MenuBar
 	back        gui.Backstage
 	look        gui.AppearancePrompt // the first start's light-or-dark question
+	askModel    gui.ModelPrompt      // then whether to download the grammar model
 	bs          backstageState
 	zoomCtl     gui.ZoomControl
 	tabBtns     []widget.Clickable

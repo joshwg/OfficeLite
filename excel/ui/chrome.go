@@ -252,7 +252,8 @@ func (a *App) layout(gtx layout.Context) {
 			answer(i)
 		}
 	}
-	defer a.look.Layout(gtx, a.ui) // the first start's light-or-dark question, over all
+	defer a.askModel.Layout(gtx, a.ui) // then whether to download the grammar model
+	defer a.look.Layout(gtx, a.ui)     // the first start's light-or-dark question, over all
 	defer a.dialog.Layout(gtx, a.ui)
 	defer a.layoutPivotDialog(gtx)     // pivotdlg.go
 	defer a.layoutChartDialog(gtx)     // chartdlg.go

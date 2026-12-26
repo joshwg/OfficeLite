@@ -1,0 +1,5 @@
+{
+ "before": "<|im_start|>user\nCorrect the grammar of the sentence below. Fix only clear mistakes: a missing or extra word, a wrong verb form, a noun or verb that does not agree, a wrong preposition, or a word typed or confused for another (their/there, this/thus, effect/affect). Do not change anything that is already correct: keep the wording, style, punctuation, names, technical terms and British or American spelling as they are. If the sentence has no mistake, repeat it exactly.\nReply with the corrected sentence only.\n\nSentence:",
+ "after": "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+ "bos": false
+}

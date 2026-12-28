@@ -70,6 +70,9 @@ func main() {
 	// Quit on a Mac closes every window, each asking about its unsaved
 	// changes, rather than ending the program (quit_darwin.go).
 	handleQuit(openWindows.closeAll)
+	// Ctrl+Tab and Option+Tab on a Mac, which Gio drops (literaltab_darwin.go).
+	gui.OnLiteralTab = openWindows.invalidateAll
+	handleLiteralTab()
 	proof.OnModelResults = openWindows.invalidateAll
 	var windows sync.WaitGroup
 	var started atomic.Int32 // windows this process has started

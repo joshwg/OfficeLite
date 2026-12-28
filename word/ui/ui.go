@@ -132,6 +132,8 @@ type window struct {
 	revs       revCache    // whether the edited story has tracked changes (review.go)
 	spell      spellState  // the misspelled words of the paragraphs on screen (proof.go)
 	spellTyped spellTyping // the word being typed, not underlined yet (proof.go)
+	ghost      ghostText   // the prediction showing after the caret (predict.go)
+	autoSpace  autoSpace   // the space Tab put after a prediction (predict.go)
 
 	allowClose     bool // the next close request goes through
 	closeAfterSave bool

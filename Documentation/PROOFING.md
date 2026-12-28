@@ -1,12 +1,14 @@
-# Proofing: spelling and grammar
+# Proofing: spelling, grammar and text prediction
 
-OfficeLite has a spelling checker and a grammar checker of its own. They
-work offline: the dictionary and the rules are inside the program, nothing
-is sent anywhere, and there is no service behind them.
+OfficeLite has a spelling checker, a grammar checker and text prediction
+of its own. They work offline: the dictionary, the rules and the
+prediction model are inside the program, nothing is sent anywhere, and
+there is no service behind them.
 
 WordLite checks spelling and grammar as you type, and so do ExcelLite's
 cell entry and the boxes where prose is typed (comments, notes,
-alternative text). Text prediction is planned behind the same interface.
+alternative text). WordLite also offers the words likely to come next, and
+ExcelLite completes an entry from the others in its column.
 
 - [In WordLite](#in-wordlite)
 - [In ExcelLite and in text boxes](#in-excellite-and-in-text-boxes)
@@ -19,6 +21,7 @@ alternative text). Text prediction is planned behind the same interface.
 - [Rebuilding the dictionary](#rebuilding-the-dictionary)
 - [Grammar rules](#grammar-rules)
 - [Grammar model (preview)](#grammar-model-preview)
+- [Text prediction](#text-prediction)
 - [Limitations](#limitations)
 
 ## In WordLite
@@ -83,7 +86,7 @@ On **File ▸ Info**, under Proofing. They apply to every open window (another
 window shows the change when it is next drawn) and are kept in
 `settings.json` in the user's config directory (keys
 `proofSpelling`, `proofLanguage`, `proofIgnoreUpper`, `proofIgnoreDigits`,
-`proofIgnoreAddresses`, `proofGrammar`, `proofRulesOff`):
+`proofIgnoreAddresses`, `proofGrammar`, `proofRulesOff`, `proofPredict`):
 
 - **Check spelling as you type**: On or Off
 - **Dictionary language**: one of the three kinds of English below
@@ -94,6 +97,8 @@ window shows the change when it is next drawn) and are kept in
   you turn it on
 - **Grammar rules turned off**: the rules turned off with Don't Check
   This Rule; choose one to turn it on again
+- **Show text predictions**: On or Off, for WordLite's grey predictions
+  and ExcelLite's AutoComplete (see [Text prediction](#text-prediction))
 
 The words you add are in `dictionary.txt` in the same directory, one per
 line; it can be edited by hand while OfficeLite is closed.
@@ -565,8 +570,222 @@ starts as before.
   writes every edit with its confidence, and `-llm-lib` with `-gpu-layers`
   runs it on a GPU build of llama.cpp to score faster.
 
+## Text prediction
+
+### In WordLite
+
+While you type at the end of a paragraph, WordLite shows in grey, after
+the cursor, what you are likely to type next: the rest of the word, and
+sometimes a word or two more (`as soon as pos` shows `sible`, `in accor`
+shows `ding to`). **Tab** or **Right Arrow** puts it in, as one step for
+Undo. Anything else you type goes on as if it were not there, and it goes
+away when the text or the cursor changes in any other way. When nothing
+shows, Right Arrow moves the cursor as always. Tab, after text on the
+line, does nothing while predictions are on: once Tab is a habit it gets
+pressed without looking, or a moment before a guess appears, and a tab
+character in the middle of a sentence is worse than a key that did
+nothing. Before any text on the line (an indent, or tabs to line things
+up) Tab types a tab as usual, in a table it moves to the next cell, at
+the start of a list item it changes the level, and **Ctrl+Tab** types a
+tab anywhere (on a Mac, Ctrl+Tab or Option+Tab). With predictions off, Tab types a tab wherever it is, as in
+Word.
+
+With the grammar model installed (see [Grammar model](#grammar-model-preview)),
+the model makes the predictions: it reads the paragraph before the cursor
+and the one before that, and offers its likeliest guess at the rest of the
+word, or after a space the next word, whenever it gives that guess at least
+one chance in ten. That is after nearly every key, and about two guesses
+in five are right: a wrong one costs nothing, since typing on ignores it.
+At the very start, with fewer than four words before the cursor (the
+paragraph before counted), it asks for three chances in ten: in a blank
+document `Thank ` still gets `you` and `It ` gets `is`, but `The ` no
+longer gets `following`.
+**Backspace** at the end of the paragraph asks again for the shorter text,
+so the prediction changes with it (the one shown before comes back at
+once: guesses are kept). **Tab**
+puts the word in with a space after it, so the next word can show at once;
+a closing mark typed next (`.` `,` `;` `:` `!` `?` `)` and the like) takes
+the space's place. **Right Arrow** puts the word in without the space.
+Typing what it shows keeps the rest showing. A guess takes a few
+hundredths of a second, so it can appear a moment after the key, and
+typing never waits for it. Without the
+model, the word counts described below make the predictions; they speak
+seldom, on purpose: about ten times in a hundred words, and only when at
+least three more characters can be offered. **Review ▸ Show Text
+Predictions** turns it off and on, as does the setting on File ▸ Info.
+Words are offered in the spelling of the dictionary language chosen there
+(`organization` or `organisation`).
+
+A prediction shows only where there is room for it on the line, in a
+paragraph's last line, and not in the middle of a paragraph. A
+right-aligned paragraph has no room after its last word, so none shows
+there. In a table cell, Tab takes a prediction that is showing and moves
+to the next cell when none is. A prediction that is not on screen (the
+window was scrolled) cannot be taken.
+
+### In ExcelLite
+
+ExcelLite has Excel's AutoComplete instead. While an entry is typed, if
+what is typed starts exactly one of the other text entries in the same
+column (in the block of filled cells around the cell, capitals aside), the
+rest of that entry appears, selected. Typing on replaces it, Backspace or
+Delete removes it, and Enter, Tab or an arrow key takes it, written as the
+entry it came from. Numbers and formulas are not completed, and nothing is
+offered from them. The same setting turns it off.
+
+It differs from Excel in two ways: the block of cells is the column's own
+(an empty cell ends it even when the columns beside it are filled), and
+an entry that starts with a figure (`1st quarter`) is not completed.
+
+The grey predictions of WordLite are not offered in a cell: an entry is
+taken whole by Enter, and a guess at the next word should not go into a
+cell unasked.
+
+### With the grammar model
+
+`common/proof/lmpredict` runs the grammar model as a plain next-word
+model, through a second llama.cpp context on the same loaded model
+(`engine.Stream`; the engine loads a model file once however many
+contexts use it). For the text before the cursor it feeds the model what
+comes before the word being typed (only what was added since the last
+guess is read again), then takes the likeliest token whose text agrees
+with the letters typed, with its probability counted among those tokens
+alone, and goes on until the word ends. The confidence is the product of
+the tokens' probabilities. A word not in the spelling dictionary (the
+user's own words count) is not offered, nor one ending in a mark.
+
+`proof.PredictAsync` answers a window at once: a guess it already has,
+or "pending". A goroutine makes the guess for the latest text asked about
+(the ones typed past in between are dropped), keeps it, and calls
+`OnModelResults`, and the window asks again when it draws. The model is
+shared with the grammar checker, and a guess goes first: the grammar
+checker's decoding waits while a guess wants the model
+(`engine.Foreground`), so it reads its sentences in the gaps between keys.
+Until the model has loaded, or if it fails, the word counts answer.
+
+Measured with `proofeval -predict-lm` and `-predict-sim` on 12,000
+characters of each of six texts (letters, government reports, web text,
+*The Great Gatsby*, academic books, and a technical paper), typed with the
+same rules as below, Tab's space included (`tab yes`):
+
+| | Keys saved | Shown per 100 words | Right |
+|---|---|---|---|
+| Grammar model, gate 0.05 | 44.4% | 180 | 37% |
+| Grammar model, gate 0.1 (what WordLite uses) | 44.1% | 169 | 40% |
+| Grammar model, gate 0.2 | 42.9% | 141 | 47% |
+| Grammar model, gate 0.3 | 41.0% | 116 | 55% |
+| Grammar model, gate 0.5 | 35.3% | 81 | 70% |
+| Grammar model, gate 0.8 | 23.2% | 44 | 89% |
+| Grammar model, gate 0.8, no space after Tab | 18.1% | 44 | 89% |
+| Word counts, gate 0.8 | 5.5% | 49 | 82% |
+| Word counts, gate 0.8, three characters (what WordLite uses without the model) | 3.7% | 10 | 72% |
+
+The gate is low because a wrong guess costs the user nothing; the gain
+is small below 0.3 and nearly gone below 0.1.
+Offering two or three words at once saved less (38.3% at gate 0.2), so a
+guess is one word. As WordLite asks, a guess takes, at the median (90%
+within):
+
+| | Grammar checker idle | Busy, typing at 7 keys a second |
+|---|---|---|
+| Desktop Ryzen (Zen 5), 8 threads | 22 ms (41 ms) | 32 ms (52 ms) |
+| Laptop Ryzen 3 7330U, 4 threads | 33 ms (60 ms) | 60 ms (123 ms) |
+
+While typing at that pace the grammar checker read 72 sentences (desktop)
+and 51 (laptop) in the gaps. `go test ./common/proof -run LivePredict`
+with `OFFICELITE_PREDICT_PACK` set to a pack measures this.
+
+### How it works
+
+`common/proof/ngram` counts; it does not understand. Its model
+(`data/en.ngram.gz`, 0.9 MB, embedded) holds 30,000 words, all of them in
+the spelling dictionary, and how often each run of two to four of them
+that was common enough to keep turned up in 25 million words of prose:
+news articles from Wikinews and 240 books from Project Gutenberg
+(`common/proof/ngram/data/README.md` has the sources and their licences).
+For each run of one to three words it keeps the few words that most often
+came next.
+
+`Predict` takes the text of the paragraph before the cursor. It looks up
+the longest run of words it knows that ends there, and works out each
+candidate word's share of what followed: its share after that run, as far
+as the model kept it, with the part the model did not keep shared out as
+the next shorter run says, down to how common each word is by itself. With
+part of a word typed, the share is taken among the words that start so,
+with the dictionary's other words that start so counted in as rare ones.
+A word is offered when its share is at least `DefaultGate` (0.8); further
+words follow while the share of the whole stays above it.
+
+The share is worked out from the model's own texts and is too hopeful
+about anyone else's: of the predictions it puts at 0.8 to 0.9, about 0.7
+are right on other text. The gate is set by what is measured below, not
+by taking the number at its word.
+
+A word with a capital letter is offered only if both kinds of text the
+model was built from have it, which keeps the names of one time or one
+story out: see `common/proof/ngram/data/README.md`.
+
+```go
+text := proof.Predict(paragraphTextBeforeCaret) // "" most of the time
+```
+
+`proof.Predict` follows the setting and the dictionary language. WordLite's
+side is `word/ui/predict.go`, ExcelLite's `excel/ui/autocomplete.go`.
+
+### How good it is
+
+`go run ./cmd/proofeval -predict -clean FILE` types a text one key at a
+time with prediction on, takes every prediction that is what the text goes
+on to say, and types past the others. None of these texts was used to
+build the model:
+
+| Text | Keys saved | Shown per 100 words | Right |
+|---|---|---|---|
+| News and books kept out of the model (one text in twenty, 1.2 million words) | 4.5% | 10.8 | 79% |
+| Fund-raising and business letters | 4.1% | 10.6 | 74% |
+| Magazine journalism | 3.9% | 10.8 | 73% |
+| Government reports | 4.5% | 11.6 | 75% |
+| Web text: blogs, reviews, e-mail | 3.5% | 9.5 | 74% |
+| *The Great Gatsby* | 4.1% | 10.7 | 80% |
+| Learners' essays, corrected | 4.7% | 11.1 | 82% |
+
+Each text is typed whole (`-limit 0`). So about three predictions in four
+are right, and taking them saves one key in twenty-five. That is what
+counting can do in a megabyte: a model four times the size saves about
+half as much again, with a share right some points lower, and one that
+understood the sentence would do better than either. Nearly all of it is
+finishing words: a whole next word after a space is offered five to ten
+times in ten thousand words. A prediction takes 3 to 6 microseconds, and
+the model 40 milliseconds to read when the first one is asked for. It adds
+0.9 MB to the program and to the browser's download (12.7 MB compressed,
+from 11.8).
+
+The letters, journalism and government reports are samples of the Open
+American National Corpus, the web text is the treebank the tagger is
+measured on, and the essays are JFLEG's first set of corrections: all are
+only measured against.
+
+### Rebuilding the model
+
+```sh
+go run ./cmd/proofdata -ngram                 # writes common/proof/ngram/data/en.ngram.gz
+go run ./cmd/proofdata -ngram -heldout FILE   # also writes the texts kept out, to measure on
+go run ./cmd/proofeval -predict -clean FILE
+```
+
+The builder downloads the Wikinews dump and the books (about 150 MB, kept
+in the user cache directory), checks each against a SHA-256 recorded in
+`cmd/proofdata`, and writes the model. The same texts give the same file,
+byte for byte. What is kept (`defaultShape` in `cmd/proofdata/ngram.go`)
+was chosen by building models from 0.5 to 4 MB and measuring each;
+`-shape` builds another size to compare. Building takes about 20 seconds
+and 2 GB of memory.
+
 ## Limitations
 
+- Predictions are English only, are not offered in text boxes, and know
+  nothing of the document: a name or a phrase used ten times in it is not
+  offered the eleventh time.
 - English only. The dictionary format and the `Lang` setting allow other
   languages, but there is no word list for them yet.
 - In WordLite, headers, footers, notes and text boxes are checked only

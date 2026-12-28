@@ -47,6 +47,7 @@ type cellEditor struct {
 	focus               *widget.Editor // editor to focus at the next frame
 	barText             string         // what bar shows while not editing
 	point               refPoint       // the reference last put in by pointing (mouse.go)
+	auto                autoComplete   // the rest of the entry offered from the column (autocomplete.go)
 	checked             bool           // the entry passed its validation alert (validation.go)
 }
 
@@ -96,6 +97,7 @@ func (a *App) beginEdit(text string, enter, bar bool) {
 	ed.active, ed.enter, ed.inBar = true, enter, bar
 	ed.sheet, ed.row, ed.col = a.active, p.Row, p.Col
 	ed.point = refPoint{}
+	ed.auto = autoComplete{}
 	ed.orig = editText(st.view.Sheet, p)
 	ed.cell.SetText(text)
 	ed.bar.SetText(text)
@@ -105,6 +107,9 @@ func (a *App) beginEdit(text string, enter, bar bool) {
 	ed.focus = &ed.cell
 	if bar {
 		ed.focus = &ed.bar
+	}
+	if enter && !bar {
+		a.autoCompleteBegun(text) // autocomplete.go
 	}
 	st.view.EnsureVisible(p.Row, p.Col)
 	a.errMsg = ""
@@ -140,7 +145,7 @@ func (a *App) commitEdit(dr, dc int) bool {
 	if a.dialog.Visible {
 		return false // a data validation alert is waiting for its answer
 	}
-	text := a.editingText()
+	text := a.autoCompleted(a.editingText())
 	if text != ed.orig {
 		if !a.entryAllowed(text, dr, dc) {
 			return false // validation.go
@@ -202,10 +207,18 @@ func (a *App) editKeys(gtx layout.Context) {
 	if ed.inBar {
 		focused = &ed.bar
 	}
+	was, typed := focused.Text(), false
 	for {
-		if _, ok := focused.Update(gtx); !ok {
+		ev, ok := focused.Update(gtx)
+		if !ok {
 			break
 		}
+		if _, changed := ev.(widget.ChangeEvent); changed {
+			typed = true
+		}
+	}
+	if typed {
+		a.autoCompleteTyped(gtx, focused, was) // autocomplete.go
 	}
 	a.syncEditors()
 }

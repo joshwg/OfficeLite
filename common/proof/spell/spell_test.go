@@ -366,3 +366,25 @@ func BenchmarkSuggest(b *testing.B) {
 		s.Suggest("definately", 8)
 	}
 }
+
+func TestCountPrefix(t *testing.T) {
+	d, err := English()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Against a plain count over every word.
+	for _, p := range []string{"", "a", "z", "the", "organi", "Lon", "zzzz", "\xff", "caf\u00e9", "'"} {
+		want := 0
+		for i := 0; i < d.Len(); i++ {
+			if strings.HasPrefix(string(d.word(i)), p) {
+				want++
+			}
+		}
+		if got := d.CountPrefix(p); got != want {
+			t.Errorf("CountPrefix(%q) = %d, want %d", p, got, want)
+		}
+	}
+	if d.CountPrefix("organi") < 10 || d.CountPrefix("zzzz") != 0 {
+		t.Error("unlikely counts")
+	}
+}

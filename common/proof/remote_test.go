@@ -173,7 +173,7 @@ func TestRemoteLoadFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Spelling was off on the server and grammar never chosen: off too.
-	want := Settings{Spelling: false, Options: Options{Lang: EnglishGB, IgnoreUpper: false, IgnoreDigits: false, IgnoreLiterals: true}}
+	want := Settings{Spelling: false, Options: Options{Lang: EnglishGB, IgnoreUpper: false, IgnoreDigits: false, IgnoreLiterals: true}, Predict: true}
 	if got := CurrentSettings(); got != want {
 		t.Errorf("settings %+v, want %+v", got, want)
 	}
@@ -408,5 +408,33 @@ func TestRemoteSpellingOffBeforeGrammar(t *testing.T) {
 	}
 	if c, _ := Shared(); c != nil {
 		t.Error("a checker for someone who turned checking off")
+	}
+}
+
+// The predictions switch is a setting like the others: read from the
+// server, written when changed here, and left alone when not.
+func TestRemotePredict(t *testing.T) {
+	f := &fakeRemote{data: []byte(`{"predict":false,"words":["alpha"]}`)}
+	useRemote(t, f)
+	CurrentSettings()
+	Wait()
+	if CurrentSettings().Predict {
+		t.Fatal("the server's predict:false was not taken")
+	}
+	// Another setting changed here leaves the server's switch as it is.
+	s := CurrentSettings()
+	s.IgnoreUpper = !s.IgnoreUpper
+	if err := SetSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.get(); !strings.Contains(got, `"predict":false`) {
+		t.Errorf("after another change the server has %s", got)
+	}
+	s.Predict = true
+	if err := SetSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.get(); !strings.Contains(got, `"predict":true`) {
+		t.Errorf("after turning predictions on the server has %s", got)
 	}
 }

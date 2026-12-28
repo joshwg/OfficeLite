@@ -473,6 +473,7 @@ func (d *window) drawPageExtras(gtx layout.Context, pg *wl.Page) {
 		d.drawComments(gtx, eng, cpg, rect)
 		d.drawMatches(gtx, eng, cpg, rect)
 		d.drawSpelling(gtx, eng, cpg, s)
+		d.drawGhost(gtx, eng, cpg, s)
 		if d.hf.on && (pg.Index == d.hf.page || !d.editingHF()) && !d.ed.Sel.Empty() {
 			a, b := d.ed.Sel.Ordered()
 			for _, r := range eng.SelectionRects(cpg, a, b) {

@@ -51,6 +51,7 @@ const (
 	keyAddresses = "ignoreAddresses"
 	keyGrammar   = "grammar"
 	keyRulesOff  = "rulesOff"
+	keyPredict   = "predict"
 	keyWords     = "words"
 )
 
@@ -78,6 +79,7 @@ func decodeStored(obj map[string]json.RawMessage, s Settings) (Settings, []strin
 	if obj[keyGrammar] == nil && !s.Spelling {
 		s.Grammar = false // spelling was turned off before grammar existed: see load
 	}
+	flag(keyPredict, &s.Predict)
 	var off string
 	if json.Unmarshal(obj[keyRulesOff], &off) == nil && obj[keyRulesOff] != nil {
 		s.RulesOff = cleanRules(off)
@@ -154,6 +156,7 @@ func syncRemote() error {
 	set(keyDigits, local.IgnoreDigits != old.settings.IgnoreDigits, func() { merged.IgnoreDigits = local.IgnoreDigits }, local.IgnoreDigits)
 	set(keyAddresses, local.IgnoreLiterals != old.settings.IgnoreLiterals, func() { merged.IgnoreLiterals = local.IgnoreLiterals }, local.IgnoreLiterals)
 	set(keyGrammar, local.Grammar != old.settings.Grammar, func() { merged.Grammar = local.Grammar }, local.Grammar)
+	set(keyPredict, local.Predict != old.settings.Predict, func() { merged.Predict = local.Predict }, local.Predict)
 	// The rules turned off are a set, like the words: the server's, plus
 	// those turned off here, less those turned on here.
 	if off := mergeRules(server.RulesOff, old.settings.RulesOff, local.RulesOff); off != server.RulesOff {
@@ -201,6 +204,7 @@ func syncRemote() error {
 	keep(now.IgnoreDigits != local.IgnoreDigits, func() { final.IgnoreDigits = now.IgnoreDigits })
 	keep(now.IgnoreLiterals != local.IgnoreLiterals, func() { final.IgnoreLiterals = now.IgnoreLiterals })
 	keep(now.Grammar != local.Grammar, func() { final.Grammar = now.Grammar })
+	keep(now.Predict != local.Predict, func() { final.Predict = now.Predict })
 	keep(now.RulesOff != local.RulesOff, func() { final.RulesOff = mergeRules(merged.RulesOff, local.RulesOff, now.RulesOff) })
 	was := map[string]struct{}{}
 	for _, w := range localWords {
@@ -218,6 +222,7 @@ func syncRemote() error {
 	shared.user.SetWords(mergeWords(taken, was, nowWords))
 	shared.settings = final
 	shared.checker = nil
+	shared.allowed = nil
 	shared.remoteErr = nil
 	shared.gen++
 	return nil

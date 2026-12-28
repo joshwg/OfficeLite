@@ -22,7 +22,7 @@ import (
 
 // proofingDrops are the Proofing settings' drop-downs, in row order.
 type proofingDrops struct {
-	spelling, lang, upper, digits, addresses, grammar, rules DropDown
+	spelling, lang, upper, digits, addresses, grammar, rules, predict DropDown
 	// the grammar model's buttons (modelRow)
 	modelGet, modelStop, modelRemove widget.Clickable
 }
@@ -119,8 +119,16 @@ func (b *Backstage) ProofingRows(th *Theme) []layout.Widget {
 		gap,
 		rulesRow,
 		b.modelRow(th, cur.Grammar),
+		gap,
+		row("Show text predictions", &b.proofing.predict, 80, state(cur.Predict), onOff,
+			func(i int) { set(func(s *proof.Settings) { s.Predict = i == 1 }) }),
 		th.Paragraph("Misspelled words get a red wavy underline and grammar mistakes a blue double one; right-click one for corrections. "+
-			"Words you add are kept "+proof.DictionaryPlace()+".", MutedText),
+			"Words you add are kept "+proof.DictionaryPlace()+". A prediction shows in grey after the cursor; Tab takes it."+predictionSource(), MutedText),
+		// The credit the sources' licences ask for, where the user of
+		// the program can read it (the data's README files have the
+		// rest).
+		th.Paragraph("The dictionary is made from the SCOWL word lists (copyright Kevin Atkinson). Predictions are made from counts of words in "+
+			"Wikinews articles (Creative Commons Attribution licence) and in public-domain books from Project Gutenberg; the counts were made for OfficeLite, and no text of either is in the program.", MutedText),
 	}
 }
 
@@ -171,4 +179,13 @@ func (b *Backstage) modelRow(th *Theme, grammarOn bool) layout.Widget {
 			layout.Rigid(layout.Spacer{Height: 8}.Layout),
 		)
 	}
+}
+
+// predictionSource says what makes the predictions when it is the
+// grammar model (the n-gram otherwise, which needs no mention).
+func predictionSource() string {
+	if st := proof.PredictionStatus(); st != "" {
+		return " Predictions come from " + st + "."
+	}
+	return ""
 }

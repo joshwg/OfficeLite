@@ -158,6 +158,37 @@ func (d *Dict) Len() int { return len(d.flags) }
 // word returns word i without copying it.
 func (d *Dict) word(i int) []byte { return d.text[d.start[i]:d.start[i+1]] }
 
+// CountPrefix returns how many words start with prefix, spelled exactly
+// so, in any variant.
+func (d *Dict) CountPrefix(prefix string) int {
+	if prefix == "" {
+		return d.Len()
+	}
+	at := func(w string) int {
+		lo, hi := 0, d.Len()
+		for lo < hi {
+			mid := int(uint(lo+hi) >> 1)
+			if string(d.word(mid)) < w {
+				lo = mid + 1
+			} else {
+				hi = mid
+			}
+		}
+		return lo
+	}
+	// The first word past every word with the prefix: the prefix with
+	// its last byte raised, carrying over a 0xFF.
+	end := []byte(prefix)
+	for len(end) > 0 && end[len(end)-1] == 0xFF {
+		end = end[:len(end)-1]
+	}
+	if len(end) == 0 {
+		return d.Len() - at(prefix)
+	}
+	end[len(end)-1]++
+	return at(string(end)) - at(prefix)
+}
+
 // find returns the index of w, or -1.
 func (d *Dict) find(w string) int {
 	lo, hi := 0, d.Len()

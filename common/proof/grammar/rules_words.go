@@ -440,7 +440,7 @@ func yourYoure(s *Sentence, report func(Issue)) {
 	for i := 0; i < s.Len(); i++ {
 		switch {
 		// "Your welcome." as the whole sentence.
-		case i == 0 && s.Is(i, "your") && s.Tokens[1].Text == "welcome" && s.Len() == 3 && s.Is(2, ".", "!"),
+		case i == 0 && s.Len() == 3 && s.Is(i, "your") && s.Tokens[1].Text == "welcome" && s.Is(2, ".", "!"),
 			// your a star, your the best.
 			s.Is(i, "your") && i+2 < s.Len() && (s.Tokens[i+1].Text == "a" || s.Tokens[i+1].Text == "an" || s.Tokens[i+1].Text == "the") &&
 				!s.Is(i+2, notArticle...) && !s.Is(i+2, "-") && !s.Touching(i+2) && !s.Is(i+2, "and", "or"):

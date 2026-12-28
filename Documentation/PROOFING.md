@@ -580,10 +580,38 @@ sometimes a word or two more (`as soon as pos` shows `sible`, `in accor`
 shows `ding to`). **Tab** or **Right Arrow** puts it in, as one step for
 Undo. Anything else you type goes on as if it were not there, and it goes
 away when the text or the cursor changes in any other way. When nothing
-shows, Tab and Right Arrow do what they always did.
+shows, Right Arrow moves the cursor as always. Tab, after text on the
+line, does nothing while predictions are on: once Tab is a habit it gets
+pressed without looking, or a moment before a guess appears, and a tab
+character in the middle of a sentence is worse than a key that did
+nothing. Before any text on the line (an indent, or tabs to line things
+up) Tab types a tab as usual, in a table it moves to the next cell, at
+the start of a list item it changes the level, and **Ctrl+Tab** types a
+tab anywhere (on a Mac, Ctrl+Tab or Option+Tab). With predictions off, Tab types a tab wherever it is, as in
+Word.
 
-It speaks seldom, on purpose: about ten times in a hundred words, and only
-when at least three more characters can be offered. **Review ▸ Show Text
+With the grammar model installed (see [Grammar model](#grammar-model-preview)),
+the model makes the predictions: it reads the paragraph before the cursor
+and the one before that, and offers its likeliest guess at the rest of the
+word, or after a space the next word, whenever it gives that guess at least
+one chance in ten. That is after nearly every key, and about two guesses
+in five are right: a wrong one costs nothing, since typing on ignores it.
+At the very start, with fewer than four words before the cursor (the
+paragraph before counted), it asks for three chances in ten: in a blank
+document `Thank ` still gets `you` and `It ` gets `is`, but `The ` no
+longer gets `following`.
+**Backspace** at the end of the paragraph asks again for the shorter text,
+so the prediction changes with it (the one shown before comes back at
+once: guesses are kept). **Tab**
+puts the word in with a space after it, so the next word can show at once;
+a closing mark typed next (`.` `,` `;` `:` `!` `?` `)` and the like) takes
+the space's place. **Right Arrow** puts the word in without the space.
+Typing what it shows keeps the rest showing. A guess takes a few
+hundredths of a second, so it can appear a moment after the key, and
+typing never waits for it. Without the
+model, the word counts described below make the predictions; they speak
+seldom, on purpose: about ten times in a hundred words, and only when at
+least three more characters can be offered. **Review ▸ Show Text
 Predictions** turns it off and on, as does the setting on File ▸ Info.
 Words are offered in the spelling of the dictionary language chosen there
 (`organization` or `organisation`).
@@ -612,6 +640,60 @@ an entry that starts with a figure (`1st quarter`) is not completed.
 The grey predictions of WordLite are not offered in a cell: an entry is
 taken whole by Enter, and a guess at the next word should not go into a
 cell unasked.
+
+### With the grammar model
+
+`common/proof/lmpredict` runs the grammar model as a plain next-word
+model, through a second llama.cpp context on the same loaded model
+(`engine.Stream`; the engine loads a model file once however many
+contexts use it). For the text before the cursor it feeds the model what
+comes before the word being typed (only what was added since the last
+guess is read again), then takes the likeliest token whose text agrees
+with the letters typed, with its probability counted among those tokens
+alone, and goes on until the word ends. The confidence is the product of
+the tokens' probabilities. A word not in the spelling dictionary (the
+user's own words count) is not offered, nor one ending in a mark.
+
+`proof.PredictAsync` answers a window at once: a guess it already has,
+or "pending". A goroutine makes the guess for the latest text asked about
+(the ones typed past in between are dropped), keeps it, and calls
+`OnModelResults`, and the window asks again when it draws. The model is
+shared with the grammar checker, and a guess goes first: the grammar
+checker's decoding waits while a guess wants the model
+(`engine.Foreground`), so it reads its sentences in the gaps between keys.
+Until the model has loaded, or if it fails, the word counts answer.
+
+Measured with `proofeval -predict-lm` and `-predict-sim` on 12,000
+characters of each of six texts (letters, government reports, web text,
+*The Great Gatsby*, academic books, and a technical paper), typed with the
+same rules as below, Tab's space included (`tab yes`):
+
+| | Keys saved | Shown per 100 words | Right |
+|---|---|---|---|
+| Grammar model, gate 0.05 | 44.4% | 180 | 37% |
+| Grammar model, gate 0.1 (what WordLite uses) | 44.1% | 169 | 40% |
+| Grammar model, gate 0.2 | 42.9% | 141 | 47% |
+| Grammar model, gate 0.3 | 41.0% | 116 | 55% |
+| Grammar model, gate 0.5 | 35.3% | 81 | 70% |
+| Grammar model, gate 0.8 | 23.2% | 44 | 89% |
+| Grammar model, gate 0.8, no space after Tab | 18.1% | 44 | 89% |
+| Word counts, gate 0.8 | 5.5% | 49 | 82% |
+| Word counts, gate 0.8, three characters (what WordLite uses without the model) | 3.7% | 10 | 72% |
+
+The gate is low because a wrong guess costs the user nothing; the gain
+is small below 0.3 and nearly gone below 0.1.
+Offering two or three words at once saved less (38.3% at gate 0.2), so a
+guess is one word. As WordLite asks, a guess takes, at the median (90%
+within):
+
+| | Grammar checker idle | Busy, typing at 7 keys a second |
+|---|---|---|
+| Desktop Ryzen (Zen 5), 8 threads | 22 ms (41 ms) | 32 ms (52 ms) |
+| Laptop Ryzen 3 7330U, 4 threads | 33 ms (60 ms) | 60 ms (123 ms) |
+
+While typing at that pace the grammar checker read 72 sentences (desktop)
+and 51 (laptop) in the gaps. `go test ./common/proof -run LivePredict`
+with `OFFICELITE_PREDICT_PACK` set to a pack measures this.
 
 ### How it works
 

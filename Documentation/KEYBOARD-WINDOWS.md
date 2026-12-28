@@ -256,7 +256,7 @@ Add Shift to any of these to extend the selection.
 | Enter | New paragraph |
 | Shift+Enter | Line break |
 | Ctrl+Enter | Page break |
-| Tab | Table: next cell. Start of a list item: demote. Otherwise: a tab |
+| Tab | A prediction showing: take it, with a space after. Table: next cell. Start of a list item: demote. Before any text on the line: a tab. After text: nothing while text predictions are on, a tab when they are off |
 | Shift+Tab | Table: previous cell. Start of a list item: promote |
 | Ctrl+Tab | A tab character, even in a table |
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste |

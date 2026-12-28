@@ -292,6 +292,7 @@ func (d *window) pointerEvent(gtx layout.Context, e pointer.Event) {
 	v := &d.v
 	switch e.Kind {
 	case pointer.Press:
+		d.autoSpace = autoSpace{} // a click ends what Tab's space allowed (predict.go)
 		if e.Buttons.Contain(pointer.ButtonSecondary) && !v.dragging {
 			gtx.Execute(key.FocusCmd{Tag: v})
 			d.contextPress(e)
@@ -459,11 +460,25 @@ func (d *window) docKeys(gtx layout.Context) {
 	for _, n := range navKeys {
 		filters = append(filters, key.Filter{Focus: tag, Name: n, Optional: key.ModShift | key.ModShortcut})
 	}
+	// Ctrl+Tab with the Mac's own Ctrl key (elsewhere it is ModShortcut).
+	filters = append(filters, key.Filter{Focus: tag, Name: key.NameTab, Required: key.ModCtrl, Optional: key.ModShift})
 	for _, n := range ctrlKeys {
 		filters = append(filters, key.Filter{Focus: tag, Name: n, Required: key.ModShortcut})
 	}
 	for _, n := range []key.Name{"1", "2", "3"} {
 		filters = append(filters, key.Filter{Focus: tag, Name: n, Required: key.ModShortcut | key.ModAlt})
+	}
+	// A tab character from a key Gio does not deliver (Ctrl+Tab or
+	// Option+Tab on a Mac): taken only with the focus, so it goes where
+	// the user is typing.
+	if d.v.focused && !d.modalOpen() {
+		if n := gui.TakeLiteralTabs(); n > 0 {
+			for range n {
+				d.ed.InsertSpecial(model.RunTab)
+			}
+			d.v.hasGoal = false
+			d.edited()
+		}
 	}
 	for {
 		ev, ok := gtx.Event(filters...)
@@ -484,11 +499,12 @@ func (d *window) docKeys(gtx layout.Context) {
 				continue
 			}
 			d.v.skipSpace = false
+			d.closeAutoSpace(e.Text) // predict.go
 			d.imeEdit(e.Range, e.Text)
 			d.v.hasGoal = false
 			d.edited()
 			if e.Text != "" {
-				d.predictTyped() // predict.go
+				d.predictTyped(e.Text) // predict.go
 			}
 		case transfer.DataEvent:
 			r := e.Open()
@@ -519,9 +535,13 @@ func (d *window) key(gtx layout.Context, e key.Event) {
 	shift := e.Modifiers.Contain(key.ModShift)
 	ctrl := e.Modifiers.Contain(key.ModShortcut)
 	keepGoal := false
-	endEOL := false // the caret's new end-of-line affinity
+	endEOL := false           // the caret's new end-of-line affinity
+	d.autoSpace = autoSpace{} // any key command ends what Tab's space allowed; Tab may set it again
 	// Tab and Right Arrow take the prediction showing after the caret.
-	if (e.Name == key.NameTab || e.Name == key.NameRightArrow) && !ctrl && !shift && d.takeGhost() {
+	// Ctrl+Tab is the physical Ctrl on a Mac too: Cmd+Tab is the
+	// system's application switcher and never arrives.
+	ctrlTab := e.Name == key.NameTab && (ctrl || e.Modifiers.Contain(key.ModCtrl))
+	if (e.Name == key.NameTab || e.Name == key.NameRightArrow) && !ctrl && !ctrlTab && !shift && d.takeGhost(e.Name == key.NameTab) {
 		d.v.hasGoal = false
 		d.edited()
 		return
@@ -566,6 +586,9 @@ func (d *window) key(gtx layout.Context, e key.Event) {
 			ed.Move(-1, true, true)
 		}
 		ed.Backspace()
+		// Backing up while typing: a prediction for the shorter text
+		// (often the one shown before, kept). predict.go
+		defer d.predictTyped("")
 	case key.NameDeleteForward:
 		if ctrl && ed.Sel.Empty() {
 			ed.Move(1, true, true)
@@ -581,7 +604,11 @@ func (d *window) key(gtx layout.Context, e key.Event) {
 			ed.Enter()
 		}
 	case key.NameTab:
-		if !ctrl && d.tableTab(shift) {
+		if ctrlTab {
+			ed.InsertSpecial(model.RunTab) // a tab character, wherever the caret is
+			break
+		}
+		if d.tableTab(shift) {
 			break // in a table: the next or previous cell
 		}
 		// In a list, Tab at the start of an item changes its level.
@@ -591,7 +618,7 @@ func (d *window) key(gtx layout.Context, e key.Event) {
 			} else {
 				ed.Indent(1)
 			}
-		} else if !shift {
+		} else if !shift && d.tabTypes() {
 			ed.InsertSpecial(model.RunTab)
 		}
 	case "A":

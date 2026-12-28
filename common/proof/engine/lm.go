@@ -42,21 +42,16 @@ func LoadLM(libDir, modelFile string, threads, gpuLayers int) (*LM, error) {
 	if err := loadLibrary(libDir); err != nil {
 		return nil, err
 	}
-	mp := llama.ModelDefaultParams()
-	mp.NGpuLayers = int32(gpuLayers)
-	m, err := llama.ModelLoadFromFile(modelFile, mp)
-	if err != nil || m == 0 {
-		if err == nil {
-			err = errors.New("no model")
-		}
-		return nil, fmt.Errorf("engine: load %s: %w", modelFile, err)
+	m, err := openModel(modelFile, gpuLayers) // shared with text prediction (share.go)
+	if err != nil {
+		return nil, err
 	}
 	p := llama.ContextDefaultParams()
 	p.NCtx, p.NBatch, p.NUbatch = LMMaxTokens, LMMaxTokens, 512
 	p.NThreads, p.NThreadsBatch = int32(threads), int32(threads)
 	ctx, err := llama.InitFromModel(m, p)
 	if err != nil || ctx == 0 {
-		llama.ModelFree(m)
+		closeModel(m)
 		if err == nil {
 			err = errors.New("no context")
 		}
@@ -65,7 +60,7 @@ func LoadLM(libDir, modelFile string, threads, gpuLayers int) (*LM, error) {
 	mem, err := llama.GetMemory(ctx)
 	if err != nil || mem == 0 {
 		llama.Free(ctx)
-		llama.ModelFree(m)
+		closeModel(m)
 		return nil, fmt.Errorf("engine: no memory for %s: %v", modelFile, err)
 	}
 	vocab := llama.ModelGetVocab(m)
@@ -77,7 +72,7 @@ func LoadLM(libDir, modelFile string, threads, gpuLayers int) (*LM, error) {
 func (l *LM) Close() {
 	llama.BatchFree(l.batch)
 	llama.Free(l.ctx)
-	llama.ModelFree(l.model)
+	closeModel(l.model)
 }
 
 // Tokenize gives text's tokens; special lets it contain the chat
@@ -125,7 +120,11 @@ func (l *LM) decode(toks []int32, pos int, want func(i int) bool) error {
 			return err
 		}
 	}
-	if r, err := llama.Decode(l.ctx, l.batch); err != nil || r != 0 {
+	// Background work: text prediction goes first (share.go).
+	var r int32
+	var err error
+	background(func() { r, err = llama.Decode(l.ctx, l.batch) })
+	if err != nil || r != 0 {
 		return fmt.Errorf("engine: decode: %d %v", r, err)
 	}
 	return nil

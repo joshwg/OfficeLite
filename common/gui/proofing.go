@@ -123,7 +123,7 @@ func (b *Backstage) ProofingRows(th *Theme) []layout.Widget {
 		row("Show text predictions", &b.proofing.predict, 80, state(cur.Predict), onOff,
 			func(i int) { set(func(s *proof.Settings) { s.Predict = i == 1 }) }),
 		th.Paragraph("Misspelled words get a red wavy underline and grammar mistakes a blue double one; right-click one for corrections. "+
-			"Words you add are kept "+proof.DictionaryPlace()+". A prediction shows in grey after the cursor; Tab takes it.", MutedText),
+			"Words you add are kept "+proof.DictionaryPlace()+". A prediction shows in grey after the cursor; Tab takes it."+predictionSource(), MutedText),
 		// The credit the sources' licences ask for, where the user of
 		// the program can read it (the data's README files have the
 		// rest).
@@ -179,4 +179,13 @@ func (b *Backstage) modelRow(th *Theme, grammarOn bool) layout.Widget {
 			layout.Rigid(layout.Spacer{Height: 8}.Layout),
 		)
 	}
+}
+
+// predictionSource says what makes the predictions when it is the
+// grammar model (the n-gram otherwise, which needs no mention).
+func predictionSource() string {
+	if st := proof.PredictionStatus(); st != "" {
+		return " Predictions come from " + st + "."
+	}
+	return ""
 }

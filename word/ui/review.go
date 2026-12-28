@@ -73,7 +73,7 @@ func (d *window) reviewMenu() gui.Menu {
 		revGrammar: {Label: "Check Grammar as You Type", Checked: proof.CurrentSettings().Grammar,
 			Tip: "Underline grammar mistakes in blue; right-click one for the correction."},
 		revPredict: {Label: "Show Text Predictions", Checked: proof.CurrentSettings().Predict,
-			Tip: "Show the words likely to come next in grey as you type at the end of a paragraph. Tab or Right Arrow takes them."},
+			Tip: "Show the words likely to come next in grey as you type at the end of a paragraph. Tab or Right Arrow takes them. After text, Tab types no tab while this is on; Ctrl+Tab does."},
 	}}
 }
 

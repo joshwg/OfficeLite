@@ -276,9 +276,9 @@ Add Shift to any of these to extend the selection.
 | Enter | New paragraph |
 | Shift+Enter | Line break |
 | Cmd+Enter | Page break |
-| Tab | Table: next cell. Start of a list item: demote. Otherwise: a tab |
+| Tab | A prediction showing: take it, with a space after. Table: next cell. Start of a list item: demote. Before any text on the line: a tab. After text: nothing while text predictions are on, a tab when they are off |
 | Shift+Tab | Table: previous cell. Start of a list item: promote |
-| Cmd+Tab | A tab character, even in a table |
+| Ctrl+Tab or Option+Tab | A tab character, even in a table (Cmd+Tab is the system's application switcher) |
 | Cmd+C / Cmd+X / Cmd+V | Copy / cut / paste |
 | Cmd+Option+V | Paste Special |
 | Cmd+Z | Undo |

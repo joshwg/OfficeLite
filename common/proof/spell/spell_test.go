@@ -388,3 +388,29 @@ func TestCountPrefix(t *testing.T) {
 		t.Error("unlikely counts")
 	}
 }
+
+// TestNames: the names list's names are correct only with their capital,
+// a lower-case one is offered with it first, and the census surnames that
+// are everyday words mistyped (Teh, Thier) stay marked.
+func TestNames(t *testing.T) {
+	s, err := New(US, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"Damron", "DAMRON", "Peeples", "Trantham", "Neill", "O'Neill", "O’Neill", "Damron's", "Damrons", "Kris"} {
+		if !s.Correct(w) {
+			t.Errorf("%s is marked", w)
+		}
+	}
+	for _, w := range []string{"damron", "peeples", "Teh", "Thier", "Wehn", "Konklin"} {
+		if s.Correct(w) {
+			t.Errorf("%s is not marked", w)
+		}
+	}
+	if got := s.Suggest("damron", 5); !slices.Contains(got, "Damron") {
+		t.Errorf("suggestions for damron: %v", got)
+	}
+	if !GivenName("Kris") || GivenName("Damron") || GivenName("kris") {
+		t.Error("GivenName")
+	}
+}

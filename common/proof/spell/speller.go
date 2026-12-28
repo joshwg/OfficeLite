@@ -32,6 +32,8 @@ func New(variant Variant, user *UserDict) (*Speller, error) {
 //   - a word in the dictionary is correct as written, with a capital
 //     first letter (The, at the start of a sentence), or in capitals (THE);
 //   - a name is correct only with its capital: London, LONDON, not london;
+//     people's names the dictionary lacks come from the names list
+//     (names.go: Damron, Peeples, Trantham);
 //   - other mixed capitals must match the dictionary exactly (iPhone);
 //   - a possessive is correct if the word before the apostrophe is
 //     (the dog's, the dogs', James's);
@@ -70,6 +72,10 @@ func (s *Speller) known(word string) bool {
 		if s.dict.has(form, s.variant) || (s.user != nil && s.user.Has(form)) {
 			return true
 		}
+	}
+	// People's names the dictionary lacks (names.go): Damron, Peeples.
+	if isName(word) {
+		return true
 	}
 	// A word in capitals whose dictionary spelling has capitals inside
 	// it: IPHONE for iPhone, MCDONALD for McDonald.

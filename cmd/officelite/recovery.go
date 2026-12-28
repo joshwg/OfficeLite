@@ -42,6 +42,7 @@ func runRecovery(w *app.Window, fonts *gui.FontLibrary, entries []autorecover.En
 		e := w.Event()
 		expl.ListenEvents(e)
 		r.Files.ListenEvents(e)
+		gui.WindowIcon(e)
 		switch e := e.(type) {
 		case app.DestroyEvent:
 			if e.Err != nil {

@@ -6,6 +6,8 @@
 #   ./officelite.sh --windows [app options] [file ...]     Windows .exe (the WSL default)
 #   ./officelite.sh --apple                                build for Apple Silicon only
 #   ./officelite.sh --app [--install]                      build OfficeLite.app (on a Mac)
+#   ./officelite.sh --install [--default]                  install for this user (Linux)
+#   ./officelite.sh --uninstall                            take that install away again
 #   ./officelite.sh --build                                build only, for this machine
 #   ./officelite.sh --help                                 show this help
 #
@@ -23,6 +25,16 @@
 # documents and spreadsheets and can be made their default (Get Info, Open
 # with, Change All). --app --install also copies it to /Applications, or to
 # ~/Applications if that can't be written.
+# On Linux, --install builds OfficeLite and installs it for this user, as
+# desktop applications are: the program in ~/.local/lib/officelite, a
+# command ~/.local/bin/officelite, its icon in the icon theme and an entry
+# in the applications menu (GNOME, XFCE, KDE and the rest) with New
+# Document and New Spreadsheet on its right-click menu. File managers
+# (Files, Thunar, Dolphin) then offer it under Open With for documents
+# and spreadsheets, where it can be made their default. --default makes it
+# the default at once, for the Word, Excel and OpenDocument types (not for
+# plain text, CSV or tab-separated files), so that a double-click and
+# xdg-open open them in OfficeLite. On a Mac --install is --app --install.
 # Under WSL the default is the native Windows .exe (no extra packages needed;
 # it shows up as a normal Windows window). The Linux build needs the GUI
 # development headers:
@@ -53,10 +65,167 @@ case "${1:-}" in
 --windows) target=windows; shift ;;
 --apple) target=apple; shift ;;
 --app) target=app; shift ;;
+--install)
+    if [[ $(uname -s) == Darwin ]]; then
+        target=app # and --install stays, for the code below
+    else
+        target=install
+        shift
+    fi
+    ;;
+--uninstall) target=uninstall; shift ;;
 --build) build_only=true; shift ;;
 esac
 
-if [[ $target == app ]]; then
+# The Linux install (--install, --uninstall): where each part goes.
+data_home=${XDG_DATA_HOME:-$HOME/.local/share}
+lib_dir="$HOME/.local/lib/officelite"
+launcher="$HOME/.local/bin/officelite"
+desktop_file="$data_home/applications/officelite.desktop"
+icon_dir="$data_home/icons/hicolor"
+# The file types OfficeLite opens (as in cmd/officelite/Info.plist), by
+# their names in shared-mime-info. The ones before the line are made its
+# default by --default; the text types after it are only offered.
+office_types=(
+    application/vnd.openxmlformats-officedocument.wordprocessingml.document
+    application/vnd.ms-word.document.macroEnabled.12
+    application/msword
+    application/vnd.ms-word
+    application/vnd.openxmlformats-officedocument.wordprocessingml.template
+    application/vnd.ms-word.template.macroEnabled.12
+    application/msword-template
+    application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+    application/vnd.ms-excel.sheet.macroEnabled.12
+    application/vnd.ms-excel
+    application/vnd.openxmlformats-officedocument.spreadsheetml.template
+    application/vnd.ms-excel.template.macroEnabled.12
+    application/vnd.oasis.opendocument.text
+    application/rtf
+    text/rtf
+    application/vnd.apple.pages
+    application/vnd.apple.numbers
+)
+text_types=(text/plain text/csv text/tab-separated-values)
+
+# refresh_desktop tells the menus, file managers and icon theme about a
+# change. Each tool is optional: without it the change shows at the next
+# login instead.
+refresh_desktop() {
+    if command -v update-desktop-database >/dev/null; then
+        update-desktop-database "$data_home/applications" 2>/dev/null || true
+    fi
+    if [[ -d $icon_dir ]] && command -v gtk-update-icon-cache >/dev/null; then
+        gtk-update-icon-cache -f -t "$icon_dir" >/dev/null 2>&1 || true
+    fi
+}
+
+if [[ $target == uninstall ]]; then
+    rm -rf "$lib_dir"
+    rm -f "$launcher" "$desktop_file"
+    find "$icon_dir" -path '*/apps/officelite.png' -delete 2>/dev/null || true
+    # Defaults and associations that name it go too, or file managers
+    # keep a line for an application that's gone.
+    apps_list="${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list"
+    if [[ -f $apps_list ]]; then
+        sed -i -e '/=officelite\.desktop;\?$/d' -e 's/officelite\.desktop;//g' "$apps_list"
+    fi
+    refresh_desktop
+    echo "removed OfficeLite's install for $USER"
+    exit 0
+elif [[ $target == install ]]; then
+    make_default=false
+    case "${1:-}" in
+    --default) make_default=true ;;
+    "") ;;
+    *)
+        echo "--install takes only --default." >&2
+        exit 2
+        ;;
+    esac
+    if ! pkg-config --exists xkbcommon xkbcommon-x11 wayland-client egl glesv2 x11-xcb xcursor vulkan 2>/dev/null; then
+        echo "Missing GUI headers for the Linux build. Install them with:" >&2
+        sed -n '/^#.*sudo apt install/,/^#.*libvulkan-dev/p' "$0" | sed 's/^#//' >&2
+        exit 1
+    fi
+    # The defaults as they are, before the new entry is there: where no
+    # program was chosen for a type, the desktop takes the entry found
+    # first, which would be this one, so they are written down after.
+    declare -A before
+    if command -v xdg-mime >/dev/null; then
+        for t in "${office_types[@]}" "${text_types[@]}"; do
+            before[$t]=$(xdg-mime query default "$t" 2>/dev/null || true)
+        done
+    fi
+    mkdir -p "$lib_dir" "$(dirname "$launcher")" "$(dirname "$desktop_file")" "$icon_dir"
+    # The app ID names the window to the desktop (the X11 class, the
+    # Wayland app_id), which matches it to officelite.desktop for its
+    # icon and its place in the dock. Built to a new name and moved into
+    # place, so a running OfficeLite keeps its own file.
+    go build -ldflags "-X gioui.org/app.ID=officelite" -o "$lib_dir/officelite.new" ./cmd/officelite
+    mv -f "$lib_dir/officelite.new" "$lib_dir/officelite"
+    # The command sets software rendering unless asked otherwise, as the
+    # Linux run above does.
+    cat >"$launcher" <<EOF
+#!/bin/sh
+# OfficeLite, installed by officelite.sh --install.
+export LIBGL_ALWAYS_SOFTWARE="\${LIBGL_ALWAYS_SOFTWARE:-1}"
+exec "$lib_dir/officelite" "\$@"
+EOF
+    chmod 755 "$launcher"
+    go run ./cmd/mkicon -hicolor "$icon_dir"
+    mime=$(printf '%s;' "${office_types[@]}" "${text_types[@]}")
+    cat >"$desktop_file" <<EOF
+[Desktop Entry]
+Type=Application
+Name=OfficeLite
+GenericName=Documents and Spreadsheets
+Comment=WordLite for documents and ExcelLite for spreadsheets
+Exec="$launcher" %F
+Icon=officelite
+Terminal=false
+Categories=Office;WordProcessor;Spreadsheet;
+Keywords=word;excel;document;spreadsheet;docx;xlsx;
+MimeType=$mime
+StartupWMClass=officelite
+Actions=new-document;new-spreadsheet;
+
+[Desktop Action new-document]
+Name=New Document
+Exec="$launcher" --word
+
+[Desktop Action new-spreadsheet]
+Name=New Spreadsheet
+Exec="$launcher" --excel
+EOF
+    if command -v desktop-file-validate >/dev/null; then
+        desktop-file-validate "$desktop_file" || true
+    fi
+    refresh_desktop
+    if command -v xdg-mime >/dev/null; then
+        # Only --default changes what opens a file; otherwise each type
+        # keeps the program it had.
+        keep=("${text_types[@]}")
+        $make_default || keep+=("${office_types[@]}")
+        for t in "${keep[@]}"; do
+            p=${before[$t]:-}
+            if [[ -n $p && $p != officelite.desktop ]]; then
+                xdg-mime default "$p" "$t"
+            fi
+        done
+        if $make_default; then
+            xdg-mime default officelite.desktop "${office_types[@]}"
+        fi
+    elif $make_default; then
+        echo "warning: no xdg-mime, so OfficeLite isn't the default; choose it under Open With" >&2
+    fi
+    echo "installed OfficeLite $(sed -n 's/^const Version = "\(.*\)"$/\1/p' common/version/version.go) for $USER: $launcher"
+    case ":$PATH:" in
+    *":$(dirname "$launcher"):"*) ;;
+    *) echo "note: $(dirname "$launcher") isn't on PATH; the menu entry works anyway" ;;
+    esac
+    $make_default || echo "To open documents in it by default, run this again with --install --default, or choose it under Open With."
+    exit 0
+elif [[ $target == app ]]; then
     if [[ $(uname -s) != Darwin ]]; then
         echo "--app builds a Mac application and must be run on a Mac." >&2
         exit 1

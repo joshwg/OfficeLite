@@ -217,6 +217,7 @@ func Run(w *app.Window, cfg Config) error {
 		d.expl.ListenEvents(e)
 		d.files.ListenEvents(e)
 		d.drop.Event(e)
+		gui.WindowIcon(e)
 		switch e := e.(type) {
 		case app.DestroyEvent:
 			closed = true

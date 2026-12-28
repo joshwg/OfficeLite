@@ -55,7 +55,9 @@ func runChooser(w *app.Window, fonts *gui.FontLibrary, choose func(doctype.Kind)
 	defer gui.WatchAppearance(w.Invalidate)() // redraw when it turns dark or light
 	var ops op.Ops
 	for {
-		switch e := w.Event().(type) {
+		e := w.Event()
+		gui.WindowIcon(e)
+		switch e := e.(type) {
 		case app.DestroyEvent:
 			if e.Err != nil {
 				log.Print(e.Err)

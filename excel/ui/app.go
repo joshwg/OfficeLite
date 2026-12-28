@@ -225,6 +225,7 @@ func Run(w *app.Window, cfg Config) error {
 		a.expl.ListenEvents(e)
 		a.files.ListenEvents(e)
 		a.drop.Event(e)
+		gui.WindowIcon(e)
 		switch e := e.(type) {
 		case *app.ClosingEvent:
 			// Gio lets a window refuse to close (WM_CLOSE on Windows):

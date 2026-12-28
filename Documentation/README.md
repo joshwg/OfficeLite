@@ -57,6 +57,8 @@ notice but no save warning, since the template keeps its macros.
 ./officelite.sh --linux file.csv           # native Linux build (needs GUI headers)
 ./officelite.sh --apple                    # build only, for Apple Silicon
 ./officelite.sh --app --install            # on a Mac: build OfficeLite.app and put it in Applications
+./officelite.sh --install                  # on Linux: install for this user, with a menu entry and icon
+./officelite.sh --uninstall                # on Linux: take that install away
 ./officelite.sh --build                    # build only
 ```
 
@@ -86,6 +88,25 @@ All. Installing it takes no kind of file away from the application that
 opens it now. The application is signed for the Mac that built it only;
 giving it to someone else needs a Developer ID signature and Apple's
 notarization.
+
+On Linux, `--install` builds OfficeLite and installs it for the current
+user, as desktop applications are installed: the program in
+`~/.local/lib/officelite`, a command `~/.local/bin/officelite`, its icon in
+the icon theme (`~/.local/share/icons/hicolor`) and an entry in the
+applications menu (`~/.local/share/applications/officelite.desktop`). It
+works under GNOME, XFCE, KDE and other desktops that follow the freedesktop
+conventions. The entry's right-click menu has New Document and New
+Spreadsheet. File managers (Files, Thunar, Dolphin) offer OfficeLite under
+Open With for documents and spreadsheets, and each window shows its icon in
+the panel and the window switcher. Installing it takes no kind of file away
+from the application that opens it now. To make OfficeLite that
+application, choose it under Open With in the file manager's Properties, or
+install with `--install --default`: Word, Excel, OpenDocument text, RTF,
+Pages and Numbers files then open in it on a double-click and with
+`xdg-open`. Plain text, CSV and tab-separated files keep their own
+application either way. Run `--install` again after pulling to update;
+`--uninstall` removes every file it put in place and the defaults that name
+it.
 
 For macOS builds, install Apple's command-line developer tools if needed and
 enable CGO:

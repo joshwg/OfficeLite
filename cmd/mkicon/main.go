@@ -13,11 +13,17 @@
 //
 // With -apps it also writes each app's own icon, its page alone
 // (wordlite.png and excellite.png), for the start window (gui.Chooser).
+//
+// With -hicolor DIR it writes only the icon theme's copies,
+// DIR/NxN/apps/officelite.png at each size the Linux desktops look for,
+// and nothing else (officelite.sh --install, into
+// ~/.local/share/icons/hicolor).
 package main
 
 import (
 	"bytes"
 	"flag"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -41,7 +47,12 @@ func main() {
 	dir := flag.String("o", ".", "output directory")
 	preview := flag.String("preview", "", "also write a PNG of every size on light and dark backgrounds")
 	apps := flag.String("apps", "", "also write the apps' own icons to this directory")
+	hicolor := flag.String("hicolor", "", "write only the Linux icon theme's copies, under this directory")
 	flag.Parse()
+	if *hicolor != "" {
+		writeHicolor(*hicolor)
+		return
+	}
 
 	var images []*image.RGBA
 	for _, s := range sizes {
@@ -76,6 +87,27 @@ func main() {
 		"rsrc_windows_amd64.syso": syso,
 	} {
 		if err := os.WriteFile(filepath.Join(*dir, name), data, 0o644); err != nil {
+			log.Fatal(err)
+		}
+	}
+}
+
+// hicolorSizes are the sizes of the freedesktop icon theme's PNG folders
+// that panels, menus and file managers ask for.
+var hicolorSizes = []int{16, 22, 24, 32, 48, 64, 128, 256}
+
+// writeHicolor writes dir/NxN/apps/officelite.png for each hicolor size.
+func writeHicolor(dir string) {
+	for _, n := range hicolorSizes {
+		var b bytes.Buffer
+		if err := png.Encode(&b, Draw(n)); err != nil {
+			log.Fatal(err)
+		}
+		sub := filepath.Join(dir, fmt.Sprintf("%dx%d", n, n), "apps")
+		if err := os.MkdirAll(sub, 0o755); err != nil {
+			log.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(sub, "officelite.png"), b.Bytes(), 0o644); err != nil {
 			log.Fatal(err)
 		}
 	}

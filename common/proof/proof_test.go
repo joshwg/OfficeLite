@@ -58,7 +58,7 @@ func TestCheck(t *testing.T) {
 		// in part: formulas, symbols, objects and symbol-font text (U+FFFC).
 		// Unit symbols after a number, and "et al", are correct only there.
 		{"A 10 ns edge, 3.3 mV, 50 kOhm, 2 GSps, a 3-ns delay, 12 dBm and 5 ppm; Murmann et al. found it, but ns, et and al alone are marked, and 10 nx is too.",
-			[]string{"Murmann", "ns", "et", "al", "nx"}},
+			[]string{"ns", "et", "al", "nx"}}, // Murmann before et al. is a name (names.go)
 		// Latin phrases: each word only within its phrase, in any case.
 		{"Prima facie, a priori and de facto, the claim is per se valid; mens rea, vis-à-vis and IN VITRO too. But rea, de and facie alone are marked.",
 			[]string{"rea", "de", "facie"}},
@@ -130,8 +130,8 @@ func TestIgnoreAndUserDict(t *testing.T) {
 		t.Fatalf("marks %v", got)
 	}
 	c.IgnoreAll("zorblax") // with exactly these capitals
-	c.IgnoreAll("zorb’s")
-	if got := flagged(c, "zorb's zorb’s Zorb's"); !reflect.DeepEqual(got, []string{"Zorb's"}) {
+	c.IgnoreAll("xqzorb’s")
+	if got := flagged(c, "xqzorb's xqzorb’s Xqzorb's"); !reflect.DeepEqual(got, []string{"Xqzorb's"}) {
 		t.Errorf("IgnoreAll with an apostrophe: %v", got)
 	}
 	if got := flagged(c, s); !reflect.DeepEqual(got, []string{"Zorblax", "Frobni"}) {

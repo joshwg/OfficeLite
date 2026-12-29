@@ -10,6 +10,8 @@
 // suggestions. It is decoded once, on first use, into one block of bytes
 // that is searched by bisection; nothing is indexed ahead of time, so it
 // costs about 2 MB of memory in the desktop and browser builds alike.
+// People's names the dictionary lacks are in a second list (names.go),
+// decoded the first time a word with a capital is not in the dictionary.
 package spell
 
 import (
@@ -210,6 +212,16 @@ func (d *Dict) find(w string) int {
 func (d *Dict) has(w string, v Variant) bool {
 	i := d.find(w)
 	return i >= 0 && d.flags[i]&byte(v) != 0
+}
+
+// Rank returns the frequency rank of word, spelled exactly so (0 if the
+// word is not in the dictionary or has no count): one step per doubling
+// of its count in a large corpus of books, up to MaxRank.
+func (d *Dict) Rank(word string) int {
+	if i := d.find(word); i >= 0 {
+		return int(d.rank[i])
+	}
+	return 0
 }
 
 // Has reports whether the dictionary has word, spelled exactly so, in any

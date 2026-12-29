@@ -155,9 +155,16 @@ func (c *Checker) Check(s string) []Issue {
 	}
 	var issues []Issue
 	words := text.Words(s)
-	var runes []rune // s as characters, made if a hyphenated word needs it
+	var runes []rune // s as characters, made if a hyphenated word or a name needs it
 	for i, w := range words {
 		if c.opts.NoSpelling || !c.wrong(w) || inContext(words, i) {
+			continue
+		}
+		// A surname where the words around it say so (names.go).
+		if runes == nil {
+			runes = []rune(s)
+		}
+		if nameInContext(runes, words, i) {
 			continue
 		}
 		// A word the dictionary only has with its hyphen: Wi-Fi.

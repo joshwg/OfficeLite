@@ -77,11 +77,36 @@ const (
 // capitals of word (Teh gives The). It returns nil for a word it has
 // nothing for.
 func (s *Speller) Suggest(word string, max int) []string {
+	list := s.suggest(word, max)
+	// A name typed without its capital (damron) is offered with it, after
+	// the first nameSuggestAt dictionary words: more lower-case typing
+	// mistakes are surnames by chance (cort for court is the name Cort)
+	// than names are typed without their capital, and first place cost
+	// 1.6 points of top-1 corrections on Holbrook and 1.9 on aspell.
+	r, size := utf8.DecodeRuneInString(word)
+	if !unicode.IsLower(r) || max <= 0 {
+		return list
+	}
+	name := string(unicode.ToUpper(r)) + word[size:]
+	if !isName(name) || slices.Contains(list, name) {
+		return list
+	}
+	at := min(nameSuggestAt, len(list), max-1)
+	list = slices.Insert(list, at, name)
+	return list[:min(len(list), max)]
+}
+
+// nameSuggestAt is where a capitalised name goes among the suggestions
+// for its lower-case spelling.
+const nameSuggestAt = 3
+
+// suggest is Suggest without the names list.
+func (s *Speller) suggest(word string, max int) []string {
 	word = strings.ReplaceAll(word, "’", "'")
 	// A possessive: correct the word before the apostrophe.
 	for _, suffix := range []string{"'s", "'S", "'"} {
 		if base, ok := strings.CutSuffix(word, suffix); ok && base != "" && !s.known(base) {
-			list := s.Suggest(base, max)
+			list := s.suggest(base, max)
 			for i := range list {
 				list[i] += suffix
 			}

@@ -9,7 +9,7 @@
 //
 // A download is the only time OfficeLite touches the network for
 // proofing, and it happens only when the user says so: the first window
-// asks once (gui.ModelPrompt), and the Info page has a button. It resumes
+// asks once (gui.ModelPrompt), and the settings page has a button. It resumes
 // where it stopped, files go in under temporary names and are renamed
 // into place, and a record (installed.json) says which versions are in.
 // A program whose modelpack names other versions downloads only those.
@@ -161,7 +161,7 @@ func writeIfChanged(file string, b []byte) error {
 }
 
 // The settings key that records the user's answer to the download
-// question: "no" once declined (the Info page can still download).
+// question: "no" once declined (the settings page can still download).
 const modelDownloadKey = "proofModelDownload"
 
 // download is the state of a download in progress or ended.
@@ -217,7 +217,7 @@ func DeclineModelDownload() {
 
 // StartModelDownload begins fetching the grammar model in the
 // background, unless it is already under way. OnModelResults is called
-// as it goes (so that the Info page's progress is drawn) and when it
+// as it goes (so that the settings page's progress is drawn) and when it
 // ends; once installed, the model is used without a restart.
 func StartModelDownload() {
 	download.Lock()

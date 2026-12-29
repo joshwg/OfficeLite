@@ -278,14 +278,16 @@ func (d *window) savedAs(s saveSnap, r gui.SaveAsResult) {
 	d.afterSave()
 }
 
-// backstagePage returns the rows of the Info, Save As, Print and Export
-// pages.
+// backstagePage returns the rows of the Info, Save As, Print, Export
+// and settings pages.
 func (d *window) backstagePage(p gui.Page) []layout.Widget {
 	th := d.th
 	bs := &d.bs
 	switch p {
 	case gui.PageInfo:
 		return d.infoPage()
+	case gui.PageSettings:
+		return d.back.SettingsRows(th, ".docx")
 	case gui.PageSaveAs:
 		for i := range saveFormats {
 			for bs.saveOpts[i].Clicked(d.gtx) {
@@ -340,7 +342,7 @@ func (d *window) backstagePage(p gui.Page) []layout.Widget {
 }
 
 // infoPage returns the rows of the Info page: the file's properties and
-// counts, what isn't shown, AutoRecover, AutoSave and About.
+// counts, what isn't shown and About.
 func (d *window) infoPage() []layout.Widget {
 	th := d.th
 	doc := d.doc
@@ -380,10 +382,6 @@ func (d *window) infoPage() []layout.Widget {
 			rows = append(rows, th.Paragraph("• "+w, gui.ChromeText))
 		}
 	}
-	rows = append(rows, d.back.AutoRecoverRows(th)...)
-	rows = append(rows, d.back.AutoSaveRows(th, ".docx")...)
-	rows = append(rows, d.back.AppearanceRows(th)...)
-	rows = append(rows, d.back.ProofingRows(th)...)
 	rows = append(rows, th.Heading("About"),
 		th.Paragraph(version.String()+" · "+appName+" · MIT License", gui.MutedText))
 	return rows

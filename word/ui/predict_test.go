@@ -132,7 +132,7 @@ func TestPrediction(t *testing.T) {
 		t.Errorf("Tab with the prediction out of view: %q", got)
 	}
 
-	// Turned off elsewhere (File, Info, or another window): the one
+	// Turned off elsewhere (the settings page, or another window): the one
 	// showing goes at once.
 	h.press(key.NameDeleteBackward, 0)
 	h.typeText("f")

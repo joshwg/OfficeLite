@@ -1,5 +1,5 @@
 // AutoSave controls: the on/off Switch, the title bar's AutoSave switch and
-// status, and the backstage Info page's AutoSave default setting.
+// status, and the settings page's AutoSave default setting.
 
 package gui
 
@@ -153,7 +153,7 @@ func (s *AutoSaveSwitch) Layout(gtx layout.Context, th *Theme, on bool, why stri
 	return clicked, d
 }
 
-// AutoSaveRows are the Info page's AutoSave setting: whether AutoSave
+// AutoSaveRows are the settings page's AutoSave setting: whether AutoSave
 // starts on for the files it works with.
 func (b *Backstage) AutoSaveRows(th *Theme, ext string) []layout.Widget {
 	items := []DropItem{{Label: "Off"}, {Label: "On"}}

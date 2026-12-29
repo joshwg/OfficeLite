@@ -73,6 +73,7 @@ func main() {
 	// Ctrl+Tab and Option+Tab on a Mac, which Gio drops (literaltab_darwin.go).
 	gui.OnLiteralTab = openWindows.invalidateAll
 	handleLiteralTab()
+	handleSettingsMenu() // Settings… in the Mac's application menu (settings_darwin.go)
 	proof.OnModelResults = openWindows.invalidateAll
 	var windows sync.WaitGroup
 	var started atomic.Int32 // windows this process has started

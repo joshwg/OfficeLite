@@ -41,7 +41,7 @@ func Preview(gtx layout.Context, fonts *gui.FontLibrary, list *recent.List, doc 
 	if path != "" {
 		d.fileInfo, _ = os.Stat(path)
 	}
-	for p := gui.PageHome; p <= gui.PageClose; p++ {
+	for p := gui.PageHome; p <= gui.PageSettings; p++ {
 		if strings.EqualFold(p.String(), page) {
 			d.back.Show(p)
 		}

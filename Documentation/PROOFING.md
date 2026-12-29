@@ -45,7 +45,8 @@ Right-click a grammar mistake and the menu starts with what kind of
 mistake it is (hold the pointer over it for the explanation), the
 **correction** to put in its place (one step for Undo, "Grammar"), and
 **Don't Check This Rule**, which stops that kind of mistake being marked,
-in every window, until it is turned on again on File ▸ Info.
+in every window, until it is turned on again in
+[Settings](#settings).
 
 **Review ▸ Check Spelling as You Type** and **Check Grammar as You Type**
 turn the two kinds of underline off and on.
@@ -82,7 +83,8 @@ replace, names, cell references, numbers) are not checked.
 
 ## Settings
 
-On **File ▸ Info**, under Proofing. They apply to every open window (another
+In **Settings** (Cmd+, on a Mac, Ctrl+, on Linux; **File ▸ Options** on
+Windows; see [Settings](./README.md#settings)), under Proofing. They apply to every open window (another
 window shows the change when it is next drawn) and are kept in
 `settings.json` in the user's config directory (keys
 `proofSpelling`, `proofLanguage`, `proofIgnoreUpper`, `proofIgnoreDigits`,
@@ -112,7 +114,7 @@ A page never writes its copy over the server's: it reads the server's,
 merges in what was changed on the page (the settings changed, the words
 added or removed) and writes that back, so pages open at once keep each
 other's changes, and a page that could not reach the server writes
-nothing until it can. File ▸ Info says so when the last save did not get
+nothing until it can. The settings page says so when the last save did not get
 through.
 
 ## What is checked
@@ -460,7 +462,7 @@ underline, and the same right-click menu, whose title says **Grammar
 puts in or takes out a word covers the word before it, so the underline
 sits on a word and the correction is what the words become: `want buy`
 offers `want to`. Don't Check This Rule turns the model's marks off, and
-File ▸ Info lists them with the rules to turn back on. File ▸ Info also
+Settings lists them with the rules to turn back on. Settings also
 says whether the model is in use and how long it takes a sentence.
 
 Where a rule and the model mark the same words, the rule's mark is shown.
@@ -506,7 +508,7 @@ use the program takes about 1.2 GB of memory.
 The first time OfficeLite starts (after the light or dark question) it
 asks whether to download the model: 556 MB, once. **Download** fetches it
 in the background, and the model starts checking as soon as it arrives,
-with no restart. **No thanks** is remembered; the Info page's Proofing
+with no restart. **No thanks** is remembered; the settings page's Proofing
 section has the same Download button for later, shows how far a download
 has got (with Stop: the next download goes on from there), and has
 Remove once the model is in.
@@ -531,7 +533,7 @@ On Windows the llama.cpp libraries need Microsoft's Visual C++ runtime,
 version 14.40 or newer. An older one does not fail cleanly: the program
 dies inside llama.cpp on its first call. So OfficeLite reads the version
 of `msvcp140.dll` in the system folder before loading anything, and if
-it is missing or too old the Info page says the model could not be
+it is missing or too old the settings page says the model could not be
 loaded and why (install the latest Visual C++ Redistributable from
 Microsoft and restart). A Windows 11 machine with runtime 14.30 (2021)
 was seen to need this. On Linux they need `libffi.so.8`, which current
@@ -612,7 +614,7 @@ typing never waits for it. Without the
 model, the word counts described below make the predictions; they speak
 seldom, on purpose: about ten times in a hundred words, and only when at
 least three more characters can be offered. **Review ▸ Show Text
-Predictions** turns it off and on, as does the setting on File ▸ Info.
+Predictions** turns it off and on, as does the one in Settings.
 Words are offered in the spelling of the dictionary language chosen there
 (`organization` or `organisation`).
 
@@ -791,7 +793,7 @@ and 2 GB of memory.
 - In WordLite, headers, footers, notes and text boxes are checked only
   while they are being edited. The document's own language and
   "do not check spelling" marks on styles are not read yet: everything is
-  checked in the language set on File ▸ Info.
+  checked in the language set in Settings.
 - There is no Spelling dialog that steps through the document or the
   workbook (F7) yet, so text already in cells is not checked.
 - One word at a time: a wrong word that is itself a word (`form` for

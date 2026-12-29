@@ -281,7 +281,7 @@ commands and the spelling switch:
 - **Check Spelling as You Type** turns the red wavy underlines under
   misspelled words on or off, in every window. Right-click an underlined
   word for suggestions, Ignore All and Add to Dictionary. The language
-  and the other settings are on File ▸ Info; see
+  and the other settings are in [Settings](./README.md#settings); see
   [PROOFING.md](./PROOFING.md).
 - **Check Grammar as You Type** does the same for the blue double
   underlines under grammar mistakes (a apple, their is, he don't).

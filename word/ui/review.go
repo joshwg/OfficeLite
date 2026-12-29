@@ -69,7 +69,7 @@ func (d *window) reviewMenu() gui.Menu {
 		revShowComments: {Label: "Show Comments", Checked: d.cm.open, Tip: "Show or hide the Comments pane."},
 		13:              {Separator: true},
 		revSpelling: {Label: "Check Spelling as You Type", Checked: proof.CurrentSettings().Spelling,
-			Tip: "Underline misspelled words in red; right-click one for suggestions. The language and other settings are on File, Info."},
+			Tip: "Underline misspelled words in red; right-click one for suggestions. The language and other settings are in " + gui.SettingsPlace() + "."},
 		revGrammar: {Label: "Check Grammar as You Type", Checked: proof.CurrentSettings().Grammar,
 			Tip: "Underline grammar mistakes in blue; right-click one for the correction."},
 		revPredict: {Label: "Show Text Predictions", Checked: proof.CurrentSettings().Predict,

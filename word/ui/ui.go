@@ -143,6 +143,7 @@ type window struct {
 
 	menu     gui.MenuBar
 	back     gui.Backstage
+	settings gui.SettingsTarget   // asked for from the Mac's application menu
 	look     gui.AppearancePrompt // the first start's light-or-dark question
 	askModel gui.ModelPrompt      // then whether to download the grammar model
 	bs       backstageState
@@ -197,6 +198,7 @@ func Run(w *app.Window, cfg Config) error {
 	defer d.endRun(&closed) // recover.go: a normal close deletes the recovery copy, a crash keeps it
 	d.startAutoSave()
 	defer d.as.Saver.Close()
+	defer d.settings.Open(w.Invalidate)()     // for the Mac's application menu
 	defer gui.WatchAppearance(w.Invalidate)() // redraw when it turns dark or light
 	if cfg.Recovered != nil {
 		d.openRecovered(*cfg.Recovered)
@@ -220,6 +222,7 @@ func Run(w *app.Window, cfg Config) error {
 		d.files.ListenEvents(e)
 		d.drop.Event(e)
 		gui.WindowIcon(e)
+		d.settings.Event(e)
 		switch e := e.(type) {
 		case app.DestroyEvent:
 			closed = true

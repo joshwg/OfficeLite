@@ -1,10 +1,12 @@
-// Tests for the start window: choosing an app by mouse and by keyboard.
+// Tests for the start window: choosing an app by mouse and by keyboard,
+// and the tooltips that name the keys.
 
 package gui
 
 import (
 	"image"
 	"testing"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/io/event"
@@ -16,6 +18,7 @@ import (
 	"gioui.org/unit"
 
 	"officelite/common/doctype"
+	"officelite/common/limits"
 )
 
 // TestChooser checks that a click, a letter, and Enter on the focused card
@@ -70,5 +73,47 @@ func TestChooser(t *testing.T) {
 				t.Errorf("chose %v, want [%v]", got, c.want)
 			}
 		})
+	}
+}
+
+// TestChooserTips checks that resting the pointer on an icon shows a
+// tooltip with that app's key, and that a click still chooses the app.
+func TestChooserTips(t *testing.T) {
+	for _, c := range []struct {
+		x    float32
+		key  string
+		kind doctype.Kind
+	}{{120, "W", doctype.Document}, {360, "E", doctype.Spreadsheet}} {
+		got := doctype.Unknown
+		ch := NewChooser(NewFontLibrary(), func(k doctype.Kind) { got = k }, func() {})
+		var router input.Router
+		var ops op.Ops
+		now := time.Now()
+		frame := func(after time.Duration) {
+			now = now.Add(after)
+			ops.Reset()
+			ch.Layout(layout.Context{Ops: &ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Now: now,
+				Constraints: layout.Exact(image.Pt(int(ChooserWidth), int(ChooserHeight))), Source: router.Source()})
+			router.Frame(&ops)
+		}
+		p := f32.Pt(c.x, float32(ChooserHeight)/2)
+		frame(0)
+		router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: p})
+		frame(0)
+		frame(0)
+		if !ch.tips.lastShow.IsZero() {
+			t.Errorf("%s: tip shown at once", c.key)
+		}
+		frame(limits.TipDelay)
+		if ch.tips.lastShow != now || ch.tips.tip.Keys != c.key {
+			t.Errorf("tip %+v shown %v, want key %s", ch.tips.tip, ch.tips.lastShow == now, c.key)
+		}
+		router.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: p},
+			pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: p})
+		frame(0)
+		frame(0)
+		if got != c.kind {
+			t.Errorf("click chose %v, want %v", got, c.kind)
+		}
 	}
 }

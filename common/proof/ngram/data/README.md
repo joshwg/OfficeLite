@@ -65,7 +65,7 @@ nobody should be offered.
 ## Credit in the program
 
 The Wikinews licence asks for credit where the work is used. The model is
-inside the program, so the credit is too: File ▸ Info, under Proofing,
+inside the program, so the credit is too: the settings page, under Proofing,
 names Wikinews and its licence, Project Gutenberg and the SCOWL word
 lists, and says that the counts were made for OfficeLite.
 

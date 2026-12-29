@@ -35,13 +35,19 @@ const (
 	PagePrint
 	PageExport
 	PageClose
+	PageSettings // Options on Windows, at the foot of the column; elsewhere opened from a menu (settings.go)
 	numPages
 )
 
-var pageNames = [numPages]string{"Home", "New", "Open", "Info", "Save", "Save As", "Print", "Export", "Close"}
+var pageNames = [numPages]string{"Home", "New", "Open", "Info", "Save", "Save As", "Print", "Export", "Close", ""}
 
 // String returns the page's name as shown in the navigation column.
-func (p Page) String() string { return pageNames[p] }
+func (p Page) String() string {
+	if p == PageSettings {
+		return settingsName()
+	}
+	return pageNames[p]
+}
 
 // Template is a tile in the New section.
 type Template struct {
@@ -78,7 +84,7 @@ type BackstageConfig struct {
 	TemplateNote string
 	Recent       []recent.Entry
 	// Content returns the rows of the app's own pages (Info, Save As,
-	// Print, Export), below the page title.
+	// Print, Export, Settings), below the page title.
 	Content func(p Page) []layout.Widget
 }
 
@@ -96,12 +102,12 @@ type Backstage struct {
 	tiles    []widget.Clickable
 	recents  []widget.Clickable
 	list     widget.List
-	recover  DropDown      // the Info page's AutoRecover interval (recovery.go)
-	autosave DropDown      // the Info page's AutoSave default (autosave.go)
-	look     DropDown      // the Info page's light/dark mode (appearance.go)
+	recover  DropDown      // the settings page's AutoRecover interval (recovery.go)
+	autosave DropDown      // the settings page's AutoSave default (autosave.go)
+	look     DropDown      // the settings page's light/dark mode (appearance.go)
 	darkPage ColorPicker   // its dark mode page color
 	darkText ColorPicker   // and text color
-	proofing proofingDrops // the Info page's Proofing settings (proofing.go)
+	proofing proofingDrops // the settings page's Proofing settings (proofing.go)
 }
 
 // Show opens the backstage at page p.
@@ -171,8 +177,9 @@ func (b *Backstage) update(gtx layout.Context, cfg BackstageConfig, handle func(
 }
 
 // navColumn draws the accent-colored navigation column: the back button,
-// a row per page with the current one highlighted, and the version at the
-// foot.
+// a row per page with the current one highlighted, and at the foot Options
+// (on Windows) and the version. Settings opened from an application menu
+// are not part of File, so their column has no pages.
 func (b *Backstage) navColumn(gtx layout.Context, th *Theme) layout.Dimensions {
 	w := gtx.Dp(180)
 	h := gtx.Constraints.Max.Y
@@ -191,7 +198,10 @@ func (b *Backstage) navColumn(gtx layout.Context, th *Theme) layout.Dimensions {
 			})
 		}),
 	}
-	for p := Page(0); p < numPages; p++ {
+	for p := Page(0); p < PageSettings; p++ {
+		if b.Page == PageSettings && settingsAt != settingsInFile {
+			break
+		}
 		if p == PageInfo {
 			rows = append(rows, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				m := gtx.Dp(16)
@@ -199,30 +209,14 @@ func (b *Backstage) navColumn(gtx layout.Context, th *Theme) layout.Dimensions {
 				return layout.Dimensions{Size: image.Pt(w, gtx.Dp(17))}
 			}))
 		}
-		rows = append(rows, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			bg := colors.Transparent
-			if p == b.Page {
-				bg = th.AccentDark
-			}
-			return Hoverable(gtx, &b.nav[p], bg, colors.Mix(th.Accent, th.AccentDark, 0.6), func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints = layout.Exact(image.Pt(w, gtx.Dp(38)))
-				return layout.Inset{Left: 18}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					return Middle(gtx, func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								gtx.Constraints.Min.X = gtx.Dp(18)
-								return pageIcon(p).Layout(gtx, colors.White)
-							}),
-							layout.Rigid(layout.Spacer{Width: 12}.Layout),
-							layout.Rigid(th.Label(14, p.String(), colors.White, font.Normal).Layout),
-						)
-					})
-				})
-			})
-		}))
+		rows = append(rows, b.navRow(th, p, w))
 	}
 	rows = append(rows,
-		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{Size: gtx.Constraints.Min} }),
+		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{Size: gtx.Constraints.Min} }))
+	if settingsAt == settingsInFile {
+		rows = append(rows, b.navRow(th, PageSettings, w), layout.Rigid(layout.Spacer{Height: 8}.Layout))
+	}
+	rows = append(rows,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Left: 18, Bottom: 14}.Layout(gtx,
 				th.Label(12, version.String(), colors.RGBA(255, 255, 255, 0xC0), font.Normal).Layout)
@@ -232,9 +226,34 @@ func (b *Backstage) navColumn(gtx layout.Context, th *Theme) layout.Dimensions {
 	return layout.Dimensions{Size: image.Pt(w, h)}
 }
 
+// navRow is the navigation column's row for page p, w pixels wide.
+func (b *Backstage) navRow(th *Theme, p Page, w int) layout.FlexChild {
+	return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		bg := colors.Transparent
+		if p == b.Page {
+			bg = th.AccentDark
+		}
+		return Hoverable(gtx, &b.nav[p], bg, colors.Mix(th.Accent, th.AccentDark, 0.6), func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints = layout.Exact(image.Pt(w, gtx.Dp(38)))
+			return layout.Inset{Left: 18}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return Middle(gtx, func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							gtx.Constraints.Min.X = gtx.Dp(18)
+							return pageIcon(p).Layout(gtx, colors.White)
+						}),
+						layout.Rigid(layout.Spacer{Width: 12}.Layout),
+						layout.Rigid(th.Label(14, p.String(), colors.White, font.Normal).Layout),
+					)
+				})
+			})
+		})
+	})
+}
+
 // pageIcon returns the navigation column's icon for page p.
 func pageIcon(p Page) *Icon {
-	return [numPages]*Icon{IconHome, IconNew, IconOpen, IconInfo, IconSave, IconSave, IconPrint, IconExport, IconClose}[p]
+	return [numPages]*Icon{IconHome, IconNew, IconOpen, IconInfo, IconSave, IconSave, IconPrint, IconExport, IconClose, IconGear}[p]
 }
 
 // content lays out the selected page as a scrolling list: Home, New and
@@ -334,13 +353,15 @@ const (
 )
 
 // tile draws one New tile: template t's thumbnail in a border that
-// thickens to the accent on hover, with its name below.
+// thickens on hover, with its name below. Its color is that of the app
+// that opens it, so a workbook is amber in WordLite too.
 func (b *Backstage) tile(gtx layout.Context, th *Theme, btn *widget.Clickable, t Template) layout.Dimensions {
 	return Hoverable(gtx, btn, colors.Transparent, colors.Transparent, func(gtx layout.Context) layout.Dimensions {
 		tw, tht := gtx.Dp(tileWidth), gtx.Dp(tileHeight)
+		accent := kindAccent(t.Kind, th)
 		border := ChromeLine
 		if btn.Hovered() {
-			border = th.Accent
+			border = accent
 		}
 		bw := gtx.Dp(1)
 		if btn.Hovered() {
@@ -350,7 +371,7 @@ func (b *Backstage) tile(gtx layout.Context, th *Theme, btn *widget.Clickable, t
 		g := gtx
 		g.Constraints = layout.Exact(image.Pt(tw-2*bw, tht-2*bw))
 		off := op.Offset(image.Pt(bw, bw)).Push(gtx.Ops)
-		Thumbnail(g, t.Kind, th.Accent)
+		Thumbnail(g, t.Kind, accent)
 		off.Pop()
 		off = op.Offset(image.Pt(0, tht+gtx.Dp(8))).Push(gtx.Ops)
 		g.Constraints = layout.Constraints{Max: image.Pt(tw, gtx.Dp(40))}
@@ -406,7 +427,7 @@ func (b *Backstage) recentRows(th *Theme, list []recent.Entry, n int) []layout.W
 	return rows
 }
 
-// Accent colors of the apps, for recent-file icons.
+// Accent colors of the apps, for New tiles and recent-file icons.
 var (
 	ExcelAccent = colors.RGB(0xA85C00) // the icon's amber, deepened for white text
 	WordAccent  = colors.RGB(0x5E3FBF) // the icon's violet

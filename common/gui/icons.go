@@ -27,6 +27,7 @@ var (
 	IconPC     = mustIcon(icons.HardwareComputer)
 	IconCloud  = mustIcon(icons.FileCloud)
 	IconInfo   = mustIcon(icons.ActionInfo)
+	IconGear   = mustIcon(icons.ActionSettings)
 	IconSave   = mustIcon(icons.ContentSave)
 	IconPrint  = mustIcon(icons.ActionPrint)
 	IconExport = mustIcon(icons.FileFileUpload)

@@ -93,6 +93,7 @@ type App struct {
 
 	menu        gui.MenuBar
 	back        gui.Backstage
+	settings    gui.SettingsTarget   // asked for from the Mac's application menu
 	look        gui.AppearancePrompt // the first start's light-or-dark question
 	askModel    gui.ModelPrompt      // then whether to download the grammar model
 	bs          backstageState
@@ -201,6 +202,7 @@ func Run(w *app.Window, cfg Config) error {
 	defer a.endRun(&closed) // recover.go: a normal close deletes the recovery copy, a crash keeps it
 	a.startAutoSave()
 	defer a.as.Saver.Close()
+	defer a.settings.Open(w.Invalidate)()     // for the Mac's application menu
 	defer gui.WatchAppearance(w.Invalidate)() // redraw when it turns dark or light
 	if cfg.Recovered != nil {
 		a.openRecovered(*cfg.Recovered)
@@ -226,6 +228,7 @@ func Run(w *app.Window, cfg Config) error {
 		a.files.ListenEvents(e)
 		a.drop.Event(e)
 		gui.WindowIcon(e)
+		a.settings.Event(e)
 		switch e := e.(type) {
 		case *app.ClosingEvent:
 			// Gio lets a window refuse to close (WM_CLOSE on Windows):

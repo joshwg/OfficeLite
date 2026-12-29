@@ -1,4 +1,4 @@
-// The Info page's Proofing settings: whether spelling is checked as you
+// The settings page's Proofing settings: whether spelling is checked as you
 // type, the dictionary language, and what the checker leaves alone. They
 // apply to every window at once and are saved for later (proof.SetSettings).
 
@@ -27,7 +27,7 @@ type proofingDrops struct {
 	modelGet, modelStop, modelRemove widget.Clickable
 }
 
-// ProofingRows are the Info page's Proofing settings.
+// ProofingRows are the settings page's Proofing settings.
 func (b *Backstage) ProofingRows(th *Theme) []layout.Widget {
 	cur := proof.CurrentSettings()
 	set := func(change func(*proof.Settings)) {

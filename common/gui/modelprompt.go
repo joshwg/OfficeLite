@@ -1,6 +1,6 @@
 // The grammar model's first-start question: download it? Asked once, by
 // one window, after the light-or-dark question has been answered, and
-// never again once answered either way (the Info page's Proofing section
+// never again once answered either way (the settings page's Proofing section
 // can still download or remove it). The download itself is
 // proof.StartModelDownload.
 
@@ -34,7 +34,7 @@ type ModelPrompt struct {
 }
 
 // ModelAbout says what the model is and costs, for the question and the
-// Info page.
+// settings page.
 func ModelAbout() string {
 	return fmt.Sprintf("OfficeLite can check grammar with a small language model that runs on this computer, "+
 		"so what you write never leaves it. It is a one-time download of %.0f MB (from Hugging Face and "+
@@ -56,7 +56,7 @@ func (p *ModelPrompt) Layout(gtx layout.Context, th *Theme) {
 			return
 		}
 		p.dlg.Show("Check grammar with a language model?", ModelAbout()+
-			" You can download or remove it later on the File menu's Info page.", "Download", "No thanks")
+			" You can download or remove it later in "+SettingsPlace()+".", "Download", "No thanks")
 	}
 	switch p.dlg.Clicked(gtx) {
 	case 0:

@@ -94,6 +94,10 @@ func (d *window) menus() []gui.Menu {
 // menuChosen runs the menu item ev names, or switches to the ribbon tab
 // whose header was clicked.
 func (d *window) menuChosen(ev gui.MenuEvent) {
+	if ev.Menu == gui.MenuApp {
+		d.showSettings()
+		return
+	}
 	if ev.Item == gui.MenuTab {
 		tab := d.tab
 		switch ev.Menu {
@@ -179,6 +183,9 @@ func (d *window) layout(gtx layout.Context) {
 	d.gtx = gtx
 	d.takeDrops() // drop.go
 	d.globalKeys(gtx)
+	if d.settings.Asked() {
+		d.showSettings() // from the Mac's application menu
+	}
 	opening := d.opening() // a placeholder document: no editing (ui.go)
 	if !opening {
 		d.extraKeys(gtx)
@@ -272,6 +279,16 @@ func (d *window) edited() {
 	d.v.resetBlink()
 }
 
+// showSettings opens the settings page (gui/settings.go), unless a dialog
+// is open.
+func (d *window) showSettings() {
+	if d.modalOpen() {
+		return
+	}
+	d.menu.Close()
+	d.back.Show(gui.PageSettings)
+}
+
 // globalKeys handles shortcuts that work regardless of focus.
 func (d *window) globalKeys(gtx layout.Context) {
 	for {
@@ -281,6 +298,7 @@ func (d *window) globalKeys(gtx layout.Context) {
 			key.Filter{Name: "S", Required: key.ModShortcut},
 			key.Filter{Name: "P", Required: key.ModShortcut},
 			key.Filter{Name: "W", Required: key.ModShortcut},
+			key.Filter{Name: ",", Required: key.ModShortcut},
 			key.Filter{Name: key.NameF12, Optional: key.ModShortcut},
 			key.Filter{Name: key.NameEscape},
 			key.Filter{Name: "+", Required: key.ModShortcut, Optional: key.ModShift},
@@ -325,6 +343,10 @@ func (d *window) globalKeys(gtx layout.Context) {
 		case "P":
 			d.menu.Close()
 			d.back.Show(gui.PagePrint)
+		case ",":
+			if gui.SettingsKey() {
+				d.showSettings()
+			}
 		case "W":
 			d.close()
 		case key.NameF12:

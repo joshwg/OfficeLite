@@ -191,7 +191,7 @@ func (s *SpellField) open(c *proof.Checker, ed *widget.Editor, is proof.Issue) {
 			add(MenuItem{Label: label, Tip: is.Message}, replace(fix))
 		}
 		add(MenuItem{Separator: true}, nil)
-		add(MenuItem{Label: "Don't Check This Rule", Tip: "Stop marking this kind of mistake (" + is.Title + "). File, Info turns it back on."},
+		add(MenuItem{Label: "Don't Check This Rule", Tip: "Stop marking this kind of mistake (" + is.Title + "). " + SettingsPlace() + " turns it back on."},
 			func() {
 				proof.SetRuleOff(is.Rule, true)
 				proof.Async(func() {

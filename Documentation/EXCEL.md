@@ -591,12 +591,12 @@ Spelling and grammar are checked while an entry is typed: misspelled
 words get a red wavy underline and grammar mistakes a blue double one, in
 the cell and in the formula bar, and a right-click on one offers
 corrections. Formulas are not checked. Notes, comments and chart titles are checked the same way. The
-settings are on File ▸ Info; see [PROOFING.md](./PROOFING.md).
+settings are in [Settings](./README.md#settings); see [PROOFING.md](./PROOFING.md).
 
 AutoComplete works much as in Excel: when what is typed starts exactly one of
 the other text entries in the column's block of filled cells, the rest of
 that entry appears selected. Typing on replaces it, Backspace removes it,
-and Enter takes it. Show text predictions on File ▸ Info turns it off; see
+and Enter takes it. Show text predictions in Settings turns it off; see
 [PROOFING.md](./PROOFING.md#text-prediction).
 
 ### Mouse

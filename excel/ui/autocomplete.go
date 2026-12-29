@@ -5,7 +5,7 @@
 // arrow in Enter mode) takes it, with the capitals of the entry it came
 // from.
 //
-// It follows "Show text predictions" on File ▸ Info, with WordLite's grey
+// It follows "Show text predictions" on the settings page, with WordLite's grey
 // predictions. Those are not offered here: a cell's entry is taken whole
 // by Enter, and a guess at the next word should not go in unasked.
 

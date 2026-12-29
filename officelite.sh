@@ -17,6 +17,11 @@
 #   --excel   open the files as spreadsheets; with none, a blank workbook
 #   --word    open the files as documents; with none, a blank document
 #   --edit    open Word templates (.dotx, .dot) for editing, not as new documents
+#   --        what follows is a file, even if its name starts with a dash
+#
+# An unknown option, or one that doesn't go with the others, stops the script
+# before anything is built. A file that can't be opened is skipped with a
+# warning; when none is left, nothing is opened.
 #
 # On macOS the default is a native build for this Mac's CPU (Apple Silicon or
 # Intel), opened directly; it needs Xcode's command-line tools for CGO.
@@ -43,8 +48,10 @@
 #     libxcursor-dev libvulkan-dev
 set -euo pipefail
 
+START_DIR=$(pwd) # files are named from here
 cd "$(dirname "$0")"
 ROOT=$(pwd)
+SCRIPT="$ROOT/$(basename "$0")" # $0 may be relative to START_DIR
 mkdir -p bin
 
 target=windows
@@ -55,27 +62,175 @@ fi
 if [[ $(uname -s) == Darwin ]]; then
     target=mac
 fi
+# info says what the script is doing; warn and fail go to stderr, and fail
+# ends the script.
+info() { printf '%s\n' "$*"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+fail() {
+    printf 'error: %s\n' "$*" >&2
+    printf 'Run ./officelite.sh --help for the options.\n' >&2
+    exit 2
+}
+
+# lower prints its argument in lower case (a Mac's bash 3.2 has no ${x,,}).
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+# no_more_args stops the script when option $1 is followed by anything.
+no_more_args() {
+    local option=$1
+    shift
+    [[ $# -eq 0 ]] || fail "$option takes nothing after it, but got: $*"
+}
+
+make_default=false # --install --default
+install_app=false  # --app --install
 case "${1:-}" in
 -h | --help | help)
     # The comment block at the top, without its "# ".
-    awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
+    awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$SCRIPT"
     exit 0
     ;;
 --linux) target=linux; shift ;;
 --windows) target=windows; shift ;;
---apple) target=apple; shift ;;
---app) target=app; shift ;;
+--apple)
+    target=apple
+    shift
+    no_more_args --apple "$@"
+    ;;
+--app)
+    target=app
+    shift
+    if [[ ${1:-} == --install ]]; then
+        install_app=true
+        shift
+        no_more_args "--app --install" "$@"
+    fi
+    [[ $# -eq 0 ]] || fail "--app takes only --install after it, but got: $*"
+    ;;
 --install)
+    shift
     if [[ $(uname -s) == Darwin ]]; then
-        target=app # and --install stays, for the code below
+        target=app
+        install_app=true
+        [[ ${1:-} != --default ]] || fail "--default is for Linux; on a Mac choose OfficeLite with Get Info, Open with, Change All"
+        no_more_args --install "$@"
     else
         target=install
-        shift
+        if [[ ${1:-} == --default ]]; then
+            make_default=true
+            shift
+            no_more_args "--install --default" "$@"
+        fi
+        [[ $# -eq 0 ]] || fail "--install takes only --default after it, but got: $*"
     fi
     ;;
---uninstall) target=uninstall; shift ;;
---build) build_only=true; shift ;;
+--uninstall)
+    target=uninstall
+    shift
+    no_more_args --uninstall "$@"
+    [[ $(uname -s) != Darwin ]] || fail "--uninstall is for Linux; on a Mac move OfficeLite.app to the Trash"
+    ;;
+--build)
+    build_only=true
+    shift
+    no_more_args --build "$@"
+    ;;
 esac
+
+# file_app names the app that opens file $1. OfficeLite looks inside the
+# file; its extension (as in common/doctype) is enough for a message, and
+# prints nothing when it isn't one OfficeLite knows.
+file_app() {
+    if [[ $forced_app ]]; then
+        echo "$forced_app"
+        return
+    fi
+    case "$(lower "$1")" in
+    *.xlsx | *.xlsm | *.xltx | *.xltm | *.xls | *.xlt | *.csv | *.tsv | *.tab | *.numbers) echo ExcelLite ;;
+    *.docx | *.docm | *.dotx | *.dotm | *.doc | *.dot | *.rtf | *.txt | *.odt | *.pages) echo WordLite ;;
+    esac
+}
+
+# What is left are the app's options and the files to open, checked here so
+# that a mistake shows before the build.
+app_options=()
+files=()
+forced_app="" # WordLite or ExcelLite, when an option says which
+edit=false
+files_named=0
+only_files=false # after --
+for a in "$@"; do
+    if ! $only_files; then
+        case "$a" in
+        --)
+            only_files=true
+            continue
+            ;;
+        --excel | --word)
+            app=ExcelLite
+            [[ $a == --excel ]] || app=WordLite
+            [[ -z $forced_app || $forced_app == "$app" ]] || fail "--excel and --word can't be used together"
+            forced_app=$app
+            app_options+=("$a")
+            continue
+            ;;
+        --edit)
+            edit=true
+            app_options+=("$a")
+            continue
+            ;;
+        --linux | --windows | --apple | --app | --install | --uninstall | --build | --help | -h)
+            fail "$a must be the first option"
+            ;;
+        --default) fail "--default goes with --install: ./officelite.sh --install --default" ;;
+        -*) fail "unknown option: $a (for a file with that name, put -- before it)" ;;
+        esac
+    fi
+    files_named=$((files_named + 1))
+    if [[ -z $a ]]; then
+        warn "skipping an empty file name"
+        continue
+    fi
+    path=$a
+    [[ $path == /* ]] || path="$START_DIR/$path"
+    if [[ ! -e $path ]]; then
+        warn "skipping $a: no such file"
+    elif [[ -d $path ]]; then
+        warn "skipping $a: it is a folder"
+    elif [[ ! -r $path ]]; then
+        warn "skipping $a: no permission to read it"
+    else
+        files+=("$path")
+    fi
+done
+if [[ $files_named -gt 0 && ${#files[@]} -eq 0 ]]; then
+    fail "none of the files named can be opened"
+fi
+if $edit && [[ ${#files[@]} -eq 0 ]]; then
+    warn "--edit does nothing without a template to open"
+fi
+for f in ${files[@]+"${files[@]}"}; do
+    if [[ -z $(file_app "$f") ]]; then
+        warn "$(basename "$f") isn't a file type OfficeLite knows by name; it opens in ExcelLite unless its content says otherwise"
+    fi
+done
+
+# announce says what is about to open.
+announce() {
+    local f app
+    if [[ ${#files[@]} -eq 0 ]]; then
+        if [[ $forced_app ]]; then
+            info "Opening $forced_app"
+        else
+            info "Opening OfficeLite: choose WordLite or ExcelLite in its window"
+        fi
+        return
+    fi
+    for f in "${files[@]}"; do
+        app=$(file_app "$f")
+        info "Opening $(basename "$f") in ${app:-OfficeLite}"
+    done
+}
 
 # The Linux install (--install, --uninstall): where each part goes.
 data_home=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -120,6 +275,7 @@ refresh_desktop() {
 }
 
 if [[ $target == uninstall ]]; then
+    info "Removing OfficeLite's install for $USER"
     rm -rf "$lib_dir"
     rm -f "$launcher" "$desktop_file"
     find "$icon_dir" -path '*/apps/officelite.png' -delete 2>/dev/null || true
@@ -133,18 +289,9 @@ if [[ $target == uninstall ]]; then
     echo "removed OfficeLite's install for $USER"
     exit 0
 elif [[ $target == install ]]; then
-    make_default=false
-    case "${1:-}" in
-    --default) make_default=true ;;
-    "") ;;
-    *)
-        echo "--install takes only --default." >&2
-        exit 2
-        ;;
-    esac
     if ! pkg-config --exists xkbcommon xkbcommon-x11 wayland-client egl glesv2 x11-xcb xcursor vulkan 2>/dev/null; then
         echo "Missing GUI headers for the Linux build. Install them with:" >&2
-        sed -n '/^#.*sudo apt install/,/^#.*libvulkan-dev/p' "$0" | sed 's/^#//' >&2
+        sed -n '/^#.*sudo apt install/,/^#.*libvulkan-dev/p' "$SCRIPT" | sed 's/^#//' >&2
         exit 1
     fi
     # The defaults as they are, before the new entry is there: where no
@@ -161,6 +308,7 @@ elif [[ $target == install ]]; then
     # Wayland app_id), which matches it to officelite.desktop for its
     # icon and its place in the dock. Built to a new name and moved into
     # place, so a running OfficeLite keeps its own file.
+    info "Building OfficeLite for Linux"
     go build -ldflags "-X gioui.org/app.ID=officelite" -o "$lib_dir/officelite.new" ./cmd/officelite
     mv -f "$lib_dir/officelite.new" "$lib_dir/officelite"
     # The command sets software rendering unless asked otherwise, as the
@@ -216,7 +364,7 @@ EOF
             xdg-mime default officelite.desktop "${office_types[@]}"
         fi
     elif $make_default; then
-        echo "warning: no xdg-mime, so OfficeLite isn't the default; choose it under Open With" >&2
+        warn "no xdg-mime, so OfficeLite isn't the default; choose it under Open With"
     fi
     echo "installed OfficeLite $(sed -n 's/^const Version = "\(.*\)"$/\1/p' common/version/version.go) for $USER: $launcher"
     case ":$PATH:" in
@@ -233,6 +381,7 @@ elif [[ $target == app ]]; then
     bundle="$ROOT/bin/OfficeLite.app"
     rm -rf "$bundle"
     mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
+    info "Building OfficeLite.app"
     CGO_ENABLED=1 go build -o "$bundle/Contents/MacOS/OfficeLite" ./cmd/officelite
     cp cmd/officelite/officelite.icns "$bundle/Contents/Resources/OfficeLite.icns"
     ver=$(sed -n 's/^const Version = "\(.*\)"$/\1/p' common/version/version.go)
@@ -241,9 +390,9 @@ elif [[ $target == app ]]; then
     # Signed for this Mac only ("ad hoc"): enough to run where it was
     # built. Giving the application to someone else needs a Developer ID
     # signature and Apple's notarization.
-    codesign --force --sign - "$bundle" >/dev/null 2>&1 || echo "warning: could not sign $bundle" >&2
+    codesign --force --sign - "$bundle" >/dev/null 2>&1 || warn "could not sign $bundle"
     echo "built $bundle"
-    if [[ ${1:-} == --install ]]; then
+    if $install_app; then
         dest=/Applications
         [[ -w $dest ]] || dest="$HOME/Applications"
         mkdir -p "$dest"
@@ -262,6 +411,7 @@ elif [[ $target == apple ]]; then
         exit 1
     fi
     exe="$ROOT/bin/OfficeLite-Apple-Silicon"
+    info "Building OfficeLite for Apple Silicon"
     GOOS=darwin GOARCH=arm64 go build -o "$exe" ./cmd/officelite
     echo "built $exe"
     exit 0
@@ -270,30 +420,36 @@ elif [[ $target == mac ]]; then
     arm64) exe="$ROOT/bin/OfficeLite-Apple-Silicon" ;;
     *) exe="$ROOT/bin/OfficeLite-Intel" ;;
     esac
+    info "Building OfficeLite for this Mac"
     CGO_ENABLED=1 go build -o "$exe" ./cmd/officelite
     $build_only && { echo "built $exe"; exit 0; }
-    exec "$exe" "$@"
+    announce
+    exec "$exe" ${app_options[@]+"${app_options[@]}"} -- ${files[@]+"${files[@]}"}
 elif [[ $target == windows ]]; then
     exe="$ROOT/bin/OfficeLite.exe"
+    info "Building OfficeLite for Windows"
     GOOS=windows GOARCH=amd64 go build -ldflags "-H windowsgui" -o "$exe" ./cmd/officelite
     $build_only && { echo "built $exe"; exit 0; }
+    if ! command -v wslpath >/dev/null; then
+        echo "built $exe"
+        warn "this isn't WSL, so the Windows program can't be opened here"
+        exit 0
+    fi
     args=()
-    for a in "$@"; do
-        if [[ $a == --* ]]; then
-            args+=("$a")
-        else
-            args+=("$(wslpath -w "$(realpath "$a")")")
-        fi
+    for f in ${files[@]+"${files[@]}"}; do
+        args+=("$(wslpath -w "$(realpath "$f")")")
     done
+    announce
     # Detach so the terminal is free while the windows are open.
-    (cd /mnt/c && setsid "$exe" "${args[@]}" >/dev/null 2>&1 &)
+    (cd /mnt/c && setsid "$exe" ${app_options[@]+"${app_options[@]}"} -- ${args[@]+"${args[@]}"} >/dev/null 2>&1 &)
 else
     if ! pkg-config --exists xkbcommon xkbcommon-x11 wayland-client egl glesv2 x11-xcb xcursor vulkan 2>/dev/null; then
         echo "Missing GUI headers for the Linux build. Install them with:" >&2
-        sed -n '/^#.*sudo apt install/,/^#.*libvulkan-dev/p' "$0" | sed 's/^#//' >&2
+        sed -n '/^#.*sudo apt install/,/^#.*libvulkan-dev/p' "$SCRIPT" | sed 's/^#//' >&2
         exit 1
     fi
     exe="$ROOT/bin/officelite"
+    info "Building OfficeLite for Linux"
     go build -o "$exe" ./cmd/officelite
     echo "For hardware rendering, run with: LIBGL_ALWAYS_SOFTWARE=0 ./officelite.sh --linux"
     $build_only && { echo "built $exe"; exit 0; }
@@ -304,5 +460,6 @@ else
     # Avoid Mesa's DRI3 device warning on Linux displays without DRI3.
     # Preserve an explicit setting for systems that support hardware rendering.
     export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
-    exec "$exe" "$@"
+    announce
+    exec "$exe" ${app_options[@]+"${app_options[@]}"} -- ${files[@]+"${files[@]}"}
 fi

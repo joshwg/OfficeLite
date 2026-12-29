@@ -45,6 +45,20 @@ don't ask. AutoSave stays off until the file has been saved once without
 its macros. A new document made from a template with macros gets the
 notice but no save warning, since the template keeps its macros.
 
+## Settings
+
+AutoRecover, AutoSave, appearance (light or dark) and proofing are on one
+page, the same in ExcelLite and WordLite:
+
+- **macOS**: OfficeLite ▸ Settings… (Cmd+,) in the system's menu bar
+- **Linux**: OfficeLite ▸ Settings… (Ctrl+,) at the left of the window's
+  menu bar
+- **Windows**: File ▸ Options, at the foot of the column
+- **In a browser**: as on Windows when it runs on Windows, otherwise as on
+  Linux (Cmd+, on a Mac)
+
+File ▸ Info is about the open file only.
+
 ## Running and building
 
 ```sh
@@ -64,7 +78,7 @@ notice but no save warning, since the template keeps its macros.
 
 Started without a file, OfficeLite shows a small window with a WordLite and
 an ExcelLite icon: click one, or press W or E, to start a blank document or
-workbook. Esc closes it.
+workbook. Resting the pointer on an icon shows its key. Esc closes it.
 
 Under WSL, the default is `bin/OfficeLite.exe`; the Linux build needs CGO and
 X11/Wayland development headers. On macOS, the default is a native build for

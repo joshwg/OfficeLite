@@ -46,10 +46,11 @@ const (
 
 // Chooser is the start window: WordLite or ExcelLite? Click an icon, or
 // press W or E, or move with Tab or the arrow keys and press Enter. Esc
-// closes the window.
+// closes the window. Resting the pointer on an icon shows its key.
 type Chooser struct {
 	th     *Theme
 	cards  []chooserCard
+	tips   tipper // the cards' tooltips
 	choose func(doctype.Kind)
 	cancel func()
 	ready  bool // the first card has been given the keyboard focus
@@ -71,7 +72,7 @@ type chooserCard struct {
 func NewChooser(fonts *FontLibrary, choose func(doctype.Kind), cancel func()) *Chooser {
 	word := NewTheme(fonts, WordAccent, WordAccent)
 	excel := NewTheme(fonts, ExcelAccent, ExcelAccent)
-	return &Chooser{
+	c := &Chooser{
 		th: word,
 		cards: []chooserCard{
 			{kind: doctype.Document, name: "WordLite", desc: "Blank document", key: "W", icon: pngImage(wordIcon), accent: word},
@@ -80,6 +81,11 @@ func NewChooser(fonts *FontLibrary, choose func(doctype.Kind), cancel func()) *C
 		choose: choose,
 		cancel: cancel,
 	}
+	for i := range c.cards {
+		card := &c.cards[i]
+		SetTip(&card.btn, card.name, string(card.key), "Press "+string(card.key)+" to start a "+lower(card.desc)+".")
+	}
+	return c
 }
 
 // pngImage decodes an embedded PNG for drawing.
@@ -166,7 +172,9 @@ func (c *Chooser) Layout(gtx layout.Context) layout.Dimensions {
 	c.update(gtx)
 	size := gtx.Constraints.Max
 	FillRect(gtx.Ops, image.Rectangle{Max: size}, ChromeBG)
-	layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	area := clip.Rect{Max: size}.Push(gtx.Ops)
+	c.tips.track(gtx)
+	layout.Center.Layout(withTipper(gtx, &c.tips), func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(c.th.Label(18, "What would you like to create?", ChromeText, font.Normal).Layout),
 			layout.Rigid(layout.Spacer{Height: 16}.Layout),
@@ -179,6 +187,8 @@ func (c *Chooser) Layout(gtx layout.Context) layout.Dimensions {
 			}),
 		)
 	})
+	c.tips.layout(gtx, c.th, image.Rectangle{Max: size}, false)
+	area.Pop()
 	return layout.Dimensions{Size: size}
 }
 
@@ -189,6 +199,7 @@ func (c *Chooser) card(gtx layout.Context, card *chooserCard) layout.Dimensions 
 	size := image.Pt(gtx.Dp(chooserCardWidth), gtx.Dp(chooserCardHeight))
 	gtx.Constraints = layout.Exact(size)
 	return Hoverable(gtx, &card.btn, colors.Transparent, colors.Transparent, func(gtx layout.Context) layout.Dimensions {
+		tipButton(gtx, &card.btn, card.btn.Hovered(), size) // inside the button, or it would take its clicks
 		border, bw := ChromeLine, gtx.Dp(1)
 		if card.btn.Hovered() || gtx.Focused(&card.btn) {
 			border, bw = card.accent.AccentText, gtx.Dp(2)

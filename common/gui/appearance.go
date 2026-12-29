@@ -1,4 +1,4 @@
-// Appearance: the Info page's light/dark setting with dark mode's page
+// Appearance: the settings page's light/dark setting with dark mode's page
 // and text colors, and the question the first window asks at the first
 // start, before the user has chosen.
 
@@ -15,7 +15,7 @@ import (
 	"officelite/common/colors"
 )
 
-// AppearanceRows are the Info page's Appearance setting: Automatic (light
+// AppearanceRows are the settings page's Appearance setting: Automatic (light
 // by day, dark at night), Light or Dark, and the page and text colors of
 // documents in dark mode.
 func (b *Backstage) AppearanceRows(th *Theme) []layout.Widget {
@@ -123,7 +123,7 @@ func (p *AppearancePrompt) Layout(gtx layout.Context, th *Theme) {
 			labels[i] = m.Label()
 		}
 		p.dlg.Show("Light or dark?", "Choose how OfficeLite looks. "+AutomaticMeans+
-			" You can change it later on the File menu's Info page.", labels...)
+			" You can change it later in "+SettingsPlace()+".", labels...)
 	}
 	if i := p.dlg.Clicked(gtx); i >= 0 {
 		p.done = true

@@ -3,7 +3,7 @@
 // their commands at the top of the right-click menu (suggestions, Ignore
 // All and Add to Dictionary for a word; the correction and Don't Check
 // This Rule for a mistake), as in Word. The checking itself is
-// common/proof; its settings are on File ▸ Info and shared by every
+// common/proof; its settings are on the settings page and shared by every
 // window.
 //
 // Nothing runs in the background. Checking a paragraph takes about ten
@@ -255,7 +255,7 @@ func (d *window) spellMenu(add func(gui.MenuItem, func())) {
 			add(gui.MenuItem{Label: label, Tip: is.message}, func() { d.replaceSpelling(p, para, is, fix) })
 		}
 		add(gui.MenuItem{Separator: true}, nil)
-		add(gui.MenuItem{Label: "Don't Check This Rule", Tip: "Stop marking this kind of mistake (" + is.title + "). File, Info turns it back on."},
+		add(gui.MenuItem{Label: "Don't Check This Rule", Tip: "Stop marking this kind of mistake (" + is.title + "). " + gui.SettingsPlace() + " turns it back on."},
 			func() {
 				proof.SetRuleOff(is.rule, true)
 				proof.Async(func() {

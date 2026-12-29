@@ -22,6 +22,8 @@ page lists them all in one place. For Windows and Linux see
 - The function keys (F2, F3, F5, F9, F11, F12) may need fn, depending on
   the **Keyboard** setting in System Settings. macOS takes some for itself
   (F11 shows the desktop) unless they are turned off there.
+- In a browser, Cmd+, may open the browser's own settings instead; the
+  OfficeLite menu at the left of the menu bar has Settings too.
 - Cmd+H and Cmd+Q belong to the macOS app menu (Hide and Quit), so Cmd+H
   doesn't open Replace.
 - In the WordLite page, Cmd+Left / Cmd+Right move by word and Cmd+Delete
@@ -43,6 +45,7 @@ page lists them all in one place. For Windows and Linux see
 | F12 | File page, Save As |
 | Cmd+P | File page, Print (export to PDF) |
 | Cmd+W | Close the window (asks about unsaved changes) |
+| Cmd+, | Settings (OfficeLite menu) |
 | Cmd+Q | Quit (macOS app menu) |
 | Cmd+H | Hide the app (macOS app menu) |
 | Esc | Close the topmost menu, drop-down, dialog or the File page; then cancel whatever is in progress (see each app) |

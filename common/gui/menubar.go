@@ -4,6 +4,7 @@ package gui
 
 import (
 	"image"
+	"slices"
 
 	"gioui.org/font"
 	"gioui.org/io/event"
@@ -41,13 +42,17 @@ type Menu struct {
 }
 
 // MenuEvent reports a chosen item, Item -1 for a click on a menu without
-// items, or MenuTab for a click on a Tab menu's header.
+// items, or MenuTab for a click on a Tab menu's header. Menu is MenuApp for
+// the application menu.
 type MenuEvent struct{ Menu, Item int }
 
 // MenuTab is the Item of a MenuEvent for a click on a Tab menu's header.
 const MenuTab = -2
 
-// MenuBar is a row of menus with at most one drop-down open.
+// MenuBar is a row of menus with at most one drop-down open. Where the
+// system has no application menu of its own (settings.go) the bar starts
+// with one. Its slot in heads, items and rects is the one after the
+// menus the app passes, so that theirs keep their indexes.
 type MenuBar struct {
 	open    int // open drop-down + 1; 0 when none
 	heads   []widget.Clickable
@@ -67,10 +72,10 @@ func (m *MenuBar) IsOpen() bool { return m.open > 0 }
 // OpenMenu opens menu i's drop-down (n is the number of menus), as if its
 // header had been clicked.
 func (m *MenuBar) OpenMenu(i, n int) {
-	if len(m.heads) != n {
-		m.heads = make([]widget.Clickable, n)
-		m.items = make([][]widget.Clickable, n)
-		m.rects = make([]image.Rectangle, n)
+	if len(m.heads) != n+1 {
+		m.heads = make([]widget.Clickable, n+1)
+		m.items = make([][]widget.Clickable, n+1)
+		m.rects = make([]image.Rectangle, n+1)
 	}
 	m.open = i + 1
 }
@@ -89,17 +94,32 @@ func (m *MenuBar) HeaderRect(i int) image.Rectangle {
 // Layout draws the bar across the full width and calls choose for each
 // selection made since the last frame.
 func (m *MenuBar) Layout(gtx layout.Context, th *Theme, menus []Menu, choose func(MenuEvent)) layout.Dimensions {
-	if len(m.heads) != len(menus) {
-		m.OpenMenu(-1, len(menus))
+	n := len(menus)
+	if len(m.heads) != n+1 {
+		m.OpenMenu(-1, n)
 	}
-	m.update(gtx, menus, choose)
+	order := make([]int, 0, n+1) // left to right
+	if settingsAt == settingsInWindowMenu {
+		menus = append(slices.Clip(menus), appMenu())
+		order = append(order, n)
+	}
+	for i := range n {
+		order = append(order, i)
+	}
+	m.update(gtx, menus, func(ev MenuEvent) {
+		if ev.Menu == n {
+			ev.Menu = MenuApp
+		}
+		choose(ev)
+	})
 
 	h := gtx.Dp(30)
 	w := gtx.Constraints.Max.X
 	FillRect(gtx.Ops, image.Rect(0, 0, w, h), ChromeBG)
 	HLine(gtx.Ops, 0, w, h-1, 1, ChromeLine)
 	x := gtx.Dp(4)
-	for i, mn := range menus {
+	for _, i := range order {
+		mn := menus[i]
 		g := gtx
 		g.Constraints = layout.Constraints{Min: image.Pt(0, h), Max: image.Pt(w-x, h)}
 		off := op.Offset(image.Pt(x, 0)).Push(gtx.Ops)

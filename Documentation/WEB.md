@@ -66,7 +66,8 @@ apps they look like a folder named `/server`:
 - **File → Recent** is kept on the server for your account, so it is the
   same in every tab and on every computer or phone you log in from (a
   tab that was in the background catches up when you come back to it).
-- The **spelling settings** (File → Info → Proofing) and the words you
+- The **spelling settings** (Proofing in Settings, or in File → Options
+  when the browser runs on Windows) and the words you
   **add to the dictionary** are kept on the server for your account too,
   so they follow you to every computer or phone. Each tab merges its
   changes into what the server has, so two open tabs do not undo each
@@ -83,8 +84,8 @@ The site and both apps have a light and a dark mode: **Automatic** (dark
 at night, 7 p.m. to 7 a.m. by the browser's clock, light during the day),
 **Light** or **Dark**. Until you choose, the first page after logging in
 asks (or WordLite or ExcelLite does, if you go straight to one). The
-**Account** page changes it, and so does File ▸ Info ▸ Appearance in the
-apps. Both also set the page and text colors that documents get in dark
+**Account** page changes it, and so does Appearance in the
+apps' [settings](./README.md#settings). Both also set the page and text colors that documents get in dark
 mode (only on screen; files keep their colors).
 
 The choice belongs to your **account**, so it follows you to every

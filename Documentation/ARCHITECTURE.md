@@ -121,7 +121,7 @@ and not again until the document changes. Saving, closing the window
 (Don't Save included) and exiting delete the copy; a Save or close never
 waits for one being written.
 
-The interval is set on File ▸ Info ▸ AutoRecover (Off, 1, 2, 5, 10, 15 or
+The interval is set under AutoRecover in [Settings](#settings) (Off, 1, 2, 5, 10, 15 or
 30 minutes), kept in `settings.json` in the user's config directory
 (`%APPDATA%\OfficeLite`) and shared by every window.
 
@@ -174,13 +174,28 @@ they were opened with (a save would drop them without the warning a
 manual save gives; see [Macros](./README.md#macros)). Unlike OneDrive there is **no version
 history** behind it: what AutoSave writes replaces the file, and Undo is
 the only way back. That is why it is off for every document unless you
-turn it on; File ▸ Info ▸ AutoSave sets whether it starts on for the
+turn it on; AutoSave in Settings sets whether it starts on for the
 `.xlsx`/`.docx` files you open or save (`autoSaveDefault` in
 `settings.json`, default Off).
 
+## Settings
+
+One page has the settings (`Backstage.SettingsRows`: AutoRecover, AutoSave,
+Appearance, Proofing), and `common/gui/settings.go` opens it from where the
+system's own applications have theirs:
+
+- **macOS**: Settings… (Cmd+,) in the application menu, added to Gio's by
+  `cmd/officelite/settings_darwin.go`. That menu belongs to no window, so
+  the window last focused shows the page (`gui.SettingsTarget`).
+- **Linux**: the same item (Ctrl+,) in an OfficeLite menu that `MenuBar`
+  puts at the left of the window's menu bar.
+- **Windows**: Options at the foot of the File page's column.
+- **Browser**: as on the system the browser runs on, by its user agent,
+  with the menu in the window on a Mac too.
+
 ## Appearance
 
-OfficeLite has a light and a dark mode. File ▸ Info ▸ Appearance chooses
+OfficeLite has a light and a dark mode. Appearance in Settings chooses
 **Automatic** (the default: dark at night, 7 p.m. to 7 a.m. local time,
 light during the day), **Light** or **Dark**. The first time OfficeLite
 starts, before anyone has chosen, its first window asks. The choice is
@@ -204,7 +219,7 @@ grays (chart area, gridlines, axes, text) but keep their series colors
 (above `excel.ChartDarkKeepSaturation`). Only the screen changes: saving,
 PDF export and printing never call `DocColor`, so files keep their colors
 (`TestDarkModeScreenOnly`). The page and text colors are the user's to
-pick on the Info page (`darkPage`/`darkText` in `settings.json`, `#RRGGBB`;
+pick on the settings page (`darkPage`/`darkText` in `settings.json`, `#RRGGBB`;
 empty for the defaults `appearance.DefaultDarkPage`/`DefaultDarkText`).
 The chrome colors are `gui.LightPalette` and `gui.DarkPalette`
 (`common/gui/palette.go`; the dark one is a deep indigo night with the
@@ -282,7 +297,8 @@ excel/
   ui/                window: title/menu/formula bars, Home and Data ribbons,
                      dialogs (Format Cells, Insert, Find, Sort, Custom
                      AutoFilter, ...), AutoFilter drop-downs, tabs, status
-                     bar, input, File pages (Info, Save As, Print, Export)
+                     bar, input, File pages (Info, Save As, Print, Export,
+                     Settings)
   cmd/excelshot/     headless PNG renderer (dev tool)
   cmd/calccheck/     recalculate and compare with Excel's saved values
   cmd/chartsample/   writes Samples/excel-charts/Charts.xlsx (internal/chartsample)

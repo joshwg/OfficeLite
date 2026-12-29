@@ -25,7 +25,7 @@ import (
 	"officelite/common/recent"
 )
 
-// AutoRecoverRows are the Info page's AutoRecover setting: how often a
+// AutoRecoverRows are the settings page's AutoRecover setting: how often a
 // copy of unsaved changes is kept for recovery after a crash.
 func (b *Backstage) AutoRecoverRows(th *Theme) []layout.Widget {
 	items := make([]DropItem, len(autorecover.Choices))

@@ -2,7 +2,7 @@
 // words likely to come next show in grey after the caret. Tab, or Right
 // Arrow, puts them in; anything else typed goes on as if they were not
 // there. The predicting is common/proof's (proof.Predict); the setting is
-// on the Review menu and on File ▸ Info, shared by every window.
+// on the Review menu and on the settings page, shared by every window.
 
 package ui
 

@@ -118,6 +118,9 @@ func main() {
 	ngramMode := flag.Bool("ngram", false, "build the prediction model instead of the dictionary (ngram.go)")
 	heldOut := flag.String("heldout", "", "with -ngram: also write the texts kept out of the model to this file")
 	shape := flag.String("shape", "", "with -ngram: what to keep, to try out sizes (see parseShape)")
+	namesMode := flag.Bool("names", false, "build the names list instead of the dictionary (names.go)")
+	minCount := flag.Int("min-count", minSurnameCount, "with -names: the fewest people a surname must have to be kept")
+	nearRank := flag.Int("typo-rank", typoRank, "with -names: leave out surnames one typing mistake from a word of this frequency rank or more")
 	flag.Parse()
 	if *cache == "" {
 		dir, err := os.UserCacheDir()
@@ -138,6 +141,13 @@ func main() {
 			*out = "common/proof/ngram/data/en.ngram.gz"
 		}
 		buildNgram(*cache, *out, *heldOut, sh)
+		return
+	}
+	if *namesMode {
+		if *out == "" {
+			*out = "common/proof/spell/data/en.names.gz"
+		}
+		buildNames(*cache, *out, *minCount, *nearRank)
 		return
 	}
 	if *out == "" {

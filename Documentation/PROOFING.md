@@ -126,6 +126,17 @@ as two words. A word is correct when:
 - it is in the dictionary as written, with a capital first letter (`The`),
   or in capitals (`THE`);
 - it is a name with its capital: `London` and `LONDON`, but not `london`;
+- it is a person's name with its capital: about 140,000 surnames and 5,000
+  given names from the US census that the dictionary lacks (`Damron`,
+  `Peeples`, `Trantham`, `Neill`), and a family's plural (`the Bennets`).
+  Census surnames that are nearly always a common word mistyped (`Teh`,
+  `Thier`) are left out ([the list and its measurements](../common/proof/spell/data/README.md#names-ennamesgz));
+- it is a capitalised word where a surname stands: after a given name
+  (`Kris Konklin`), a title (`Mr. Konklin`, `Professor Konklin`) or an
+  initial (`B. Murmann`), before `et al.` (`Pelgrom et al.`), before a comma
+  and an initial (`Murmann, B.`), or with the small words of a surname
+  (`Jan van der Tuijl`, `de la Cruz`). Alone, or at the start of a
+  sentence, an unknown word is still marked;
 - it is a possessive of a correct word: `the dog's`, `the dogs'`, `James's`;
 - it has capitals of its own and is written with them or in capitals:
   `iPhone` and `IPHONE`;
@@ -189,6 +200,12 @@ first. A candidate is any dictionary word that is:
   from it in letters: `physics` for `fisiks`; or
 - two words that were run together: `a lot` for `alot`; or
 - one of the user's own words, within the same number of edits.
+
+A person's name from the names list typed without its capital (`damron`) is
+offered with it (`Damron`) in fourth place, after the three best dictionary
+words: far more lower-case typing mistakes happen to be surnames (`cort`
+for `court` is the name `Cort`) than names are typed in lower case.
+Names are never offered as corrections of other words.
 
 They are ordered by how likely the slip is and how common the word is.
 Swapped neighbours (`teh`), a doubled or undoubled letter (`occured`) and

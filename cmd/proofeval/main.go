@@ -44,6 +44,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"officelite/common/proof"
 	"officelite/common/proof/grammar"
@@ -132,6 +134,9 @@ func main() {
 	gpuLayers := flag.Int("gpu-layers", 0, "with -llm: model layers to put on the GPU (a GPU build of llama.cpp in -llm-lib)")
 	allEdits := flag.String("model-edits-out", "", "with -llm: write every edit of every text, any kind, with its confidence, in the -edits form")
 	goodFile := flag.String("good", "", "with -grammar: a file of correct sentences, one a line (rule@@sentence and rule!!sentence allowed), none of which should be marked")
+	capitalize := flag.Bool("capitalize", false, "give each misspelling and its correction a capital first letter, as at the start of a sentence (names are correct only so)")
+	flagOnly := flag.Bool("flag-only", false, "count only what is marked, without asking for suggestions (quicker)")
+	nameBand := flag.Int("name-band", 0, "count only the surnames of the names list had by at least 100·2^N people (spell.MinSurnameBand)")
 	predict := flag.Bool("predict", false, "measure text prediction on the -clean files instead (predict.go)")
 	modelFile := flag.String("model", "", "with -predict: a model file to measure in place of the embedded one")
 	gate := flag.Float64("gate", 0, "with -predict: the gate (default: the windows' own)")
@@ -155,6 +160,7 @@ func main() {
 		return nil
 	})
 	flag.Parse()
+	spell.MinSurnameBand = *nameBand
 	if *dir == "" {
 		cache, err := os.UserCacheDir()
 		if err != nil {
@@ -311,6 +317,14 @@ func main() {
 				some = append(some, pairs[i])
 			}
 			pairs = some
+		}
+		if *capitalize {
+			for i := range pairs {
+				pairs[i].wrong, pairs[i].right = capitalized(pairs[i].wrong), capitalized(pairs[i].right)
+			}
+		}
+		if *flagOnly {
+			eng = flagOnlyEngine{eng}
 		}
 		sc := score(set.name, pairs, eng, ours, *misses)
 		rep.Scores = append(rep.Scores, sc)
@@ -538,3 +552,14 @@ func heapMB() float64 {
 }
 
 func ms(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }
+
+// capitalized gives a word a capital first letter (-capitalize).
+func capitalized(w string) string {
+	r, n := utf8.DecodeRuneInString(w)
+	return string(unicode.ToUpper(r)) + w[n:]
+}
+
+// flagOnlyEngine is an engine that suggests nothing (-flag-only).
+type flagOnlyEngine struct{ engine }
+
+func (flagOnlyEngine) suggest(string) []string { return nil }

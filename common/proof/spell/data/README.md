@@ -115,3 +115,88 @@ The frequency ranks come from `frequency_dictionary_en_82_765.txt` in
 ([Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/))
 with SCOWL. Only a rank from 0 to 31 per word is kept, on a logarithmic
 scale.
+
+## Names (`en.names.gz`)
+
+`en.names.gz` holds people's names that the dictionary lacks, so that a
+document's Damron, Peeples or Trantham is not marked. `go run
+./cmd/proofdata -names` builds it (`cmd/proofdata/names.go`). After a
+header line, each line is a name in lower case, a tab, its kind (`g` given
+name, `s` surname, `b` both) and a band for how many people have the
+surname. A name is correct only with its capital (`Damron`, `DAMRON`, not
+`damron`).
+
+### Sources and licence
+
+- The surnames that 100 or more people had in the 2010 census:
+  [`names.zip`](https://www2.census.gov/topics/genealogy/2010surnames/names.zip),
+  from the US Census Bureau's
+  [2010 surnames](https://www.census.gov/topics/population/genealogy/data/2010_surnames.html)
+  page.
+- The given names of the 1990 census:
+  [`dist.male.first`](https://www2.census.gov/topics/genealogy/1990surnames/dist.male.first)
+  and
+  [`dist.female.first`](https://www2.census.gov/topics/genealogy/1990surnames/dist.female.first),
+  from the
+  [1990 names](https://www.census.gov/topics/population/genealogy/data/1990_census.html)
+  page.
+
+These are works of the US government, which are not subject to copyright
+in the United States (17 U.S.C. 105). The Census Bureau's policy on public
+access ([ds027](https://www2.census.gov/foia/ds_policies/ds027.pdf)) says
+the same of works its employees make, and notes that they may be subject
+to copyright in other countries. The files are pinned by SHA-256 in
+`names.go`. (The Social Security Administration's given-name files refuse
+automated downloads, so they are not used.)
+
+### What is kept
+
+Of the 162,253 surnames, 11,793 are already dictionary words (Smith, Brown,
+Shaw) and are left out. Two filters drop surnames that in a document are
+nearly always a word mistyped:
+
+- one typing mistake (a letter left out, added, changed, or two swapped)
+  from a dictionary word of frequency rank 14 or more, the few thousand
+  commonest words: Teh (611 people), Thier (629), Wehn (224). 9,605 go.
+- two letters swapped from a given name, or from a surname 50 times as
+  common: Jospeh. 747 go.
+
+That leaves 140,108 surnames and 5,163 given names (given names are kept
+even when they are dictionary words, since the checker also uses them to
+recognise a surname after one: Kris Konklin). 498 KB compressed.
+
+### Measured (`cmd/proofeval`, 2026-12-28)
+
+Words marked on correct text, without the names list and with it (the
+context rules of `common/proof/names.go` included):
+
+| Text | Words | Marked before | Marked after |
+|---|---|---|---|
+| English Web Treebank dev | 22,232 | 641 | 481 |
+| *The Great Gatsby* | 51,874 | 454 | 318 |
+| *Pride and Prejudice* | 131,164 | 2,233 | 1,029 |
+| An IEEE paper | 2,988 | 45 | 30 |
+
+In *Pride and Prejudice* the names Bennet, Bingley, Wickham and Gardiner
+are no longer marked; what is left is mostly places (Longbourn, Meryton)
+and British spellings checked as American.
+
+The cost is in misspellings with a capital. A lower-case misspelling is
+never taken for a name, so the lists as typed lose almost nothing; with
+every misspelling given a capital (`-capitalize`), as at the start of a
+sentence, the share marked falls:
+
+| List | As typed, before | As typed, after | Capitalised, before | Capitalised, after |
+|---|---|---|---|---|
+| aspell | 97.7% | 97.5% | 96.9% | 94.3% |
+| Wikipedia | 99.0% | 98.7% | 99.0% | 97.9% |
+| Birkbeck | 89.1% | 89.1% | 88.3% | 86.4% |
+| Holbrook | 64.5% | 64.0% | 63.3% | 59.4% |
+
+The few lists' misspellings now accepted as typed are mostly names
+misspelled as rarer real names (Malcom, Jaques, Ceasar). The choice of the
+whole list with the strict filter came from trying every surname count
+from 100 to 1,600 people and filter ranks 14 to 18 (`-name-band`,
+`-typo-rank`): a smaller list marked a few more capitalised mistakes but
+left more names marked, and a wrong underline on a correct name is the
+mistake users notice.

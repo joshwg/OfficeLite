@@ -563,8 +563,46 @@ OfficeLite carries a copy changed to load it on first use instead
 (`third_party/ffi`, see `OFFICELITE.md` there), so a computer without it
 starts as before.
 
+### In the browser
+
+The web version can run the same model inside the browser. It is off until
+you turn it on: Settings ▸ Proofing ▸ **Run the grammar model in this
+browser**. Above the switch the page says whether the browser supports it
+(and if not, why), and warns that it may be very slow. A computer that
+reports few processor threads or little memory gets a stronger warning.
+
+- **Browsers:** a current Chrome, Edge or Firefox. Safari, so every
+  browser on an iPad, lacks the relaxed SIMD instructions it needs; the
+  settings page tests for those rather than going by the browser's name.
+- **Speed:** about 1.2 seconds a sentence in Chrome on a 16-thread
+  desktop, where the desktop app takes a third of a second. It uses half
+  the computer's threads, up to eight, and over 1 GB of memory.
+- **Download:** 533 MB from Hugging Face into the browser's storage, in 32
+  pieces, each checked against its SHA-256. Turning the switch off stops
+  the download and keeps the finished pieces; turning it on goes on from
+  there. **Delete the download** frees the space.
+- **Whose choice:** the choice and the download belong to the browser, not
+  the account, since another computer may be too slow. Anyone who logs in
+  with that browser gets the same choice.
+- **Tabs:** every document is a tab, so one tab runs the model for all.
+  When it is closed, another loads it.
+- What you write stays in the browser. Text predictions still come from
+  the word counts there: the model would be too slow for them.
+
+It runs on [wllama](https://github.com/ngxson/wllama) 4.1.0 (llama.cpp
+built for WebAssembly, MIT), which `web.sh` downloads at a pinned
+checksum and OfficeLite's server sends (2.3 MB compressed) only to those
+who turn the model on. It cannot score a given sentence, only what the
+model writes, so `grammar.js` has it write exactly the sentence to score,
+under a grammar of its tokens, and adds up the model's own probabilities.
+
+`./webtest.sh grammar` tests all this in Chrome.
+
 ### In the code
 
+- `web/server/static/grammar.js`: the browser's download, storage, sharing
+  between tabs and engine; `common/proof/model_js.go` and
+  `common/proof/engine/lm_js.go` are the Go side.
 - `common/proof/llm`: the prompt, the rewrite, the word alignment, the
   kinds, the guard and the confidence.
 - `common/proof/modelpack`: what the pack is made of, pinned by size and

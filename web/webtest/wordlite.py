@@ -65,11 +65,11 @@ MODES = {
 
 # Positions (CSS pixels) of the menu bar and ribbon controls, the same on
 # the desktop and the tablet.
-TAB = {"home": (87, 51), "insert": (153, 51), "layout": (221, 51)}
+TAB = {"home": (173, 51), "insert": (240, 51), "layout": (307, 51)}
 BOLD, ITALIC, UNDERLINE = (186, 114), (214, 114), (242, 114)
 GROW_FONT = (383, 84)
 STYLES_BOX = (812, 84)
-INSERT_PICTURE = (182, 149)  # in the Insert menu
+INSERT_PICTURE = (268, 149)  # in the Insert menu
 COLUMNS = (197, 95)  # Layout ribbon
 TWO_COLUMNS = (223, 172)  # in the Columns menu
 SAVE_AS_SAVE = (266, 518)  # the Save As page's Save button

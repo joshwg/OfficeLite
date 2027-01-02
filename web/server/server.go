@@ -143,13 +143,19 @@ func New(cfg Config) (*Server, error) {
 	return s, nil
 }
 
+// contentPolicy is the pages' Content-Security-Policy, with connect the
+// addresses their scripts may fetch from.
+func contentPolicy(connect string) string {
+	return "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; " +
+		"style-src 'self'; img-src 'self' data: blob:; connect-src " + connect + "; object-src 'none'; " +
+		"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+}
+
 // ServeHTTP adds the security headers, refuses cross-site form posts and
 // routes the request.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
-	h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "+
-		"style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; "+
-		"base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+	h.Set("Content-Security-Policy", contentPolicy("'self'"))
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "same-origin")

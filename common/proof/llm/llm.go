@@ -79,15 +79,29 @@ type Checker struct {
 // must be the pack's) with the prompt's fixed start. misspelled, if not
 // nil, tells which words the speller marks.
 func Load(dir string, model Model, misspelled func(string) bool) (*Checker, error) {
+	prompt, err := os.ReadFile(filepath.Join(dir, PromptFile))
+	if err != nil {
+		return nil, err
+	}
+	thresholds, err := os.ReadFile(filepath.Join(dir, ThresholdsFile))
+	if err != nil {
+		return nil, err
+	}
+	return New(prompt, thresholds, model, misspelled)
+}
+
+// New is Load with the contents of the pack's prompt and thresholds
+// files, for the browser build, which has no pack folder.
+func New(prompt, thresholds []byte, model Model, misspelled func(string) bool) (*Checker, error) {
 	c := &Checker{model: model, misspelled: misspelled, thresholds: map[string]float64{}}
-	if err := readJSON(filepath.Join(dir, PromptFile), &c.prompt); err != nil {
+	if err := parseJSON(PromptFile, prompt, &c.prompt); err != nil {
 		return nil, err
 	}
 	if c.prompt.Before == "" || c.prompt.After == "" {
 		return nil, fmt.Errorf("llm: %s has no prompt", PromptFile)
 	}
 	var th map[string]*float64
-	if err := readJSON(filepath.Join(dir, ThresholdsFile), &th); err != nil {
+	if err := parseJSON(ThresholdsFile, thresholds, &th); err != nil {
 		return nil, err
 	}
 	for k, v := range th {
@@ -103,13 +117,10 @@ func Load(dir string, model Model, misspelled func(string) bool) (*Checker, erro
 	return c, nil
 }
 
-func readJSON(path string, v any) error {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
+// parseJSON reads b, the contents of the pack file name, into v.
+func parseJSON(name string, b []byte, v any) error {
 	if err := json.Unmarshal(b, v); err != nil {
-		return fmt.Errorf("llm: %s: %w", filepath.Base(path), err)
+		return fmt.Errorf("llm: %s: %w", name, err)
 	}
 	return nil
 }

@@ -354,6 +354,23 @@ const (
 	// as much (web.ProofingMaxBytes). Past it no more words can be added.
 	ProofRemoteMaxBytes = 4 << 20
 
+	// ProofModelMaxThreads is the most processor threads the grammar
+	// model uses (it takes half of the machine's, up to this).
+	ProofModelMaxThreads = 8
+
+	// ProofBrowserDownloads is how many pieces of the grammar model a
+	// browser downloads at once, and ProofBrowserDownloadTries how often
+	// it asks for a piece before giving up.
+	ProofBrowserDownloads     = 3
+	ProofBrowserDownloadTries = 4
+
+	// ProofBrowserFewThreads is the number of processor threads below
+	// which the settings page says that the grammar model is likely to be
+	// very slow in this browser, and ProofBrowserLowMemoryGB the memory
+	// below which it says that it may not fit.
+	ProofBrowserFewThreads  = 8
+	ProofBrowserLowMemoryGB = 8
+
 	// ProofUserDictMaxBytes and ProofUserDictMaxWords cap the user's own
 	// dictionary file. A file past the size is not read; a full
 	// dictionary takes no more words.

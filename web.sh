@@ -15,6 +15,9 @@
 # installed — sudo apt install brotli — and .gz always) so the server can
 # send the small copy.
 #
+# llama.cpp for the browser (for the optional grammar model) is downloaded
+# from npm's registry once, at a fixed version.
+#
 # A build is skipped when its sources are unchanged since the last one
 # (stamp files in bin/web/), so "build" then "package" builds only once.
 # Delete bin/web/ to force a full rebuild.
@@ -24,6 +27,11 @@ cd "$(dirname "$0")"
 ROOT=$(pwd)
 OUT="$ROOT/bin/web"
 DATA="$ROOT/bin/webdata"
+
+# llama.cpp built for the browser (the wllama package, MIT), which runs the
+# grammar model for those who turn it on: one version, checked by SHA-256.
+WLLAMA_VERSION=4.1.0
+WLLAMA_SHA256=df8a6c894a2584247534c8a83f92a8b4e0633ad290c84964c4577caac3de366f
 
 # How often (seconds) a long step reports that it is still running.
 PROGRESS_EVERY=10
@@ -122,6 +130,36 @@ build_client() {
     echo "$print" >"$stamp"
 }
 
+# fetch_wllama puts the browser's llama.cpp into $OUT/client, downloading it
+# from npm's registry unless this version is already there.
+fetch_wllama() {
+    local stamp="$OUT/client/.wllama.stamp" print have_brotli=no outputs tmp
+    command -v brotli >/dev/null && have_brotli=yes
+    print="$WLLAMA_SHA256 brotli=$have_brotli"
+    outputs=("$OUT/client/wllama.wasm" "$OUT/client/wllama.wasm.gz" "$OUT/client/wllama.js" "$OUT/client/LICENSE-wllama.txt")
+    [[ $have_brotli == yes ]] && outputs+=("$OUT/client/wllama.wasm.br")
+    if up_to_date "$stamp" "$print" "${outputs[@]}"; then
+        step "Browser llama.cpp is up to date"
+        return
+    fi
+    step "Downloading llama.cpp for the browser (wllama $WLLAMA_VERSION)"
+    tmp="$OUT/wllama"
+    rm -rf "$tmp" "$stamp"
+    mkdir -p "$tmp" "$OUT/client"
+    curl -fsSL -o "$tmp/wllama.tgz" "https://registry.npmjs.org/@wllama/wllama/-/wllama-$WLLAMA_VERSION.tgz"
+    echo "$WLLAMA_SHA256  $tmp/wllama.tgz" | sha256sum -c --quiet
+    tar -C "$tmp" -xzf "$tmp/wllama.tgz" package/esm/index.min.js package/esm/wasm/wllama.wasm package/LICENCE
+    install -m 0644 "$tmp/package/esm/index.min.js" "$OUT/client/wllama.js"
+    install -m 0644 "$tmp/package/esm/wasm/wllama.wasm" "$OUT/client/wllama.wasm"
+    install -m 0644 "$tmp/package/LICENCE" "$OUT/client/LICENSE-wllama.txt"
+    rm -rf "$tmp"
+    rm -f "$OUT/client/wllama.wasm.br" "$OUT/client/wllama.wasm.gz"
+    step "Compressing it"
+    [[ $have_brotli == no ]] || with_progress brotli -q 9 -k "$OUT/client/wllama.wasm"
+    with_progress gzip -9 -k "$OUT/client/wllama.wasm"
+    echo "$print" >"$stamp"
+}
+
 # build_server builds the server for GOOS/GOARCH (default: this machine),
 # unless the last build came from the same sources for the same target.
 build_server() {
@@ -140,15 +178,17 @@ build_server() {
 
 case "${1:-}" in
 -h | --help | help)
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 build)
     build_client
+    fetch_wllama
     build_server
     echo "built $OUT"
     ;;
 run)
     build_client
+    fetch_wllama
     build_server
     mkdir -p "$DATA"
     step "Serving on http://localhost:7100 (Ctrl+C stops it)"
@@ -171,6 +211,7 @@ password)
     ;;
 package)
     build_client
+    fetch_wllama
     GOOS=linux GOARCH=amd64 build_server
     version=$(sed -n 's/^const Version = "\(.*\)"/\1/p' common/version/version.go)
     pkg="$ROOT/bin/officeweb-$version"
@@ -182,7 +223,7 @@ package)
     echo "packaged $pkg.tar.gz"
     ;;
 *)
-    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

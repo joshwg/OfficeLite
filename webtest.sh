@@ -8,6 +8,9 @@
 #   ./webtest.sh desktop          a 1280×800 window, mouse and keyboard
 #   ./webtest.sh tablet           an iPad's 820×1180 touch screen
 #   ./webtest.sh phone            a 390×844 phone: the apps refuse it
+#   ./webtest.sh grammar          the optional grammar model (about 2 minutes; it
+#                                 downloads 533 MB, or takes the model from the
+#                                 pack OFFICELITE_GRAMMAR_MODEL names)
 #   ./webtest.sh --port 6000 ...  another port (default 5051)
 #   ./webtest.sh --keep ...       leave the server running afterward
 #
@@ -27,8 +30,8 @@ while [ $# -gt 0 ]; do
 	case "$1" in
 	--port) port="$2"; shift 2 ;;
 	--keep) keep=1; shift ;;
-	desktop | tablet | phone) modes+=("$1"); shift ;;
-	-h | --help) sed -n '2,19p' "$0"; exit 0 ;;
+	desktop | tablet | phone | grammar) modes+=("$1"); shift ;;
+	-h | --help) sed -n '2,22p' "$0"; exit 0 ;;
 	*) echo "unknown argument: $1 (see --help)" >&2; exit 2 ;;
 	esac
 done
@@ -74,5 +77,18 @@ for _ in $(seq 50); do
 	sleep 0.1
 done
 
-echo "==> Testing WordLite: ${modes[*]}"
-"$venv/bin/python" web/webtest/wordlite.py "http://127.0.0.1:$port" "$out" "${modes[@]}"
+failed=0
+word_modes=()
+grammar=0
+for m in "${modes[@]}"; do
+	if [ "$m" = grammar ]; then grammar=1; else word_modes+=("$m"); fi
+done
+if [ ${#word_modes[@]} -gt 0 ]; then
+	echo "==> Testing WordLite: ${word_modes[*]}"
+	"$venv/bin/python" web/webtest/wordlite.py "http://127.0.0.1:$port" "$out" "${word_modes[@]}" || failed=1
+fi
+if [ "$grammar" = 1 ]; then
+	echo "==> Testing the grammar model"
+	"$venv/bin/python" web/webtest/grammar.py "http://127.0.0.1:$port" "$out" || failed=1
+fi
+exit "$failed"

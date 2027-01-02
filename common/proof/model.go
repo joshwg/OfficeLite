@@ -23,8 +23,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -32,7 +30,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"officelite/common/proof/engine"
 	"officelite/common/proof/grammar"
 	"officelite/common/proof/llm"
 	"officelite/common/proof/spell"
@@ -74,20 +71,16 @@ type sentenceModel interface {
 	Shown(e llm.Edit) bool
 }
 
-// loadModel makes the model for the pack in dir. Tests replace it.
+// loadModel makes the model for the pack in dir (openPack: model_desktop.go
+// or model_js.go). Tests replace it.
 var loadModel = func(dir string) (sentenceModel, error) {
-	// More threads help it: about 0.3 s a sentence on eight.
-	lm, err := engine.LoadLM(filepath.Join(dir, llm.LibDir), filepath.Join(dir, llm.ModelFile), min(max(runtime.NumCPU()/2, 1), 8), 0)
-	if err != nil {
-		return nil, err
-	}
 	sp, err := spell.New(spell.US, nil)
 	if err != nil {
 		return nil, err
 	}
 	// A misspelled word is the speller's: an edit on one is not the
 	// model's to show.
-	return llm.Load(dir, lm, func(w string) bool { return !sp.Correct(w) })
+	return openPack(dir, func(w string) bool { return !sp.Correct(w) })
 }
 
 // The model's limits.
@@ -223,7 +216,7 @@ func dropStale(text string) {
 func modelLoop(dir string, epoch int, wake chan struct{}) {
 	t0 := time.Now()
 	tg, err := loadModel(dir)
-	m, _ := llm.ReadManifest(dir)
+	m := packManifest(dir)
 	model.Lock()
 	if model.epoch != epoch {
 		model.Unlock()
@@ -367,7 +360,8 @@ func WaitModel(timeout time.Duration) bool {
 	return false
 }
 
-// resetModel forgets the model, for tests.
+// resetModel stops the model and forgets what it found: when it is turned
+// off or on in the browser (download_js.go), and for tests.
 func resetModel() {
 	model.Lock()
 	defer model.Unlock()

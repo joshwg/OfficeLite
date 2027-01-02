@@ -17,6 +17,7 @@ import (
 	"embed"
 	"encoding/json"
 	"runtime"
+	"strings"
 )
 
 // Files are the pack's small files, written into the pack folder as
@@ -122,4 +123,25 @@ func TotalSize(list []Download) int64 {
 		n += d.Size
 	}
 	return n
+}
+
+// BrowserChunkBytes is the size of the pieces the browser build downloads
+// the model in (the last is shorter). Each is checked by itself, since a
+// browser can only hash what is in memory, and kept once it is right, so
+// that a download that stopped goes on from there.
+const BrowserChunkBytes = 16 << 20
+
+// modelChunks is the SHA-256 of each piece of Model, one a line. To make
+// it for another model: split -b 16M model.gguf, then sha256sum the parts.
+//
+//go:embed model-chunks.txt
+var modelChunks string
+
+// BrowserChunks returns the SHA-256 of each piece of Model, in order.
+func BrowserChunks() []string { return strings.Fields(modelChunks) }
+
+// Prompt is the pack's prompt.json.
+func Prompt() []byte {
+	b, _ := Files.ReadFile("files/prompt.json")
+	return b
 }

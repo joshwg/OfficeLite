@@ -74,6 +74,9 @@ apps they look like a folder named `/server`:
   other's; a tab shows another one's changes after its own next change,
   or when it is reloaded. If the server can't be reached, a change stays
   in effect for that tab and is sent with the next one that gets through.
+- The **grammar model** can run inside the browser, if you turn it on in
+  Settings ▸ Proofing. The page there says whether your browser supports
+  it; it may be very slow. See [PROOFING.md](./PROOFING.md#in-the-browser).
 - **AutoSave is on by default** in the browser, so server documents save
   themselves a few seconds after each change. (On the desktop it stays off
   until you turn it on.)
@@ -183,6 +186,13 @@ with AutoSave on are already saved.
 ./web.sh admin NAME    # add an administrator
 ./web.sh package       # build bin/officeweb-<version>.tar.gz for a Linux server
 ```
+
+The optional grammar model adds no work to the server: it runs in the
+user's browser and is downloaded from Hugging Face. The app pages carry the
+headers it needs (`Cross-Origin-Opener-Policy`,
+`Cross-Origin-Embedder-Policy` and a `Content-Security-Policy` that allows
+`huggingface.co` and `hf.co`), so a proxy in front must pass them on
+unchanged, and the site must be on https.
 
 The data directory (`-data`) holds the database `officeweb.db` and the
 documents, one folder per user, named after the username in lowercase:

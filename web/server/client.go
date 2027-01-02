@@ -19,6 +19,11 @@ import (
 var clientFiles = map[string]string{
 	"officelite.wasm": "application/wasm",
 	"wasm_exec.js":    "text/javascript; charset=utf-8",
+	// llama.cpp for the browser (web.sh), loaded only by those who turn
+	// the grammar model on.
+	"wllama.wasm":        "application/wasm",
+	"wllama.js":          "text/javascript; charset=utf-8",
+	"LICENSE-wllama.txt": "text/plain; charset=utf-8",
 }
 
 // encodings are the precompressed copies looked for, best first.
@@ -36,6 +41,14 @@ func (s *Server) app(kind string) http.HandlerFunc {
 		if kind == "excel" {
 			title = "ExcelLite"
 		}
+		// The grammar model (static/grammar.js) runs on several threads,
+		// which browsers allow only a page that keeps other sites' content
+		// out (with Cross-Origin-Opener-Policy, set for every page), in
+		// workers made from blobs, and comes from Hugging Face, whose
+		// downloads redirect to its hf.co hosts.
+		h := w.Header()
+		h.Set("Cross-Origin-Embedder-Policy", "require-corp")
+		h.Set("Content-Security-Policy", contentPolicy("'self' https://huggingface.co https://*.hf.co")+"; worker-src 'self' blob:")
 		u := currentUser(r)
 		s.render(w, http.StatusOK, "app", page{Title: title, User: &u, Data: appData{App: kind}})
 	}

@@ -151,6 +151,35 @@ func TestLoginRequired(t *testing.T) {
 	}
 }
 
+// TestGrammarModelHeaders checks that the app pages may run the grammar
+// model (several threads, workers from blobs, the download from Hugging
+// Face) and that the other pages are given none of it.
+func TestGrammarModelHeaders(t *testing.T) {
+	f := newFixture(t)
+	c := f.browser(t)
+	f.login(t, c, "ann")
+	for _, path := range []string{"/word", "/excel"} {
+		resp, body := f.get(t, c, path)
+		h, csp := resp.Header, resp.Header.Get("Content-Security-Policy")
+		if h.Get("Cross-Origin-Embedder-Policy") != "require-corp" || h.Get("Cross-Origin-Opener-Policy") != "same-origin" {
+			t.Errorf("%s is not isolated: %v", path, h)
+		}
+		if !strings.Contains(csp, "connect-src 'self' https://huggingface.co https://*.hf.co;") || !strings.Contains(csp, "worker-src 'self' blob:") {
+			t.Errorf("%s: CSP = %q", path, csp)
+		}
+		if !strings.Contains(body, `src="/static/grammar.js"`) {
+			t.Errorf("%s doesn't load grammar.js", path)
+		}
+	}
+	resp, _ := f.get(t, c, "/account")
+	if csp := resp.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "connect-src 'self';") || strings.Contains(csp, "hf.co") {
+		t.Errorf("/account: CSP = %q", csp)
+	}
+	if resp, _ := f.get(t, f.browser(t), "/client/wllama.js"); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("wllama.js logged out: %d", resp.StatusCode)
+	}
+}
+
 // TestPasswordEye checks that the pages load the script that adds the
 // show/hide eye to password fields, and that it is served.
 func TestPasswordEye(t *testing.T) {

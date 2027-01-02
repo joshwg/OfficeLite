@@ -29,12 +29,6 @@ type LM struct {
 	saved     []byte
 }
 
-// LMMaxTokens is the context length: prompt, sentence and answer.
-const LMMaxTokens = 2048
-
-// ErrNotBuilt is what none.go answers in a build without the engine.
-var ErrNotBuilt = errors.New("engine: this build has no llama.cpp engine")
-
 // LoadLM loads the llama.cpp library from libDir and a GGUF model, with
 // threads CPU threads and gpuLayers of its layers on a GPU backend found
 // in libDir (0 for the CPU only, as the app runs it).
